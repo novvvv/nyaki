@@ -639,7 +639,7 @@ export default function ReviewPage() {
   );
 
   // 채점 결과는 세션이 끝날 때 한 번에 보낸다. 카드마다 보내면 30장에 30요청이
-  // 되고, 매번 단어 전체를 재전송하게 된다. docs/archive/WEB-REVIEW-PLAN.md 1절.
+  // 되고, 매번 단어 전체를 재전송하게 된다. docs/ARCHITECTURE.md §4.5.
   // 화면을 다시 그리게 할 값이 아니라서 ref에 둔다.
   const pending = useRef<ReviewGradeItem[]>([]);
   const sent = useRef(false);

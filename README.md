@@ -150,5 +150,6 @@ cd app && flutter test   # SM-2 の計算 · 進捗リポジトリ
 | ドキュメント | 内容 |
 |---|---|
 | [docs/API.md](docs/API.md) | API 仕様 · 書き込みルール · 同期 · 上限 (韓国語) |
-| [docs/archive/](docs/archive/) | 保管文書 — アーキテクチャ · タスク · テスト · 過去の企画 (韓国語) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 構成 · 設計判断 · 既知の不具合 · 残タスク (韓国語) |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | デプロイ · サーバー設定 · テスト · ログ (韓国語) |
 | [api/README.md](api/README.md) | ローカル実行 · 環境変数 · デプロイ手順 |

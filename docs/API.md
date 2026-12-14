@@ -1,7 +1,7 @@
 # API
 
 > 전체 엔드포인트 목록. 필드 형식은 서버의 `/docs`(OpenAPI)가 정확하다.
-> 설명이 필요한 API만 [api/](api/)에 상세 문서를 둔다.
+> 구조와 설계 이유는 [ARCHITECTURE.md](ARCHITECTURE.md), 배포 · 운영은 [OPERATIONS.md](OPERATIONS.md).
 
 ## 기본
 
@@ -21,10 +21,11 @@
 |---|---|
 | 400 | URL과 본문 ID 불일치 · 잘못된 요청 |
 | 401 | 토큰 없음 · 무효 |
-| 403 | 관리자 전용 |
+| 403 | 관리자 전용 · 유료 기능 · 남의 글 |
 | 404 | 없음 · 삭제됨 |
 | 409 | 이미 있음 |
 | 422 | 검증 실패 |
+| 429 | 너무 자주 보냄 (방명록) |
 
 ## 쓰기 규칙
 
@@ -32,87 +33,168 @@
 - `updated_at`이 서버 값보다 새로울 때만 반영된다.
 - 보낸 필드만 바뀐다.
 - 삭제는 `is_deleted = true`로 표시한다.
-- 폴더 삭제 → 안의 단어장까지 삭제. 단어장 삭제 → 안의 단어·카드까지 삭제.
+- 폴더 삭제 → 안의 단어장까지 삭제. 단어장 삭제 → 안의 단어·카드·빈칸 노트까지 삭제.
 
 ---
 
 ## 엔드포인트
 
-### 상태
+### 상태 · 계정
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/health` | 서버 확인 (인증 없음) | |
-
-### 계정
-
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| DELETE | `/v1/account` | 회원 탈퇴. 내 데이터 전부를 실제로 지우고 Firebase 계정까지 삭제. 되돌릴 수 없음 | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/health` | 서버 확인 (인증 없음) |
+| GET | `/v1/me/features` | 이 계정이 쓸 수 있는 유료 기능 (`card_photos`) |
+| DELETE | `/v1/account` | 회원 탈퇴. 내 데이터 전부를 실제로 지우고 Firebase 계정까지 삭제. 되돌릴 수 없음 |
 
 ### 폴더
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/folders` | 목록 | |
-| PUT | `/v1/folders/{folder_id}` | 생성 · 수정 | |
-| DELETE | `/v1/folders/{folder_id}` | 삭제 | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/folders` | 목록 |
+| PUT | `/v1/folders/{folder_id}` | 생성 · 수정 |
+| DELETE | `/v1/folders/{folder_id}` | 삭제 |
 
 ### 단어장
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/word-books` | 목록 | |
-| PUT | `/v1/word-books/{word_book_id}` | 생성 · 수정 | |
-| DELETE | `/v1/word-books/{word_book_id}` | 삭제 | |
-| GET | `/v1/word-books/summaries` | 단어장별 항목 수 · 카드 수 · 암기율(OK 비율) · 암기 단계별 카드 수(`stages`, 6칸) | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/word-books` | 목록 |
+| PUT | `/v1/word-books/{word_book_id}` | 생성 · 수정 |
+| DELETE | `/v1/word-books/{word_book_id}` | 삭제 |
+| GET | `/v1/word-books/summaries` | 단어장별 항목 수 · 카드 수 · 암기율(OK 비율) · 암기 단계별 카드 수(`stages`, 6칸) |
 
 ### 단어
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/word-books/{word_book_id}/words` | 목록 | |
-| PUT | `/v1/word-books/{word_book_id}/words/{word_id}` | 생성 · 수정 | |
-| DELETE | `/v1/word-books/{word_book_id}/words/{word_id}` | 삭제 | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/word-books/{word_book_id}/words` | 목록 |
+| PUT | `/v1/word-books/{word_book_id}/words/{word_id}` | 생성 · 수정 |
+| DELETE | `/v1/word-books/{word_book_id}/words/{word_id}` | 삭제 |
 
-### 단어 묶음
+### 카드 사진 (유료)
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| POST | `/v1/pack-imports` | 묶음을 단어장에 담기 | [→](api/pack-imports.md) |
-| GET | `/v1/pack-imports` | 내가 담은 묶음 목록 | [→](api/pack-imports.md) |
+사진 파일은 서버를 거치지 않는다. 서버는 R2 서명 URL만 만들어 준다. 구조는 [ARCHITECTURE.md §6](ARCHITECTURE.md#6-카드-사진-유료).
+
+| Method | Path | 설명 |
+|---|---|---|
+| POST | `/v1/words/{word_id}/photo/upload-url` | 올리기용 서명 URL (5분). 브라우저가 이 주소로 R2 `tmp/`에 직접 올린다 |
+| PUT | `/v1/words/{word_id}/photo` | 올린 사진을 단어에 붙인다. 서버가 크기를 확인하고 정식 자리로 복사 |
+| DELETE | `/v1/words/{word_id}/photo` | 사진 떼기 |
+
+유료 기능이 없는 계정은 403.
+
+### 단어 묶음 담기
+
+단어 다운로드의 "내 단어장에 담기".
+
+| Method | Path | 설명 |
+|---|---|---|
+| POST | `/v1/pack-imports` | 묶음을 단어장에 담기 |
+| GET | `/v1/pack-imports` | 내가 담은 묶음 목록 (최근 순) |
+
+**POST** — 단어장 생성(새 단어장일 때) · 단어 추가 · 담은 기록을 **한 트랜잭션**으로 처리한다. 전부 되거나 하나도 안 된다.
+
+```json
+{
+  "id": "import_8f3a…",
+  "pack_id": "conan-highway-last-dance",
+  "word_book_id": "book_2c1e…",
+  "word_book": {
+    "id": "book_2c1e…",
+    "title": "라스트 댄스 그대와 함께",
+    "folder_id": null,
+    "created_at": "2026-10-06T09:00:00Z",
+    "updated_at": "2026-10-06T09:00:00Z"
+  },
+  "words": [
+    {
+      "id": "word_91ab…",
+      "word_book_id": "book_2c1e…",
+      "term": "揺れる",
+      "pronunciation": "ゆれる",
+      "meaning": "흔들리다",
+      "created_at": "2026-10-06T09:00:00Z",
+      "updated_at": "2026-10-06T09:00:00Z"
+    }
+  ]
+}
+```
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `id` | ✓ | 담기 기록 ID. 클라이언트가 만든다 |
+| `pack_id` | ✓ | 묶음 ID (`web/src/lib/packs.ts`) |
+| `word_book_id` | ✓ | 담을 단어장 ID |
+| `word_book` | | **새 단어장일 때만** 보낸다. `id`는 `word_book_id`와 같아야 한다 |
+| `words` | ✓ | 담을 단어 1~500개. 각 `word_book_id`는 위 `word_book_id`와 같아야 한다 |
+
+- 기존 단어장에 담을 때는 `word_book`을 빼고 `word_book_id`만 보낸다.
+- 단어 필드는 단어 `PUT`과 같다.
+- 이미 같은 단어가 있어도 **그대로 추가한다.** 중복 경고는 화면이 `GET`으로 판단한다.
+
+응답 `201 Created`:
+
+```json
+{
+  "id": "import_8f3a…",
+  "pack_id": "conan-highway-last-dance",
+  "word_book_id": "book_2c1e…",
+  "word_count": 52,
+  "imported_at": "2026-10-06T09:00:01Z"
+}
+```
+
+**재전송:** 같은 `id`로 다시 보내면 아무것도 추가하지 않고 처음 기록을 `200 OK`로 돌려준다.
+
+| 에러 | 언제 |
+|---|---|
+| 400 | `word_book.id` ≠ `word_book_id` · 단어의 `word_book_id`가 다름 |
+| 404 | `word_book` 없이 보냈는데 그 단어장이 없음 · 삭제됨 · 남의 것 |
+| 409 | `word_book`을 보냈는데 같은 ID의 단어장이 이미 있음 |
+| 422 | 필수 필드 누락 · 단어 0개 또는 500개 초과 |
+
+**GET** — 위 응답과 같은 모양의 배열. 담은 단어장이 지워졌으면 빠진다. 같은 묶음을 여러 단어장에 담았으면 각각 한 줄.
+
+화면에서는 목록(`/downloads`)의 "담음" 표시, 상세(`/downloads/[id]`)의 "이미 「단어장」에 담았어요",
+담기(`/downloads/[id]/save`)의 경고에 쓴다. 담기 자체는 막지 않는다.
+담은 단어장 · 단어는 동기화 기록에 남지만, 담기 기록(`pack_imports`)은 동기화하지 않는다.
 
 ### 빈칸 노트
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/word-books/{word_book_id}/cloze-notes` | 목록 | |
-| PUT | `/v1/word-books/{word_book_id}/cloze-notes/{note_id}` | 생성 · 수정 | |
-| DELETE | `/v1/word-books/{word_book_id}/cloze-notes/{note_id}` | 삭제 | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/word-books/{word_book_id}/cloze-notes` | 목록 |
+| PUT | `/v1/word-books/{word_book_id}/cloze-notes/{note_id}` | 생성 · 수정 |
+| PUT | `/v1/word-books/{word_book_id}/cloze-notes/{note_id}/bookmark` | 저장(즐겨찾기)만 켜고 끄기 |
+| DELETE | `/v1/word-books/{word_book_id}/cloze-notes/{note_id}` | 삭제 |
 
 ### 통계
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/stats/daily-added?days=&tz_offset=` | 날짜별 추가 개수. `tz_offset`은 분 단위 (KST 540) | |
-| GET | `/v1/stats/daily-reviewed?days=30&tz_offset=` | 날짜별 복습한 카드 수. 같은 카드를 하루에 여러 번 채점해도 1개. `days` 1~366 | |
+`tz_offset`은 분 단위 (KST 540). `days`는 1~366.
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/stats/daily-added?days=&tz_offset=` | 날짜별 추가 개수 |
+| GET | `/v1/stats/daily-reviewed?days=30&tz_offset=` | 날짜별 복습한 카드 수(`count`)와 넘긴 횟수(`reviews`). 같은 카드를 하루에 여러 번 채점해도 `count`는 1 |
+| GET | `/v1/stats/mastery-history?days=30&tz_offset=` | 단어장별 · 날짜별 암기 카드 수와 전체 카드 수. 지난날은 채점 기록을 다시 돌려 계산, 오늘은 지금 카드 상태 |
 
 ### 복습
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/review/due?limit=50` | 오늘 낼 카드 (하루 한도 적용) | |
-| GET | `/v1/review/due/count` | 오늘 낼 카드 개수 (단어장별) | |
-| POST | `/v1/review/grades` | 채점 결과 일괄 전송 (최대 100건, 재전송 안전) | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/review/due?limit=50` | 오늘 낼 카드 (단어장별 하루 한도 적용) |
+| GET | `/v1/review/due/count` | 오늘 낼 카드 개수 (단어장별) |
+| POST | `/v1/review/grades` | 채점 결과 일괄 전송 (최대 100건, 재전송 안전) |
 
-### 진행도
+### 진행도 · 출석
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/progress` | 잔액 · 오늘 완료한 퀘스트 · 설정 · 출석(`attendance`) | |
-| PUT | `/v1/progress/settings` | 하루 한도 · 복습 단계 변경 | |
-| POST | `/v1/progress/quests/{quest_id}/complete` | 퀘스트 완료 (하루 1회, 재전송 안전) | |
-| POST | `/v1/attendance` | 출석. 하루(KST) 한 번 츄르 5. 본문 없음, 날짜는 서버가 정한다. 두 번째부터 `granted: 0` (재전송 · 동시 요청 안전) | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/progress` | 잔액 · 오늘 완료한 퀘스트 · 설정 · 출석(`attendance`) |
+| PUT | `/v1/progress/settings` | 하루 한도 · 복습 단계 변경 |
+| POST | `/v1/progress/quests/{quest_id}/complete` | 퀘스트 완료 (하루 1회, 재전송 안전) |
+| POST | `/v1/attendance` | 출석. 하루(KST) 한 번 츄르 5. 본문 없음, 날짜는 서버가 정한다. 두 번째부터 `granted: 0` (재전송 · 동시 요청 안전) |
 
 `attendance` = `{checked_in_today, streak, next_reset_at}`. `streak`은 오늘 출석 전이면 어제까지의 연속, `next_reset_at`은 다음 KST 자정(UTC).
 
@@ -123,26 +205,35 @@
 | `morning_review` | 열빙어 1 | 6~14시 |
 | `evening_review` | 열빙어 1 | 18~24시 |
 
-### 동기화
+### 동기화 (앱)
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| POST | `/v1/sync/push` | 변경 일괄 업로드 (최대 100건, 한 트랜잭션) | |
-| GET | `/v1/sync/pull?cursor=` | cursor 이후 변경 (최대 500건) | |
+| Method | Path | 설명 |
+|---|---|---|
+| POST | `/v1/sync/push` | 변경 일괄 업로드 (최대 100건, 한 트랜잭션) |
+| GET | `/v1/sync/pull?cursor=` | cursor 이후 변경 (최대 500건) |
 
 `entity_type`: `folder` · `word_book` · `word` · `card` · `cloze_note` / `action`: `upsert` · `delete`
 
 ### 콘텐츠
 
-조회는 인증 없음, 쓰기·삭제는 관리자만.
+조회는 인증 없음, 쓰기 · 삭제는 관리자만 (물고기 기록 · 방명록 제외).
 
-| Method | Path | 설명 | 상세 |
-|---|---|---|---|
-| GET | `/v1/content/artists` | 아티스트 목록 | |
-| GET · PUT · DELETE | `/v1/content/artists/{artist_slug}` | 아티스트 | |
-| GET | `/v1/content/posts?artist_slug=&kind=` | 글 목록 | |
-| GET · PUT · DELETE | `/v1/content/artists/{artist_slug}/posts/{post_slug}` | 아티스트 글 | |
-| GET · PUT · DELETE | `/v1/content/posts/{slug}` | 공지 · 메모 | |
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/content/artists` | 아티스트 목록 |
+| GET · PUT · DELETE | `/v1/content/artists/{artist_slug}` | 아티스트 |
+| GET | `/v1/content/posts?artist_slug=&kind=` | 글 목록 |
+| GET · PUT · DELETE | `/v1/content/artists/{artist_slug}/posts/{post_slug}` | 아티스트 글 |
+| GET · PUT · DELETE | `/v1/content/posts/{slug}` | 공지 · 메모 |
+| GET | `/v1/content/fish?zone_id=&weather_id=&q=` | 물고기 도감 |
+| GET · PUT · DELETE | `/v1/content/fish/{slug}` | 물고기 |
+| GET | `/v1/content/caught-fish` | 내가 잡은 물고기 (로그인) |
+| PUT · DELETE | `/v1/content/caught-fish/{slug}` | 잡음 표시 · 취소 (로그인) |
+| GET | `/v1/content/favorite-fish` | 즐겨찾는 물고기 (로그인) |
+| PUT · DELETE | `/v1/content/favorite-fish/{slug}` | 즐겨찾기 켜기 · 끄기 (로그인) |
+| GET | `/v1/content/guestbook?limit=30&before_id=` | 방명록 (최신 순, 최대 100) |
+| POST | `/v1/content/guestbook` | 글 남기기 (로그인, 30초에 한 번) |
+| DELETE | `/v1/content/guestbook/{entry_id}` | 지우기 (본인 · 관리자) |
 
 ---
 
@@ -156,4 +247,9 @@
 | `review/due` `limit` | 9999 |
 | ID | 80자 (카드 120자) |
 | 단어장 · 폴더 이름 | 200자 |
-| 단어 `term` | 500자 |
+| 단어 `term` · `pronunciation` | 500자 |
+| 단어 `meaning` · `example` · `example_meaning` | 2000자 |
+| 단어 `description` | 5000자 |
+| 태그 | 20개, 각 50자 |
+| 빈칸 노트 본문 | 5000자 |
+| 사진 | 2MB · JPEG · PNG · WebP |

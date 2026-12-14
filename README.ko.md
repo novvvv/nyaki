@@ -152,5 +152,6 @@ cd app && flutter test   # SM-2 계산 · 진행도 저장소
 | 문서 | 내용 |
 |---|---|
 | [docs/API.md](docs/API.md) | API 명세 · 쓰기 규칙 · 동기화 · 한도 |
-| [docs/archive/](docs/archive/) | 보관 문서 — 아키텍처 · 할 일 · 테스트 · 지난 기획 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구조 · 설계 결정 · 알려진 결함 · 남은 일 |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | 배포 · 서버 설정 · 테스트 · 로그 |
 | [api/README.md](api/README.md) | 로컬 실행 · 환경 변수 · 배포 절차 |

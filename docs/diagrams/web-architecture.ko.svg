@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="724" viewBox="0 0 960 724" role="img" aria-label="Nyaki web architecture">
+  <defs>
+    <style>
+      .c-bg    { fill: #FFFFFF; }
+      .c-card  { fill: #FDFCF8; stroke: #E3DBCC; stroke-width: 1.5; }
+      .c-ink   { fill: #101010; }
+      .t       { font-family: system-ui, -apple-system, "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans JP", sans-serif; fill: #101010; }
+      .t-title { font-size: 17px; font-weight: 600; }
+      .t-sub   { font-size: 12.5px; fill: #101010; opacity: .55; }
+      .t-onink       { fill: #FDFCF8; }
+      .t-onink-sub   { fill: #FDFCF8; opacity: .6; }
+      .t-label { font-size: 12.5px; opacity: .72; }
+      .t-key   { font-size: 12.5px; font-weight: 600; opacity: .8; }
+      .t-mono  { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; opacity: .72; }
+      .t-mono-onink { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; fill: #FDFCF8; }
+      .t-group { font-size: 11.5px; letter-spacing: .08em; opacity: .42; }
+      .edge    { fill: none; stroke: #101010; stroke-width: 1.4; }
+      .edge-d  { fill: none; stroke: #101010; stroke-width: 1.2; stroke-dasharray: 3 4; opacity: .45; }
+      .group   { fill: none; stroke: #E3DBCC; stroke-width: 1.5; stroke-dasharray: 5 5; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#101010"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#101010" opacity=".45"/>
+    </marker>
+  </defs>
+
+  <rect class="c-bg" width="960" height="724" rx="14"/>
+
+  <!-- ==================== 실행 구조 ==================== -->
+
+  <!-- 브라우저 -->
+  <rect class="group" x="24" y="56" width="220" height="316" rx="14"/>
+  <text class="t t-group" x="40" y="80">BROWSER · PWA</text>
+
+  <rect class="c-card" x="40" y="92" width="188" height="72" rx="12"/>
+  <text class="t t-title" x="134" y="122" text-anchor="middle">Next.js 16</text>
+  <text class="t t-sub"   x="134" y="144" text-anchor="middle">React 19 · CSR</text>
+
+  <rect class="c-card" x="40" y="184" width="188" height="72" rx="12"/>
+  <text class="t t-title" x="134" y="214" text-anchor="middle">Service Worker</text>
+  <text class="t t-sub"   x="134" y="236" text-anchor="middle">끊기면 마지막 화면</text>
+
+  <rect class="c-card" x="40" y="276" width="188" height="72" rx="12"/>
+  <text class="t t-title" x="134" y="306" text-anchor="middle">Firebase SDK</text>
+  <text class="t t-sub"   x="134" y="328" text-anchor="middle">로그인 · ID token</text>
+
+  <!-- Cloudflare -->
+  <rect class="group" x="376" y="48" width="552" height="150" rx="14"/>
+  <text class="t t-group" x="392" y="72">CLOUDFLARE</text>
+
+  <rect class="c-ink" x="400" y="86" width="160" height="84" rx="12"/>
+  <text class="t t-title t-onink"   x="480" y="123" text-anchor="middle">Workers</text>
+  <text class="t t-sub t-onink-sub" x="480" y="146" text-anchor="middle">nyaki-web · OpenNext</text>
+
+  <rect class="c-card" x="612" y="86" width="150" height="84" rx="12"/>
+  <text class="t t-title" x="687" y="123" text-anchor="middle">Static Assets</text>
+  <text class="t t-sub"   x="687" y="146" text-anchor="middle">/_next/static · 그림</text>
+
+  <rect class="c-card" x="790" y="86" width="122" height="84" rx="12"/>
+  <text class="t t-title" x="851" y="123" text-anchor="middle">R2</text>
+  <text class="t t-sub"   x="851" y="146" text-anchor="middle">카드 사진</text>
+
+  <!-- AWS Lightsail -->
+  <rect class="group" x="376" y="228" width="552" height="140" rx="14"/>
+  <text class="t t-group" x="392" y="252">AWS LIGHTSAIL · DOCKER COMPOSE</text>
+
+  <rect class="c-card" x="400" y="266" width="160" height="84" rx="12"/>
+  <text class="t t-title" x="480" y="303" text-anchor="middle">Caddy</text>
+  <text class="t t-sub"   x="480" y="326" text-anchor="middle">api.nyangki.com</text>
+
+  <rect class="c-ink" x="612" y="266" width="150" height="84" rx="12"/>
+  <text class="t t-title t-onink"   x="687" y="303" text-anchor="middle">FastAPI</text>
+  <text class="t t-sub t-onink-sub" x="687" y="326" text-anchor="middle">uvicorn</text>
+
+  <g>
+    <path class="c-card" d="M807,288 v38 a44,14 0 0 0 88,0 v-38 z"/>
+    <ellipse class="c-card" cx="851" cy="288" rx="44" ry="14"/>
+    <text class="t t-sub" x="851" y="320" text-anchor="middle" style="opacity:.85">Postgres 17</text>
+  </g>
+
+  <!-- Firebase -->
+  <rect class="c-card" x="612" y="412" width="150" height="72" rx="12"/>
+  <text class="t t-title" x="687" y="442" text-anchor="middle">Firebase Auth</text>
+  <text class="t t-sub"   x="687" y="465" text-anchor="middle">인증만</text>
+
+  <!-- 화살표 -->
+  <path class="edge" d="M228,128 H392" marker-end="url(#a)"/>
+  <text class="t t-mono" x="250" y="118">GET nyaki.kr</text>
+
+  <path class="edge" d="M228,150 H300 V308 H392" marker-end="url(#a)"/>
+  <text class="t t-mono"  x="308" y="226">REST /v1</text>
+  <text class="t t-label" x="308" y="244">ID token</text>
+
+  <path class="edge" d="M200,92 V30 H851 V78" marker-end="url(#a)"/>
+  <text class="t t-label" x="520" y="22">사진 올리기 · 보기 (서명 URL로 R2 직접)</text>
+
+  <path class="edge" d="M560,128 H604" marker-end="url(#a)"/>
+
+  <path class="edge" d="M560,308 H604" marker-end="url(#a)"/>
+
+  <path class="edge" d="M762,308 H799" marker-end="url(#a)"/>
+
+  <path class="edge-d" d="M744,266 V212 H851 V178" marker-end="url(#ad)"/>
+  <text class="t t-label" x="754" y="252">서명 URL 발급</text>
+
+  <path class="edge-d" d="M134,348 V448 H604" marker-end="url(#ad)"/>
+  <text class="t t-label" x="150" y="440">Google 로그인</text>
+
+  <path class="edge-d" d="M687,350 V404" marker-end="url(#ad)"/>
+  <text class="t t-label" x="697" y="392">토큰 검증</text>
+
+  <!-- ==================== 배포 ==================== -->
+  <rect class="group" x="24" y="520" width="520" height="180" rx="14"/>
+  <text class="t t-group" x="40" y="544">DEPLOY</text>
+
+  <!-- 웹 -->
+  <text class="t t-key" x="44" y="585">웹</text>
+  <rect class="c-card" x="96" y="566" width="124" height="28" rx="14"/>
+  <text class="t t-mono" x="158" y="584" text-anchor="middle">npm run deploy</text>
+  <path class="edge" d="M220,580 H236" marker-end="url(#a)"/>
+  <rect class="c-card" x="240" y="566" width="108" height="28" rx="14"/>
+  <text class="t t-label" x="294" y="584" text-anchor="middle">OpenNext 빌드</text>
+  <path class="edge" d="M348,580 H364" marker-end="url(#a)"/>
+  <rect class="c-ink" x="368" y="566" width="150" height="28" rx="14"/>
+  <text class="t t-label t-onink" x="443" y="584" text-anchor="middle" style="opacity:1">Cloudflare Workers</text>
+  <text class="t t-sub" x="96" y="616">로컬에서 수동 · NEXT_PUBLIC_* 값은 빌드 때 들어간다</text>
+
+  <!-- API -->
+  <text class="t t-key" x="44" y="655">API</text>
+  <rect class="c-card" x="96" y="636" width="85" height="28" rx="14"/>
+  <text class="t t-mono" x="138.5" y="654" text-anchor="middle">push main</text>
+  <path class="edge" d="M181,650 H197" marker-end="url(#a)"/>
+  <rect class="c-card" x="200" y="636" width="58" height="28" rx="14"/>
+  <text class="t t-label" x="229" y="654" text-anchor="middle">테스트</text>
+  <path class="edge" d="M258,650 H274" marker-end="url(#a)"/>
+  <rect class="c-card" x="277" y="636" width="56" height="28" rx="14"/>
+  <text class="t t-mono" x="305" y="654" text-anchor="middle">rsync</text>
+  <path class="edge" d="M333,650 H349" marker-end="url(#a)"/>
+  <rect class="c-card" x="352" y="636" width="58" height="28" rx="14"/>
+  <text class="t t-label" x="381" y="654" text-anchor="middle">재빌드</text>
+  <path class="edge" d="M410,650 H426" marker-end="url(#a)"/>
+  <rect class="c-ink" x="429" y="636" width="70" height="28" rx="14"/>
+  <text class="t t-mono-onink" x="464" y="654" text-anchor="middle">/health</text>
+  <text class="t t-sub" x="96" y="686">api/** 푸시 때 자동 · 마이그레이션 왕복 + pytest가 관문</text>
+
+  <!-- ==================== 로그 ==================== -->
+  <rect class="group" x="560" y="520" width="368" height="180" rx="14"/>
+  <text class="t t-group" x="576" y="544">LOGS</text>
+
+  <text class="t t-key" x="580" y="584">API</text>
+  <text class="t t-sub" x="636" y="584">uvicorn 접근 로그 → docker logs</text>
+  <text class="t t-key" x="580" y="612">배포</text>
+  <text class="t t-sub" x="636" y="612">실패하면 기동 로그 80줄을 Actions에</text>
+  <text class="t t-key" x="580" y="640">웹</text>
+  <text class="t t-sub" x="636" y="640">wrangler tail · 실시간으로만</text>
+  <text class="t t-key" x="580" y="668">수집</text>
+  <text class="t t-sub" x="636" y="668">에러 추적 · 로그 보관 없음</text>
+</svg>

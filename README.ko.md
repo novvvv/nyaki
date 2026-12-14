@@ -76,6 +76,13 @@
 <sub>앱은 로컬 DB에 먼저 쓰고 변경분만 push / pull 하고, 웹은 서버를 원본으로 직접 CRUD 한다.
 Firebase는 인증만 맡고 데이터는 전부 자체 Hub에 둔다.</sub>
 
+### 웹 — 배포 · 운영
+
+<img src="docs/diagrams/web-architecture.ko.svg" alt="웹 아키텍처" width="100%" />
+
+<sub>웹 화면은 Cloudflare Workers가 내려주고, 데이터는 브라우저가 Lightsail의 API를 직접 부른다. 카드 사진은 서명 URL로 R2와 직접 주고받는다.
+웹 배포는 로컬에서 수동으로 하고, API 배포는 GitHub Actions가 테스트를 통과시킨 뒤 자동으로 한다.</sub>
+
 ---
 
 ## ✨ 핵심 경험 및 트러블슈팅

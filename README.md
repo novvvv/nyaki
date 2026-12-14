@@ -75,6 +75,13 @@
 <sub>アプリはローカル DB に書いてから差分を push / pull し、ウェブはサーバーを原本として直接 CRUD する。
 Firebase は認証だけを担い、データはすべて自前の Hub に置く。</sub>
 
+### Web — デプロイ · 運用
+
+<img src="docs/diagrams/web-architecture.ja.svg" alt="ウェブのアーキテクチャ" width="100%" />
+
+<sub>ウェブの画面は Cloudflare Workers が返し、データはブラウザが Lightsail の API を直接呼ぶ。カード写真は署名付き URL で R2 と直接やり取りする。
+ウェブのデプロイはローカルから手動で行い、API のデプロイは GitHub Actions がテストを通してから自動で行う。</sub>
+
 ---
 
 ## ✨ 設計上の判断とトラブルシューティング

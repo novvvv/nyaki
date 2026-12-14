@@ -21,6 +21,7 @@ import {
 } from "@/lib/review";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { bookMeta, useVocab } from "@/lib/vocab-store";
@@ -167,6 +168,34 @@ function SkinPicker() {
               setSkin(option.value);
               saveSkin(option.value);
             }}
+            className={cn(
+              "px-3.5 py-1.5 text-xs",
+              on && "border-ink bg-ink text-cream hover:text-cream",
+            )}
+          >
+            {option.label}
+          </SubtleButton>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * 화면 스킨 — 브라우저 화면 전체의 생김새(미니멀 · 냐키). 이 브라우저에만 남고
+ * 누르는 즉시 바뀐다. 앱 화면은 스킨과 상관없이 그대로라 웹에서만 보인다.
+ */
+function SiteSkinPicker() {
+  const skin = useSiteSkin();
+  return (
+    <div className="flex gap-2">
+      {SITE_SKINS.map((option) => {
+        const on = skin === option.value;
+        return (
+          <SubtleButton
+            key={option.value}
+            aria-pressed={on}
+            onClick={() => setSiteSkin(option.value)}
             className={cn(
               "px-3.5 py-1.5 text-xs",
               on && "border-ink bg-ink text-cream hover:text-cream",
@@ -901,6 +930,12 @@ export default function MyPage() {
             hint="시스템을 고르면 폰 · 컴퓨터 설정을 따라갑니다"
           >
             <ThemePicker />
+          </Field>
+          <Field
+            title="화면 스킨"
+            hint="미니멀은 노트처럼 그림 없이, 냐키는 캐릭터와 분홍 카드로"
+          >
+            <SiteSkinPicker />
           </Field>
         </div>
       </section>

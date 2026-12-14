@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { MasteryByBook } from "@/components/charts/mastery-by-book";
 import { WordAddedTrend } from "@/components/charts/word-added-trend";
+import { MinimalStatsView } from "@/components/minimal-stats";
 import { Card, PageHeader } from "@/components/ui";
 import {
   fetchDailyAdded,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/stats";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
 
@@ -56,6 +58,7 @@ export default function OverviewPage() {
   const [masteryHistory, setMasteryHistory] =
     useState<Record<string, MasteryPoint[]>>();
   const appMode = useAppMode();
+  const siteSkin = useSiteSkin();
 
   // 날짜별 개수는 서버가 센다 — 단어와 빈칸 노트를 함께 세려면 여기서는 셀 수 없다.
   // 이펙트 본문에서 곧바로 setState가 일어나지 않도록 async 블록으로 감싼다
@@ -146,8 +149,79 @@ export default function OverviewPage() {
   // 앱 머리 카드 — 최근 30일 동안 복습한 카드와 공부한 날.
   const reviewedMonth = reviewed.reduce((sum, row) => sum + row.count, 0);
   const studyDays = reviewed.filter((row) => row.count > 0).length;
+  // 미니멀 머리 숫자 — 오늘 복습한 카드. 위 reviewedToday는 차트의 기준(카드 수 ·
+  // 넘긴 횟수)을 따라 바뀌므로, 숫자 칸에는 늘 카드 수를 따로 센다.
+  const cardsToday =
+    fillDailyCounts(
+      reviewed.map((row) => ({ date: row.date, count: row.count })),
+      REVIEW_DAYS,
+    ).at(-1)?.count ?? 0;
   // 앱에서는 카드를 더 둥글게 — 오늘 · 단어장 화면의 타일과 맞춘다.
   const cardClass = cn("px-5 py-5", appMode && "rounded-3xl border-taupe/70 px-4");
+
+  // 차트 셋 — 냐키 · 미니멀 두 모양이 같이 쓴다. 감싸는 틀만 다르다.
+  const addedChart = (
+    <>
+      <Choices
+        app={appMode}
+        options={RANGE_OPTIONS}
+        value={range}
+        onChange={setRange}
+      />
+      <WordAddedTrend data={dailyCounts} shapeToggle />
+    </>
+  );
+  const masteryChart = <MasteryByBook data={mastery} history={masteryHistory} />;
+  const reviewedChart = (
+    <>
+      <Choices
+        app={appMode}
+        options={REVIEW_METRICS}
+        value={reviewMetric}
+        onChange={setReviewMetric}
+      />
+      <WordAddedTrend
+        data={reviewCounts}
+        title="복습한 단어"
+        valueLabel={reviewMetric === "reviews" ? "넘긴 횟수" : "복습한 단어"}
+        ariaLabel={
+          reviewMetric === "reviews"
+            ? "최근 30일 날짜별 넘긴 횟수"
+            : "최근 30일 날짜별 복습한 단어 수"
+        }
+        note={
+          reviewMetric === "reviews"
+            ? `오늘 ${reviewedToday}번`
+            : `오늘 ${reviewedToday}개`
+        }
+        unit={reviewMetric === "reviews" ? "번" : "개"}
+        highlightLast
+        shapeToggle
+      />
+    </>
+  );
+
+  // 미니멀 스킨(브라우저) — 머리 한 줄 · 합계 한 줄 · 차트를 선으로 나눈 배치.
+  if (!appMode && siteSkin === "minimal") {
+    return (
+      <MinimalStatsView
+        loading={loading}
+        error={error}
+        empty={wordBooks.length === 0}
+        figures={[
+          { label: "오늘 복습한 카드", value: cardsToday, unit: "장" },
+          { label: `최근 ${REVIEW_DAYS}일 복습`, value: reviewedMonth, unit: "장" },
+          { label: "공부한 날", value: studyDays, unit: "일" },
+          { label: "단어장", value: summary.totalBooks, unit: "개" },
+          { label: "전체 항목", value: summary.totalItems, unit: "개" },
+          { label: "즐겨찾기", value: summary.bookmarkedCount, unit: "개" },
+        ]}
+        reviewed={reviewedChart}
+        added={addedChart}
+        mastery={masteryChart}
+      />
+    );
+  }
 
   return (
     <main className="mx-auto w-full max-w-6xl px-8 py-14 lg:px-12">
@@ -177,46 +251,11 @@ export default function OverviewPage() {
             <StatTile app={appMode} label="즐겨찾기" value={summary.bookmarkedCount} />
           </dl>
 
-          <Card className={cardClass}>
-            <Choices
-              app={appMode}
-              options={RANGE_OPTIONS}
-              value={range}
-              onChange={setRange}
-            />
-            <WordAddedTrend data={dailyCounts} shapeToggle />
-          </Card>
+          <Card className={cardClass}>{addedChart}</Card>
 
-          <Card className={cardClass}>
-            <MasteryByBook data={mastery} history={masteryHistory} />
-          </Card>
+          <Card className={cardClass}>{masteryChart}</Card>
 
-          <Card className={cardClass}>
-            <Choices
-              app={appMode}
-              options={REVIEW_METRICS}
-              value={reviewMetric}
-              onChange={setReviewMetric}
-            />
-            <WordAddedTrend
-              data={reviewCounts}
-              title="복습한 단어"
-              valueLabel={reviewMetric === "reviews" ? "넘긴 횟수" : "복습한 단어"}
-              ariaLabel={
-                reviewMetric === "reviews"
-                  ? "최근 30일 날짜별 넘긴 횟수"
-                  : "최근 30일 날짜별 복습한 단어 수"
-              }
-              note={
-                reviewMetric === "reviews"
-                  ? `오늘 ${reviewedToday}번`
-                  : `오늘 ${reviewedToday}개`
-              }
-              unit={reviewMetric === "reviews" ? "번" : "개"}
-              highlightLast
-              shapeToggle
-            />
-          </Card>
+          <Card className={cardClass}>{reviewedChart}</Card>
         </div>
       )}
     </main>

@@ -4,17 +4,19 @@ import Link from "next/link";
 
 import { CatEarsMark } from "@/components/cat-ears-mark";
 import { InstallButton } from "@/components/install-button";
+import { MinimalHome } from "@/components/minimal-home";
 import type {
   TodayBook,
   TodayViewProps,
   WeekDay,
 } from "@/components/today-view";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
-/** 넓은 화면이라 앱(4개)보다 많이 — 한 줄에 하나씩. */
-const BOOK_LIMIT = 6;
+/** 넓은 화면이라 앱(4개)보다 많이 — 한 줄에 하나씩. 미니멀은 세 단 중 한 단이라 5개. */
+const BOOK_LIMIT = { nyaki: 6, minimal: 5 } as const;
 
 /** 명조 소제목 — 테스트 화면 · 소개 페이지와 같은 크기. */
 function Heading({ id, children }: { id: string; children: React.ReactNode }) {
@@ -38,7 +40,7 @@ function DueHero({ due }: { due: number | null }) {
   return (
     <section
       aria-labelledby="due-title"
-      className="relative overflow-hidden rounded-3xl border border-ink/80 bg-cream shadow-[0_8px_0_-1px_var(--nyaki-blush)]"
+      className="relative overflow-hidden rounded-3xl border border-ink/80 bg-cream card-lift"
     >
       <div className="relative z-10 flex flex-col justify-between p-8 sm:min-h-[24rem] sm:p-10 sm:pr-[42%]">
         <div>
@@ -333,7 +335,16 @@ export function WebHomeView(today: TodayViewProps) {
   );
 }
 
-/** 데이터는 앱의 오늘 화면과 같이 쓴다(lib/use-today.ts). */
+/**
+ * 브라우저 메인 — 화면 스킨에 따라 미니멀(노트 문서) 또는 냐키 모양.
+ * 데이터는 앱의 오늘 화면과 같이 쓴다(lib/use-today.ts).
+ */
 export function WebHome() {
-  return <WebHomeView {...useToday(BOOK_LIMIT)} />;
+  const skin = useSiteSkin();
+  const today = useToday(BOOK_LIMIT[skin]);
+  return skin === "minimal" ? (
+    <MinimalHome {...today} />
+  ) : (
+    <WebHomeView {...today} />
+  );
 }

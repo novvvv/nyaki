@@ -6,10 +6,12 @@ import { useEffect, type ReactNode } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatEarsMark } from "@/components/cat-ears-mark";
+import { MinimalLabel, SleepingNyaki } from "@/components/minimal-ui";
 import { WebHome } from "@/components/web-home";
 import { pictureWords, WordCard } from "@/components/word-card";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { LANDING_CARDS } from "@/lib/packs";
 import { PLANS } from "@/lib/pricing-plans";
 import { cn } from "@/lib/utils";
@@ -247,6 +249,124 @@ function PlansTeaser() {
 }
 
 /**
+ * 미니멀 스킨의 소개 페이지(로그인 안 한 사람).
+ * 맨 위 가운데 잠든 냐키 · 제목 · 한 문장 · 로그인, 그 아래 기능 넷(번호 · 제목 · 설명),
+ * 마지막 줄에 그림 단어장 미리보기와 요금제를 나란히. 문구는 냐키 스킨의 소개 페이지와 같다.
+ */
+function MinimalLanding() {
+  return (
+    <main className="mx-auto w-full max-w-5xl break-keep px-6 pb-20 text-sm">
+      {/* 첫 장 — 메인과 같이 가운데 잠든 냐키, 그 아래 제목 · 한 문장 · 로그인. */}
+      <section className="flex flex-col items-center border-b border-taupe pb-10 pt-10 text-center">
+        <SleepingNyaki className="w-40" />
+        <h1 className="mt-5 text-2xl font-semibold leading-snug text-ink">
+          <span className="block">이미지 연상과 간격 반복으로 완성하는</span>
+          <span className="block">JLPT N5 · N4 단어장</span>
+        </h1>
+        <p className="mt-3 max-w-md text-ink/60">
+          뇌과학이 증명한 두 가지 암기법, 냐키가 제일 편하게 떠먹여 줄게요.
+        </p>
+        <Link
+          href="/login?next=%2Fword-books"
+          className="mt-6 inline-flex h-10 items-center bg-ink px-5 text-cream transition-colors hover:bg-ink/85"
+        >
+          로그인
+        </Link>
+      </section>
+
+      {/* 기능 넷 — 번호 · 제목 · 설명. 그림은 빼고 글만. */}
+      <ol className="mt-8 grid gap-x-12 gap-y-6 md:grid-cols-2">
+        {FEATURES.map((feature, index) => (
+          <li
+            key={feature.title}
+            className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2"
+          >
+            <span className="tabular-nums text-ink/40">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <div>
+              <h2 className="font-semibold text-ink">{feature.title}</h2>
+              <p className="mt-1.5 leading-relaxed text-ink/70">
+                {feature.body}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-10 grid gap-x-12 gap-y-10 border-t border-taupe pt-6 md:grid-cols-2">
+        <section aria-labelledby="cards-title">
+          <div className="flex items-baseline gap-3">
+            <MinimalLabel id="cards-title">
+              JLPT N5 · N4 그림 단어장
+            </MinimalLabel>
+            <span className="text-xs text-ink/50">준비 중</span>
+          </div>
+          <p className="mt-1.5 text-ink/60">
+            유튜브 쇼츠에서 하루 한 장씩 먼저 공개하고, 차곡차곡 모아서
+            단어장으로 올릴 예정이에요.
+          </p>
+          <ul className="mt-3 border-t border-taupe">
+            {SAMPLE_CARDS.map((word, index) => (
+              <li
+                key={word.term}
+                className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-2 border-b border-taupe py-2"
+              >
+                <span className="text-xs tabular-nums text-ink/45">
+                  No.{String(index + 1).padStart(3, "0")}
+                </span>
+                <span>
+                  <span className="text-base text-ink">{word.term}</span>{" "}
+                  <span className="text-ink/55">
+                    {word.reading} · {word.meaning}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="plans-title">
+          <div className="flex items-baseline gap-3">
+            <MinimalLabel id="plans-title">요금제</MinimalLabel>
+            <span className="text-xs text-ink/50">준비 중</span>
+          </div>
+          <p className="mt-1.5 text-ink/60">
+            기본 기능은 무료예요. 유료 플랜은 준비 중이고, 가격은 바뀔 수
+            있어요.
+          </p>
+          <ul className="mt-3 border-t border-taupe">
+            {PLANS.map((plan) => (
+              <li
+                key={plan.id}
+                className="grid grid-cols-[4rem_6.5rem_minmax(0,1fr)] items-baseline gap-3 border-b border-taupe py-2"
+              >
+                <span className="text-ink">{plan.name}</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                  {plan.price}
+                  {plan.per ? (
+                    <span className="ml-1 text-xs font-normal text-ink/55">
+                      {plan.per}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-ink/65">{plan.summary}</span>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/pricing"
+            className="mt-3 inline-block text-ink/60 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+          >
+            요금제 자세히 보기
+          </Link>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+/**
  * 로그인 상태를 확인하는 동안, 그리고 앱에서 오늘 화면으로 넘어가는 동안 —
  * 고양이만 보여 준다(로그인한 사람에게 소개 페이지가 번쩍이지 않게).
  */
@@ -278,6 +398,7 @@ export default function HomePage() {
   const appMode = useAppMode();
   const router = useRouter();
   const nyaki = useNyakiImage();
+  const siteSkin = useSiteSkin();
   // 앱에서는 메인(소개 · 미리보기) 대신 오늘 화면이 첫 화면이다.
   useEffect(() => {
     if (appMode && user) router.replace("/today");
@@ -285,6 +406,7 @@ export default function HomePage() {
   if (!ready || (appMode && user)) return <CatOnly />;
   // 브라우저에서 로그인했으면 오늘 할 일을 넓은 화면 모양으로.
   if (user) return <WebHome />;
+  if (siteSkin === "minimal") return <MinimalLanding />;
 
   const [first] = SAMPLE_CARDS;
 

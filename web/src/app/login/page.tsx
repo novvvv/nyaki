@@ -74,7 +74,7 @@ function LoginScreen() {
 
   return (
     <main className={SCREEN}>
-      <div className="flex w-full max-w-3xl flex-col items-center gap-8 break-keep sm:flex-row sm:items-center sm:gap-12">
+      <div className="login-pair flex w-full max-w-3xl flex-col items-center gap-8 break-keep sm:flex-row sm:items-center sm:gap-12">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={nyaki("normal")}

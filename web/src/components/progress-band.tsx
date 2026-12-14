@@ -21,8 +21,9 @@ export function ProgressBand({
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuenow={value}
+      className="progress-band"
     >
-      <div className="h-2.5 overflow-hidden rounded-full bg-ink/10">
+      <div className="progress-track h-2.5 overflow-hidden rounded-full bg-ink/10">
         <div
           className="h-full w-full rounded-full bg-ink transition-transform duration-300 ease-out motion-reduce:transition-none"
           style={{ transform: `translateX(${pct - 100}%)` }}

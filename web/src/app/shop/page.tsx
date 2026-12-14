@@ -42,7 +42,7 @@ export default function ShopPage() {
                   alt=""
                   width={900}
                   height={1206}
-                  className="absolute -bottom-6 left-1/2 w-[92%] -translate-x-1/2 transition duration-300 group-hover:-translate-y-1"
+                  className="keep-art absolute -bottom-6 left-1/2 w-[92%] -translate-x-1/2 transition duration-300 group-hover:-translate-y-1"
                 />
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-taupe/50 px-4 py-3">

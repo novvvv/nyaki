@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatEarsMark } from "@/components/cat-ears-mark";
+import { IndexLabel, SleepingNyaki } from "@/components/minimal-ui";
 import { ProgressBand } from "@/components/progress-band";
 import { Chevron, ItemIcon } from "@/components/tree-icons";
 import { PrimaryButton, SubtleButton } from "@/components/ui";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/cloze";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { formatDelay, loadShowDelays, loadSkin, shuffled } from "@/lib/review";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
@@ -574,6 +576,40 @@ function Keycap({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * 미니멀 스킨의 체크 상자 — 고른 줄은 채우고, 폴더 안 일부만 골랐으면 가로줄.
+ * 모양뿐이다. 이름과 눌림 상태(aria-pressed)는 감싼 버튼이 진다.
+ */
+function CheckMark({ state }: { state: "on" | "some" | "off" }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid size-3.5 shrink-0 place-items-center border",
+        state === "on"
+          ? "border-ink bg-ink text-cream"
+          : state === "some"
+            ? "border-ink text-ink"
+            : "border-ink/35",
+      )}
+    >
+      {state === "on" ? (
+        <svg
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          className="size-2.5"
+        >
+          <path d="M2.5 6.2l2.3 2.3 4.7-5" />
+        </svg>
+      ) : state === "some" ? (
+        <span className="h-px w-2 bg-current" />
+      ) : null}
+    </span>
+  );
+}
+
 /** 앱의 테스트 시작 머리 — 오늘 화면과 같은 분홍 카드에 파이팅 냐키. */
 function AppTestHeader({
   loading,
@@ -618,6 +654,8 @@ export default function ReviewPage() {
   const [phase, setPhase] = useState<Phase>("setup");
   // 앱에서는 카드 · 버튼을 둥근 앱 모양으로, 시작 화면 머리를 분홍 카드로 바꾼다.
   const appMode = useAppMode();
+  // 화면 스킨 — 미니멀이면 브라우저 테스트(시작 · 문제 · 완료)를 작은 글씨의 노트 모양으로.
+  const siteSkin = useSiteSkin();
   const nyaki = useNyakiImage();
   // 출제 개수. null은 "아직 안 건드림" = 고를 수 있는 걸 전부 낸다는 뜻이다.
   // 예전에는 "20"으로 고정해둬서 단어장을 더 켜도 20에 머물러 있었다.
@@ -972,6 +1010,180 @@ export default function ReviewPage() {
     // PC에서 사진이 있는 단어 카드는 사진을 왼쪽에 크게, 글을 오른쪽에 둔다.
     const sideBySide = !appMode && !current.cloze && !!current.word?.photoUrl;
 
+    // 미니멀 스킨 — 머리 한 줄(진행 · 저장 · 그만하기)과 가는 진행선, 테두리만 있는
+    // 카드, 채점 버튼 둘. 글씨는 작게, 단어만 크게. 문구 · 동작은 아래 냐키 모양과 같다.
+    if (!appMode && siteSkin === "minimal") {
+      return (
+        <main className="mx-auto flex w-full max-w-3xl flex-col break-keep px-6 pb-16 pt-6 text-sm">
+          <div className="flex items-center gap-4">
+            <span className="shrink-0 font-medium tabular-nums text-ink">
+              {finished} / {sessionSize}
+            </span>
+            {kindLabel(current) ? (
+              <span className="min-w-0 truncate text-xs text-ink/55">
+                {kindLabel(current)}
+              </span>
+            ) : null}
+            <div className="ml-auto flex shrink-0 items-center gap-4">
+              <button
+                type="button"
+                onClick={() => void toggleSave(current)}
+                aria-pressed={isSaved(current)}
+                className={cn(
+                  "whitespace-nowrap transition-colors",
+                  isSaved(current) ? "text-ink" : "text-ink/55 hover:text-ink",
+                )}
+              >
+                {isSaved(current) ? "★ 저장됨" : "☆ 저장"}
+              </button>
+              <button
+                type="button"
+                onClick={stop}
+                className="whitespace-nowrap text-ink/55 transition-colors hover:text-ink"
+              >
+                그만하기
+              </button>
+            </div>
+          </div>
+          <div className="mt-3">
+            <ProgressBand
+              value={finished}
+              total={sessionSize}
+              label="테스트 진행"
+            />
+          </div>
+
+          {skin === "note" ? (
+            <div className="mt-5">
+              <NoteSheet
+                card={current}
+                flipped={flipped}
+                onFlip={() => setFlipped((prev) => !prev)}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setFlipped((prev) => !prev)}
+              className={cn(
+                "mt-5 flex min-h-80 cursor-pointer flex-col items-center justify-center gap-6 border border-taupe px-8 py-10 text-center transition-colors hover:border-ink/40",
+                sideBySide && "md:flex-row md:gap-10",
+              )}
+            >
+              {!current.cloze && current.word?.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={current.word.photoUrl}
+                  alt=""
+                  className={cn(
+                    "max-h-48 w-auto max-w-full object-contain",
+                    sideBySide &&
+                      "md:max-h-72 md:w-[42%] md:max-w-none md:shrink-0",
+                  )}
+                />
+              ) : null}
+              <div
+                className={cn(
+                  "flex flex-col items-center gap-5",
+                  sideBySide && "md:min-w-0 md:flex-1",
+                )}
+              >
+                <div
+                  className={cn(
+                    "whitespace-pre-wrap text-ink",
+                    current.cloze
+                      ? clozeLength(current) > 160
+                        ? "text-base leading-loose"
+                        : clozeLength(current) > 60
+                          ? "text-lg leading-relaxed"
+                          : "text-2xl leading-relaxed"
+                      : "text-4xl font-semibold leading-tight",
+                  )}
+                >
+                  {current.cloze ? (
+                    <ClozeText
+                      segments={current.cloze.segments}
+                      revealed={flipped}
+                    />
+                  ) : (
+                    front(current)
+                  )}
+                </div>
+
+                {flipped && !current.cloze ? (
+                  <div className="flex flex-col gap-1">
+                    {current.word?.pronunciation ? (
+                      <p className="text-ink/55">
+                        {current.word.pronunciation}
+                      </p>
+                    ) : null}
+                    <p className="text-xl font-medium text-ink">
+                      {back(current)}
+                    </p>
+                    {current.word?.example || current.word?.exampleMeaning ? (
+                      <div className="mt-5 flex flex-col gap-1">
+                        {current.word?.example ? (
+                          <p className="text-base text-ink/75">
+                            {current.word.example}
+                          </p>
+                        ) : null}
+                        {current.word?.exampleMeaning ? (
+                          <p className="text-ink/55">
+                            {current.word.exampleMeaning}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : flipped ? null : (
+                  <p className="flex items-center gap-2 text-xs text-ink/50">
+                    <span>
+                      {current.cloze
+                        ? "눌러서 답 보기"
+                        : current.kind === "recall"
+                          ? "눌러서 단어 보기"
+                          : "눌러서 뜻 보기"}
+                    </span>
+                    <Keycap>Space</Keycap>
+                  </p>
+                )}
+              </div>
+            </button>
+          )}
+
+          {showDelays ? (
+            <div className="mt-4 grid grid-cols-2 gap-2 text-center text-xs tabular-nums text-ink/55">
+              <span>{delays.again}</span>
+              <span>{delays.good}</span>
+            </div>
+          ) : null}
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-2",
+              showDelays ? "mt-1.5" : "mt-4",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => grade("again")}
+              className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap border border-ink/80 font-medium text-ink transition-colors hover:bg-subtle"
+            >
+              모름
+              <Keycap>←</Keycap>
+            </button>
+            <button
+              type="button"
+              onClick={() => grade("good")}
+              className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap border border-ink bg-ink font-medium text-cream transition-colors hover:bg-ink/85"
+            >
+              외움
+              <Keycap>→</Keycap>
+            </button>
+          </div>
+        </main>
+      );
+    }
+
     // 브라우저 — 머리 한 줄(진행 · 저장 · 그만하기), 가운데 큰 단어 카드, 그 아래
     // 채점 버튼. 넓으면 오른쪽 칸에 냐키가 표정을 바꾼다. 앱 모양은 아래 그대로다.
     if (!appMode) {
@@ -1044,7 +1256,7 @@ export default function ReviewPage() {
                   className={cn(
                     "my-8 flex min-h-[26rem] flex-1 cursor-pointer flex-col items-center justify-center gap-8 px-10 py-12 text-center",
                     // 손에 쥔 단어 카드 — 테두리와 분홍 그림자.
-                    "rounded-3xl border border-ink/80 bg-cream shadow-[0_8px_0_-1px_var(--nyaki-blush)]",
+                    "rounded-3xl border border-ink/80 bg-cream card-lift",
                     sideBySide && "md:flex-row md:gap-12",
                   )}
                 >
@@ -1449,6 +1661,53 @@ export default function ReviewPage() {
 
   if (phase === "done") {
     const total = result.again + result.good;
+    // 미니멀 스킨 — 메인과 같이 가운데 잠든 냐키, 제목, 외움 · 모름 숫자 둘, 버튼 둘.
+    // 문구 · 동작은 아래와 같다.
+    if (!appMode && siteSkin === "minimal") {
+      return (
+        <main className="mx-auto flex w-full max-w-3xl flex-col items-center break-keep px-6 pb-20 pt-12 text-center text-sm">
+          <SleepingNyaki className="w-40" />
+          <h1 className="mt-5 text-xl font-semibold text-ink">
+            {total === 0 ? "오늘 복습할 단어가 없습니다" : "테스트 완료"}
+          </h1>
+          {total > 0 ? (
+            <div className="mt-6 grid grid-cols-2 border-y border-taupe">
+              <div className="border-r border-taupe px-10 py-4">
+                <p className="font-display text-5xl font-medium leading-none tabular-nums text-ink">
+                  {result.good}
+                </p>
+                <p className="mt-2 text-ink/60">외움</p>
+              </div>
+              <div className="px-10 py-4">
+                <p className="font-display text-5xl font-medium leading-none tabular-nums text-ink">
+                  {result.again}
+                </p>
+                <p className="mt-2 text-ink/60">모름</p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2 text-ink/60">
+              다음 복습 시각이 될 때까지 기다려 주세요
+            </p>
+          )}
+          <div className="mt-8 flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => setPhase("setup")}
+              className="inline-flex h-10 items-center whitespace-nowrap bg-ink px-5 text-cream transition-colors hover:bg-ink/85"
+            >
+              다시 하기
+            </button>
+            <Link
+              href="/word-books"
+              className="text-ink/60 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+            >
+              내 단어장
+            </Link>
+          </div>
+        </main>
+      );
+    }
     // 브라우저 — 명조 제목, 숫자 둘을 선으로 가르고, 버튼 둘. 앱 모양은 아래 그대로다.
     if (!appMode) {
       return (
@@ -1585,6 +1844,9 @@ export default function ReviewPage() {
     );
   }
 
+  // 미니멀 스킨의 브라우저 시작 화면인지. 단어장 목록 모양도 이걸로 가른다.
+  const minimalSetup = !appMode && siteSkin === "minimal";
+
   // 단어장 고르기 목록 — 앱과 브라우저가 같이 쓴다. 감싸는 상자만 다르다.
   const bookList = bookGroups.map((group) => {
     const ids = group.books.map((book) => book.id);
@@ -1592,6 +1854,73 @@ export default function ReviewPage() {
     const someOn = ids.some((id) => selected.includes(id));
     const due = ids.reduce((sum, id) => sum + (counts?.byBook[id] ?? 0), 0);
     const open = !group.folder || !collapsedFolders.includes(group.folder.id);
+    // 미니멀 — 체크 상자가 달린 줄. 이름 · 눌렀을 때 동작은 아래 목록과 같다.
+    if (minimalSetup) {
+      return (
+        <div key={group.folder?.id ?? "loose"}>
+          {group.folder ? (
+            <div className="flex items-center border-b border-taupe">
+              <button
+                type="button"
+                onClick={() => toggleFolder(ids)}
+                aria-pressed={allOn}
+                className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left font-medium text-ink"
+              >
+                <CheckMark state={allOn ? "on" : someOn ? "some" : "off"} />
+                <span className="min-w-0 flex-1 truncate">
+                  {group.folder.title}
+                </span>
+                <span className="shrink-0 tabular-nums text-ink/50">{due}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleCollapsed(group.folder!.id)}
+                aria-expanded={open}
+                aria-label={`${group.folder.title} ${open ? "접기" : "펼치기"}`}
+                className="shrink-0 py-2 pl-3 text-ink/45 transition-colors hover:text-ink"
+              >
+                <Chevron open={open} />
+              </button>
+            </div>
+          ) : null}
+          {open ? (
+            <ul>
+              {group.books.map((book) => {
+                const n = counts?.byBook[book.id] ?? 0;
+                const on = selected.includes(book.id);
+                return (
+                  <li key={book.id} className="border-b border-taupe">
+                    <button
+                      type="button"
+                      onClick={() => toggleBook(book.id)}
+                      aria-pressed={on}
+                      className={cn(
+                        "flex w-full items-center gap-3 py-2 text-left transition-colors hover:text-ink",
+                        group.folder && "pl-6",
+                        on ? "text-ink" : "text-ink/60",
+                      )}
+                    >
+                      <CheckMark state={on ? "on" : "off"} />
+                      <span className="min-w-0 flex-1 truncate">
+                        {book.title}
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 tabular-nums",
+                          n > 0 ? "text-ink" : "text-ink/35",
+                        )}
+                      >
+                        {n}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      );
+    }
     return (
       <div key={group.folder?.id ?? "loose"}>
         {group.folder ? (
@@ -1697,6 +2026,119 @@ export default function ReviewPage() {
 
   // 브라우저 — 왼쪽에 명조 제목 · 개수 · 시작, 오른쪽 칸에 단어장 목록.
   // 앱 모양은 아래 그대로다.
+  // 미니멀 스킨 — 메인과 같은 대시보드 칸. 머리 한 줄(제목 · 상태) 아래를 가는 선으로
+  // 둘로 나눠 왼쪽에 단어장 고르기, 오른쪽에 개수(큰 숫자) · 섞기 · 시작.
+  // 문구 · 버튼 이름 · 동작은 아래 냐키 모양과 같다.
+  if (minimalSetup) {
+    const controls = (
+      <section aria-labelledby="count-label" className="min-w-0">
+        <div className="flex items-baseline gap-3">
+          <IndexLabel id="count-label">How many</IndexLabel>
+          <span className="text-xs text-ink/50">몇 개 볼까요?</span>
+        </div>
+        <div className="mt-4 flex items-baseline gap-2 border-b border-taupe pb-1 focus-within:border-ink">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={limit === 0 ? 0 : 1}
+            max={limit}
+            disabled={limit === 0}
+            value={countValue}
+            onChange={(e) => setCountText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void start();
+            }}
+            aria-label="출제할 단어 개수"
+            className="w-full min-w-0 bg-transparent font-display text-6xl font-medium leading-none tabular-nums text-ink outline-none"
+          />
+          <span className="text-ink/60">개</span>
+        </div>
+        <input
+          type="range"
+          min={limit === 0 ? 0 : 1}
+          // max가 min보다 작으면 브라우저가 값을 제멋대로 잡는다.
+          max={Math.max(limit, 1)}
+          disabled={limit === 0}
+          value={size}
+          onChange={(e) => setCountText(e.target.value)}
+          aria-label="출제할 단어 개수 조절"
+          className="mt-4 h-1 w-full cursor-pointer accent-ink"
+        />
+        <button
+          type="button"
+          onClick={() => setShuffle((prev) => !prev)}
+          aria-pressed={shuffle}
+          className="mt-4 flex items-center gap-3 text-ink/75 transition-colors hover:text-ink"
+        >
+          <CheckMark state={shuffle ? "on" : "off"} />
+          랜덤 섞기
+        </button>
+
+        {error ? <p className="mt-4 text-red-700">{error}</p> : null}
+
+        <PrimaryButton
+          onClick={start}
+          disabled={!due || size < 1 || loading || picked.length === 0}
+          className="mt-6 h-11 w-full text-sm"
+        >
+          {loading ? "불러오는 중…" : "시작하기"}
+        </PrimaryButton>
+        <Link
+          href={
+            showBookPicker && selected.length > 0
+              ? `/review/practice?books=${selected.map(encodeURIComponent).join(",")}`
+              : "/review/practice"
+          }
+          className="mt-3 block text-center text-ink/55 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+        >
+          연습 모드 — 기록 없이 넘겨 보기
+        </Link>
+      </section>
+    );
+    return (
+      <main className="mx-auto w-full max-w-5xl break-keep px-6 pb-20 pt-8 text-sm">
+        <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-taupe pb-4">
+          <h1 className="text-xl font-semibold text-ink">테스트</h1>
+          <p className="text-ink/60">
+            {loading ? (
+              "단어를 세는 중이냥"
+            ) : dueCount === 0 ? (
+              "오늘은 복습할 단어가 없다냥"
+            ) : (
+              <>
+                복습할 때가 된 단어{" "}
+                <b className="font-semibold tabular-nums text-ink">
+                  {dueCount}
+                </b>
+                개가 기다리는 중이냥
+              </>
+            )}
+          </p>
+        </header>
+
+        {showBookPicker ? (
+          <div className="grid border-b border-taupe md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <section
+              aria-labelledby="books-label"
+              className="min-w-0 py-6 md:pr-8"
+            >
+              <div className="flex items-baseline gap-3 border-b border-taupe pb-2">
+                <IndexLabel id="books-label">Word books</IndexLabel>
+                <span className="text-xs text-ink/50">단어장 고르기</span>
+              </div>
+              {bookList}
+            </section>
+            <div className="border-t border-taupe py-6 md:border-l md:border-t-0 md:pl-8">
+              {controls}
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-xs py-6">{controls}</div>
+        )}
+      </main>
+    );
+  }
+
   if (!appMode) {
     return (
       <main

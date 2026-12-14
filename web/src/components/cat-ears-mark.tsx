@@ -1,9 +1,16 @@
+"use client";
+
+import { useSiteSkin } from "@/lib/site-skin";
+
 /**
- * 고양이 귀와 눈 — 브라우저 화면에서 주요 버튼 하나에만 단다(시그니처).
+ * 고양이 귀와 눈 — 브라우저 화면에서 주요 버튼 하나에만 단다(냐키 스킨의 시그니처).
+ * 미니멀 스킨에서는 달지 않는다.
  * 버튼에 `group relative`가 있어야 귀가 버튼 위로 솟고, 올리면 눈을 뜬다
  * (가로 선이 90도 돌아 세로 눈동자가 된다).
  */
 export function CatEarsMark() {
+  const skin = useSiteSkin();
+  if (skin !== "nyaki") return null;
   return (
     <>
       <svg

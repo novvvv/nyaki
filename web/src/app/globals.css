@@ -115,6 +115,8 @@
   --font-pixel: var(--font-donguri);
   /* 명조 — 브라우저 화면의 큰 제목 · 테스트 카드의 단어, 노트 스킨의 본문 */
   --font-serif: var(--font-noto-serif-kr), serif;
+  /* 미니멀 스킨의 제목 글꼴 — 로고 · 큰 숫자 · 영문 소제목. 한글은 명조로 이어진다. */
+  --font-display: var(--font-cormorant), var(--font-noto-serif-kr), serif;
 }
 
 html {
@@ -181,6 +183,10 @@ body {
   );
 }
 
+/* 냐키 스킨의 시그니처 카드 — 먹색 테두리 아래 분홍 그림자. 미니멀은 파일 끝에서 없앤다. */
+.card-lift {
+  box-shadow: 0 8px 0 -1px var(--nyaki-blush);
+}
 ::selection {
   background: var(--nyaki-selection);
 }
@@ -290,4 +296,178 @@ body {
 /* 칸 여러 개를 끌어 고른 상태 */
 .cloze-rich .selectedCell {
   background: color-mix(in srgb, var(--nyaki-ink) 8%, transparent);
+}
+
+/* ==========================================================================
+   화면 스킨: 미니멀(기본) — 잡지 · 공부 노트 같은 다른 사이트.
+   따뜻한 종이색 바탕에 먹색 명조, 각진 모서리, 가는 선, 그림 없음.
+   <html data-skin>은 lib/site-skin.ts가 단다. 앱 모드는 스킨과 상관없이 그대로라
+   모든 규칙에서 .app을 뺀다. 층(layer) 밖 규칙이라 유틸리티 클래스보다 우선한다.
+   냐키 스킨(data-skin="nyaki")은 이 파일 위쪽의 기본값 그대로다.
+   ========================================================================== */
+:root[data-skin="minimal"]:not(.app) {
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+}
+:root[data-skin="minimal"]:not(.app):not(.dark) {
+  --nyaki-cream: #f7f6f2; /* 종이 */
+  --nyaki-ink: #1d1c1a; /* 먹 */
+  --nyaki-umber: #1d1c1a;
+  --nyaki-muted: #ebe9e3;
+  --nyaki-taupe: #d8d5cc; /* 가는 선 */
+  --nyaki-card: #f7f6f2;
+  --nyaki-stroke: rgba(29, 28, 26, 0.16);
+  --nyaki-subtle: #eeece6; /* 올렸을 때 */
+  --nyaki-paper: #f7f6f2;
+  --nyaki-rule: rgba(29, 28, 26, 0.16);
+  --nyaki-blank-line: rgba(29, 28, 26, 0.5);
+  --nyaki-selection: rgba(29, 28, 26, 0.12);
+  --nyaki-blush: rgba(29, 28, 26, 0.07); /* 분홍 자리 — 옅은 먹 */
+  --nyaki-blush-soft: #efede7;
+  --border: rgba(29, 28, 26, 0.12);
+  --chart-background: #f7f6f2;
+  --chart-foreground-muted: rgba(29, 28, 26, 0.6);
+  --chart-label: rgba(29, 28, 26, 0.62);
+  --chart-1: #1d1c1a;
+  --chart-2: #4a4843;
+  --chart-3: #77746c;
+  --chart-4: #a6a298;
+  --chart-5: #d8d5cc;
+}
+:root.dark[data-skin="minimal"]:not(.app) {
+  --nyaki-cream: #1a1a19;
+  --nyaki-ink: #e6e3dc;
+  --nyaki-umber: #e6e3dc;
+  --nyaki-muted: #2a2927;
+  --nyaki-taupe: #3a3935;
+  --nyaki-card: #1a1a19;
+  --nyaki-stroke: rgba(230, 227, 220, 0.14);
+  --nyaki-subtle: #242422;
+  --nyaki-paper: #1a1a19;
+  --nyaki-rule: rgba(230, 227, 220, 0.14);
+  --nyaki-blank-line: rgba(230, 227, 220, 0.45);
+  --nyaki-selection: rgba(230, 227, 220, 0.16);
+  --nyaki-blush: rgba(230, 227, 220, 0.08);
+  --nyaki-blush-soft: #222220;
+  --border: rgba(230, 227, 220, 0.1);
+  --chart-background: #1a1a19;
+}
+
+/* 본문은 명조. 단축키 같은 몇 곳만 font-sans로 남는다. */
+:root[data-skin="minimal"]:not(.app) body {
+  font-family: var(--font-noto-serif-kr), var(--font-cormorant), serif;
+}
+:root[data-skin="minimal"]:not(.app) .font-serif {
+  font-weight: 500;
+}
+:root[data-skin="minimal"]:not(.app) .rounded {
+  border-radius: 0;
+}
+/* 제목 글꼴(Cormorant)의 숫자는 기본이 키가 들쭉날쭉한 옛 숫자다 — 고른 숫자로. */
+:root[data-skin="minimal"]:not(.app) .font-display {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* 로그인 — 냐키 그림이 빠지면 상자 하나만 가운데. */
+:root[data-skin="minimal"]:not(.app) .login-pair {
+  justify-content: center;
+}
+
+/* 냐키의 장식 — 캐릭터 그림(상점처럼 그림이 곧 내용인 곳은 keep-art), 픽셀 가나,
+   분홍 그림자 카드, 그림자, 폰의 아래 탭 바(미니멀은 머리말 메뉴가 줄바꿈해 대신한다). */
+:root[data-skin="minimal"]:not(.app) img[src^="/nyaki/"]:not(.keep-art),
+:root[data-skin="minimal"]:not(.app) .font-pixel,
+:root[data-skin="minimal"]:not(.app) .tab-bar {
+  display: none;
+}
+:root[data-skin="minimal"]:not(.app) .app-shell {
+  padding-bottom: 0;
+}
+/* 테스트 · 연습 카드 — 상자 대신 위아래 가는 선만. 단어가 종이 위에 바로 놓인다. */
+:root[data-skin="minimal"]:not(.app) .card-lift {
+  box-shadow: none;
+  border-width: 1px 0;
+  border-color: var(--nyaki-taupe);
+}
+/* 진행도 띠 — 가는 선 하나. */
+:root[data-skin="minimal"]:not(.app) .progress-track {
+  height: 2px;
+}
+:root[data-skin="minimal"]:not(.app) [class*="shadow-"] {
+  box-shadow: none;
+}
+
+/* 화면 곳곳에 값으로 박힌 분홍(#efd6d6 · #f7e9e9 등)을 옅은 먹으로 바꿔 끼운다.
+   쓰는 곳이 여러 파일이라 한 곳씩 고치지 않고 여기서 한 번에. */
+:root[data-skin="minimal"]:not(.app)
+  :is([class*="bg-[#efd6d6]"], [class*="bg-[#d9b4b4]"]) {
+  background-color: var(--nyaki-blush);
+}
+:root[data-skin="minimal"]:not(.app) [class*="bg-[#f7e9e9]"] {
+  background-color: var(--nyaki-blush-soft);
+}
+:root[data-skin="minimal"]:not(.app)
+  [class*="bg-[linear-gradient(160deg,#f7e9e9"] {
+  background-image: none;
+  background-color: var(--nyaki-blush-soft);
+}
+:root[data-skin="minimal"]:not(.app) [class*="fill-[#efd6d6]"] {
+  fill: var(--nyaki-blush);
+}
+
+/* 공용 부품(components/ui.tsx) — 각진 먹 단추, 밑줄 하나짜리 입력칸, 윗선만 있는 칸. */
+:root[data-skin="minimal"]:not(.app) .ui-btn-primary {
+  background-color: var(--nyaki-ink);
+  color: var(--nyaki-cream);
+  letter-spacing: 0.02em;
+}
+:root[data-skin="minimal"]:not(.app) .ui-btn-subtle {
+  border-color: var(--nyaki-stroke);
+  color: var(--nyaki-ink);
+}
+:root[data-skin="minimal"]:not(.app) .ui-btn-ghost {
+  text-decoration: underline;
+  text-decoration-color: var(--nyaki-taupe);
+  text-underline-offset: 4px;
+}
+:root[data-skin="minimal"]:not(.app) .ui-btn-ghost:hover {
+  background-color: transparent;
+  text-decoration-color: currentColor;
+}
+:root[data-skin="minimal"]:not(.app) .ui-input {
+  border-width: 0 0 1px;
+  border-color: var(--nyaki-taupe);
+  background-color: transparent;
+  padding-left: 0;
+  padding-right: 0;
+  box-shadow: none;
+}
+:root[data-skin="minimal"]:not(.app) .ui-input:focus {
+  border-color: var(--nyaki-ink);
+}
+:root[data-skin="minimal"]:not(.app) .ui-card {
+  border-width: 1px 0 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+:root[data-skin="minimal"]:not(.app) .ui-badge {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-style: italic;
+}
+:root[data-skin="minimal"]:not(.app) .ui-page-header {
+  border-bottom: 1px solid var(--nyaki-taupe);
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+}
+:root[data-skin="minimal"]:not(.app) .ui-page-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }

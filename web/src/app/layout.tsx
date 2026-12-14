@@ -1,9 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
+import {
+  Cormorant_Garamond,
+  Inter,
+  Noto_Sans_KR,
+  Noto_Serif_KR,
+} from "next/font/google";
 import localFont from "next/font/local";
 
 import { AppProviders } from "@/components/app-providers";
 import { APP_MODE_SCRIPT } from "@/lib/app-mode";
+import { DEFAULT_SITE_SKIN, SITE_SKIN_SCRIPT } from "@/lib/site-skin";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
@@ -35,6 +41,16 @@ const donguri = localFont({
 const notoSerifKr = Noto_Serif_KR({
   variable: "--font-noto-serif-kr",
   preload: false,
+});
+
+// 미니멀 스킨의 제목 글꼴 — 로고 · 큰 숫자 · 영문 소제목. 라틴 글자만 있어서
+// 한글은 뒤에 이어 둔 Noto Serif KR이 맡는다.
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  display: "swap",
 });
 
 const TITLE = "Nyaki — 단어장";
@@ -79,11 +95,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // suppressHydrationWarning — 아래 스크립트가 리액트보다 먼저 dark 클래스를
-    // 달아서 서버가 만든 className과 달라진다. 의도한 차이라 경고를 끈다.
+    // suppressHydrationWarning — 아래 스크립트가 리액트보다 먼저 dark 클래스 · data-skin을
+    // 달아서 서버가 만든 값과 달라진다. 의도한 차이라 경고를 끈다.
     <html
       lang="ko"
-      className={`${inter.variable} ${notoSansKr.variable} ${donguri.variable} ${notoSerifKr.variable} h-full`}
+      className={`${inter.variable} ${notoSansKr.variable} ${donguri.variable} ${notoSerifKr.variable} ${cormorant.variable} h-full`}
+      data-skin={DEFAULT_SITE_SKIN}
       suppressHydrationWarning
     >
       <head>
@@ -92,6 +109,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* 설치한 앱 · 폰 미리보기면 앱 화면으로 — 같은 이유로 그리기 전에. lib/app-mode.ts */}
         <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT }} />
+        {/* 화면 스킨(미니멀 · 냐키) — 색 · 모서리가 바뀌므로 같은 이유로 그리기 전에. lib/site-skin.ts */}
+        <script dangerouslySetInnerHTML={{ __html: SITE_SKIN_SCRIPT }} />
       </head>
       <body className="min-h-full antialiased">
         <AppProviders>{children}</AppProviders>

@@ -443,7 +443,7 @@ function NoteSheet({
   const word = card.word;
   const recall = card.kind === "recall";
   const reading = word?.pronunciation ? (
-    <NoteText className="text-ink/45">{word.pronunciation}</NoteText>
+    <NoteText className="text-ink/60">{word.pronunciation}</NoteText>
   ) : null;
 
   if (card.cloze) {
@@ -535,12 +535,12 @@ function NoteSheet({
 
       {flipped && word?.example ? (
         <p className={cn(NOTE_LINE, "mt-8")}>
-          <NoteText className="text-ink/60">{word.example}</NoteText>
+          <NoteText className="text-lg text-ink/75">{word.example}</NoteText>
         </p>
       ) : null}
       {flipped && word?.exampleMeaning ? (
         <p className={NOTE_LINE}>
-          <NoteText className="text-sm text-ink/40">
+          <NoteText className="text-base text-ink/60">
             {word.exampleMeaning}
           </NoteText>
         </p>
@@ -568,12 +568,12 @@ function AppTestHeader({
   return (
     <section className="relative w-full overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] text-left dark:bg-[#efd6d6]/15">
       <div className="relative z-10 flex min-h-[150px] flex-col justify-center p-5 pr-[44%]">
-        <p className="text-xs font-medium text-ink/55">복습할 때가 된 단어</p>
-        <p className="mt-1 text-[34px] font-bold leading-none tracking-tight text-ink tabular-nums">
+        <p className="text-sm text-ink/75">복습할 때가 된 단어</p>
+        <p className="mt-2 text-4xl font-bold leading-none tracking-tight text-ink tabular-nums">
           {loading ? "–" : dueCount}
           <span className="ml-1 text-base font-semibold">개</span>
         </p>
-        <p className="mt-2 text-xs leading-relaxed text-ink/55">
+        <p className="mt-3 text-balance text-sm leading-relaxed text-ink/75">
           {loading
             ? "단어를 세는 중이에요."
             : dueCount === 0
@@ -976,11 +976,11 @@ export default function ReviewPage() {
               onClick={() => void toggleSave(current)}
               aria-pressed={isSaved(current)}
               className={cn(
-                "whitespace-nowrap rounded-lg border px-4 py-1.5 text-xs transition",
+                "h-9 whitespace-nowrap rounded-lg border px-4 text-sm transition-colors",
                 appMode && "rounded-full",
                 isSaved(current)
                   ? "border-ink/40 text-ink"
-                  : "border-taupe text-ink/50 hover:border-ink/40 hover:text-ink",
+                  : "border-taupe text-ink/60 hover:border-ink/40 hover:text-ink",
               )}
             >
               {isSaved(current) ? "★ 저장됨" : "☆ 저장"}
@@ -989,7 +989,7 @@ export default function ReviewPage() {
               type="button"
               onClick={stop}
               className={cn(
-                "whitespace-nowrap rounded-lg border border-taupe px-4 py-1.5 text-xs text-ink/50 transition hover:border-ink/40 hover:text-ink",
+                "h-9 whitespace-nowrap rounded-lg border border-taupe px-4 text-sm text-ink/60 transition-colors hover:border-ink/40 hover:text-ink",
                 appMode && "rounded-full",
               )}
             >
@@ -998,12 +998,12 @@ export default function ReviewPage() {
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="shrink-0 text-xs tabular-nums text-ink/35">
+            <span className="shrink-0 text-xs tabular-nums text-ink/60">
               {finished} / {sessionSize}
             </span>
             {/* 어느 방향으로 묻는 카드인지. 기본 종류뿐이면 군더더기라 숨긴다. */}
             {kindLabel(current) ? (
-              <span className="shrink-0 text-[11px] text-ink/35">
+              <span className="shrink-0 text-xs text-ink/60">
                 {kindLabel(current)}
               </span>
             ) : null}
@@ -1015,7 +1015,7 @@ export default function ReviewPage() {
             >
               <div
                 className={cn(
-                  "h-px bg-ink transition-all duration-200",
+                  "h-px bg-ink transition-[width] duration-200",
                   appMode && "h-full rounded-full",
                 )}
                 style={{
@@ -1091,26 +1091,31 @@ export default function ReviewPage() {
                 </div>
 
                 {flipped && !current.cloze ? (
-                  <div className="space-y-3">
+                  <div className="flex flex-col gap-2">
                     {current.word?.pronunciation ? (
-                      <p className="text-base text-ink/45">
+                      <p className="text-lg text-ink/60">
                         {current.word.pronunciation}
                       </p>
                     ) : null}
                     <p className="text-2xl text-ink">{back(current)}</p>
-                    {current.word?.example ? (
-                      <p className="pt-4 text-base text-ink/55">
-                        {current.word.example}
-                      </p>
-                    ) : null}
-                    {current.word?.exampleMeaning ? (
-                      <p className="text-sm text-ink/40">
-                        {current.word.exampleMeaning}
-                      </p>
+                    {/* 예문은 답과 다른 묶음 — 묶음 사이를 묶음 안보다 넓게 띄운다. */}
+                    {current.word?.example || current.word?.exampleMeaning ? (
+                      <div className="mt-6 flex flex-col gap-1">
+                        {current.word?.example ? (
+                          <p className="text-lg text-ink/75">
+                            {current.word.example}
+                          </p>
+                        ) : null}
+                        {current.word?.exampleMeaning ? (
+                          <p className="text-base text-ink/60">
+                            {current.word.exampleMeaning}
+                          </p>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                 ) : flipped ? null : (
-                  <p className="text-xs text-ink/25">
+                  <p className="text-xs text-ink/60">
                     {current.cloze
                       ? "눌러서 답 보기"
                       : current.kind === "recall"
@@ -1136,7 +1141,7 @@ export default function ReviewPage() {
 
           {/* 안키가 버튼 위에 <1m / <10m를 띄우는 것과 같다. 계산은 서버가 한다. */}
           {showDelays ? (
-            <div className="mb-1.5 grid grid-cols-2 gap-2.5 text-center text-[11px] tabular-nums text-ink/35">
+            <div className="mb-2 grid grid-cols-2 gap-2.5 text-center text-xs tabular-nums text-ink/60">
               <span>{delays.again}</span>
               <span>{delays.good}</span>
             </div>
@@ -1147,7 +1152,7 @@ export default function ReviewPage() {
               type="button"
               onClick={() => grade("again")}
               className={cn(
-                "whitespace-nowrap rounded-lg border border-ink py-3.5 text-sm font-medium text-ink transition hover:bg-subtle",
+                "whitespace-nowrap rounded-lg border border-ink py-3.5 text-sm font-medium text-ink transition-colors hover:bg-subtle",
                 appMode && "rounded-full py-4",
               )}
             >
@@ -1248,17 +1253,17 @@ export default function ReviewPage() {
               <p className="text-4xl font-semibold tabular-nums text-ink">
                 {result.good}
               </p>
-              <p className="mt-1.5 text-xs text-ink/40">외움</p>
+              <p className="mt-2 text-sm text-ink/60">외움</p>
             </div>
             <div className="py-7">
               <p className="text-4xl font-semibold tabular-nums text-ink">
                 {result.again}
               </p>
-              <p className="mt-1.5 text-xs text-ink/40">모름</p>
+              <p className="mt-2 text-sm text-ink/60">모름</p>
             </div>
           </div>
         ) : (
-          <p className="mt-3 text-sm text-ink/40">
+          <p className="mt-3 text-sm text-ink/60">
             다음 복습 시각이 될 때까지 기다려 주세요
           </p>
         )}
@@ -1283,7 +1288,7 @@ export default function ReviewPage() {
           <Link
             href={appMode ? "/today" : "/word-books"}
             className={cn(
-              "whitespace-nowrap text-sm text-ink/40 transition hover:text-ink",
+              "whitespace-nowrap text-sm text-ink/60 transition-colors hover:text-ink",
               appMode && "rounded-full border border-ink/20 py-3.5 text-ink",
             )}
           >
@@ -1321,7 +1326,7 @@ export default function ReviewPage() {
             <span>테스트</span>
           </h1>
 
-          <p className="web-only mt-3 text-sm text-ink/40">
+          <p className="web-only mt-3 text-sm text-ink/60">
             {loading ? (
               "단어를 세는 중이냥"
             ) : dueCount === 0 ? (
@@ -1346,7 +1351,7 @@ export default function ReviewPage() {
             )}
           >
             {appMode ? (
-              <p className="self-start text-[15px] font-semibold text-ink">
+              <p className="self-start text-base font-semibold text-ink">
                 몇 개 볼까요?
               </p>
             ) : null}
@@ -1370,7 +1375,7 @@ export default function ReviewPage() {
                 aria-label="출제할 단어 개수"
                 className="w-24 border-b border-taupe/60 bg-transparent pb-1.5 text-center text-4xl font-semibold tabular-nums text-ink outline-none transition focus:border-ink"
               />
-              <span className="pb-2.5 text-sm text-ink/35">개</span>
+              <span className="pb-2.5 text-sm text-ink/60">개</span>
             </div>
 
             <input
@@ -1420,7 +1425,7 @@ export default function ReviewPage() {
                 : "/review/practice"
             }
             className={cn(
-              "mt-3 text-sm text-ink/50 underline-offset-4 transition hover:text-ink hover:underline",
+              "mt-3 text-sm text-ink/60 underline-offset-4 transition-colors hover:text-ink hover:underline",
               appMode &&
                 "mt-2.5 w-full rounded-full border border-taupe/70 py-3 text-center font-medium text-ink no-underline hover:border-ink/40 hover:no-underline",
             )}
@@ -1440,7 +1445,7 @@ export default function ReviewPage() {
             }
           >
             {appMode ? (
-              <p className="mb-1 px-2 pt-1 text-[15px] font-semibold text-ink">
+              <p className="mb-1 px-2 pt-1 text-base font-semibold text-ink">
                 단어장 고르기
               </p>
             ) : null}
@@ -1470,7 +1475,7 @@ export default function ReviewPage() {
                             ? "bg-ink text-cream"
                             : someOn
                               ? "bg-subtle text-ink/70 hover:text-ink"
-                              : "text-ink/35 hover:text-ink/60",
+                              : "text-ink/60 hover:text-ink",
                         )}
                       >
                         <ItemIcon
@@ -1487,7 +1492,7 @@ export default function ReviewPage() {
                         <span
                           className={cn(
                             "shrink-0 tabular-nums",
-                            allOn ? "text-cream/55" : "text-ink/25",
+                            allOn ? "text-cream/60" : "text-ink/45",
                           )}
                         >
                           {due}
@@ -1527,7 +1532,7 @@ export default function ReviewPage() {
                                 // 디자인 토큰의 "선택은 Obsidian 채움" 규칙 그대로다.
                                 on
                                   ? "bg-ink text-cream"
-                                  : "text-ink/35 hover:text-ink/60",
+                                  : "text-ink/60 hover:text-ink",
                               )}
                             >
                               <ItemIcon
@@ -1544,7 +1549,7 @@ export default function ReviewPage() {
                               <span
                                 className={cn(
                                   "shrink-0 tabular-nums",
-                                  on ? "text-cream/55" : "text-ink/25",
+                                  on ? "text-cream/60" : "text-ink/45",
                                 )}
                               >
                                 {n}

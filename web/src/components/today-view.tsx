@@ -49,13 +49,13 @@ function WeekStrip({ week }: { week: WeekDay[] }) {
   const studied = week.filter((day) => day.reviews > 0).length;
   return (
     <section aria-label="이번 주 기록">
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-2">
         {week.map((day) => (
-          <div key={day.date} className="flex flex-col items-center gap-1.5">
+          <div key={day.date} className="flex flex-col items-center gap-2">
             <span
               className={cn(
-                "text-[11px]",
-                day.isToday ? "font-semibold text-ink" : "text-ink/40",
+                "text-xs",
+                day.isToday ? "font-semibold text-ink" : "text-ink/60",
               )}
             >
               {day.weekday}
@@ -63,12 +63,12 @@ function WeekStrip({ week }: { week: WeekDay[] }) {
             <span
               title={day.reviews > 0 ? `${day.reviews}장 복습` : undefined}
               className={cn(
-                "grid size-9 place-items-center rounded-full text-[13px] tabular-nums",
+                "grid size-9 place-items-center rounded-full text-sm tabular-nums",
                 day.isFuture
-                  ? "border border-dashed border-ink/15 text-ink/25"
+                  ? "border border-dashed border-ink/15 text-ink/30"
                   : day.reviews > 0
                     ? "border border-ink/80 bg-[#efd6d6] font-semibold text-ink dark:bg-[#efd6d6]/30"
-                    : "border border-ink/15 text-ink/45",
+                    : "border border-ink/15 text-ink/60",
                 day.isToday &&
                   "ring-2 ring-ink ring-offset-2 ring-offset-cream",
               )}
@@ -93,7 +93,7 @@ function WeekStrip({ week }: { week: WeekDay[] }) {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-center text-xs text-ink/45">
+      <p className="mt-3 text-center text-sm text-ink/60">
         이번 주 <b className="font-semibold text-ink">{studied}일</b> 복습했어요
       </p>
     </section>
@@ -108,14 +108,14 @@ function DueCard({ due }: { due: number | null }) {
     <section className="relative overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] dark:bg-[#efd6d6]/15">
       <div className="relative z-10 flex min-h-[188px] flex-col justify-between p-5 pr-[44%]">
         <div>
-          <p className="text-xs font-medium text-ink/55">오늘 복습</p>
-          <p className="mt-1 text-[34px] font-bold leading-none tracking-tight text-ink tabular-nums">
+          <p className="text-sm text-ink/75">오늘 복습</p>
+          <p className="mt-2 text-4xl font-bold leading-none tracking-tight text-ink tabular-nums">
             {due === null ? "–" : done ? "끝!" : due}
             {due !== null && !done ? (
               <span className="ml-1 text-base font-semibold">장</span>
             ) : null}
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-ink/55">
+          <p className="mt-3 text-balance text-sm leading-relaxed text-ink/75">
             {done
               ? "오늘 볼 카드를 다 봤어요. 새 단어를 담아 보세요."
               : "잊어버리기 직전인 카드부터 보여 드려요."}
@@ -123,7 +123,7 @@ function DueCard({ due }: { due: number | null }) {
         </div>
         <Link
           href={done ? "/word-books" : "/review"}
-          className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-medium text-cream transition hover:bg-ink/85"
+          className="mt-4 inline-flex h-10 w-fit items-center gap-1 rounded-full bg-ink px-5 text-sm font-semibold text-cream transition-colors hover:bg-ink/85"
         >
           {done ? "단어장 가기" : "테스트 시작"}
           <svg
@@ -165,7 +165,7 @@ function StreakTile({
   onCheckIn: () => void;
 }) {
   return (
-    <section className="flex items-center gap-3 rounded-2xl border border-taupe/70 px-4 py-3.5">
+    <section className="flex items-center gap-3 rounded-2xl border border-taupe/70 p-4">
       <span
         aria-hidden
         className="grid size-10 shrink-0 place-items-center rounded-full bg-[#efd6d6] text-ink dark:bg-[#efd6d6]/30"
@@ -188,7 +188,7 @@ function StreakTile({
         <p className="text-sm font-semibold text-ink">
           {streak > 0 ? `${streak}일 연속 출석` : "오늘 첫 출석"}
         </p>
-        <p className="text-xs text-ink/45">
+        <p className="mt-0.5 text-xs text-ink/60">
           {checkedIn ? "오늘 출석했어요" : "하루 한 번 눌러 주세요"}
         </p>
       </div>
@@ -197,9 +197,9 @@ function StreakTile({
         onClick={onCheckIn}
         disabled={checkedIn || checkingIn}
         className={cn(
-          "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+          "h-8 shrink-0 rounded-full px-4 text-xs font-semibold transition-colors",
           checkedIn
-            ? "border border-taupe text-ink/40"
+            ? "border border-taupe text-ink/60"
             : "bg-ink text-cream hover:bg-ink/85 disabled:opacity-60",
         )}
       >
@@ -214,7 +214,7 @@ export function BookTile({ book }: { book: TodayBook }) {
   return (
     <Link
       href={`/word-books/${book.id}`}
-      className="flex min-h-[124px] flex-col rounded-2xl border border-taupe/70 p-3.5 transition hover:border-ink/40"
+      className="flex min-h-[124px] flex-col rounded-2xl border border-taupe/70 p-4 transition-colors hover:border-ink/40"
     >
       <div className="flex items-start justify-between gap-2">
         <svg
@@ -230,20 +230,20 @@ export function BookTile({ book }: { book: TodayBook }) {
           <path d="M5 17a3 3 0 0 1 3-3h11" />
         </svg>
         {book.due > 0 ? (
-          <span className="rounded-full bg-[#efd6d6] px-2 py-0.5 text-[10px] font-semibold text-ink tabular-nums dark:bg-[#efd6d6]/30">
+          <span className="rounded-full bg-[#efd6d6] px-2 py-0.5 text-xs font-semibold text-ink tabular-nums dark:bg-[#efd6d6]/30">
             복습 {book.due}
           </span>
         ) : null}
       </div>
-      <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-ink">
+      <p className="mt-3 line-clamp-2 text-sm font-semibold leading-snug text-ink">
         {book.title}
       </p>
       <div className="mt-auto pt-3">
-        <div className="flex items-baseline justify-between text-[11px] text-ink/45 tabular-nums">
+        <div className="flex items-baseline justify-between text-xs text-ink/60 tabular-nums">
           <span>{book.items}개</span>
           <span>{book.mastery}%</span>
         </div>
-        <div className="mt-1 h-1 overflow-hidden rounded-full bg-ink/10">
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/10">
           <div
             className="h-full rounded-full bg-ink"
             style={{ width: `${Math.min(100, Math.max(0, book.mastery))}%` }}
@@ -260,7 +260,7 @@ function PackBanner() {
   return (
     <Link
       href="/downloads"
-      className="flex items-center gap-3.5 rounded-2xl border border-taupe/70 p-3 transition hover:border-ink/40"
+      className="flex items-center gap-4 rounded-2xl border border-taupe/70 p-3 transition-colors hover:border-ink/40"
     >
       <div className="relative h-16 w-[52px] shrink-0 overflow-hidden rounded-lg bg-[linear-gradient(160deg,#f7e9e9_0%,#efd6d6_55%,#e6c3c3_100%)] ring-1 ring-black/10">
         <div aria-hidden className="h-1.5 bg-[#d9b4b4]" />
@@ -274,13 +274,11 @@ function PackBanner() {
         />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-medium tracking-wider text-ink/40">
-          단어 다운로드
-        </p>
+        <p className="text-xs text-ink/60">단어 다운로드</p>
         <p className="mt-0.5 truncate text-sm font-semibold text-ink">
           JLPT N5 그림 단어 팩
         </p>
-        <p className="text-xs text-ink/45">그림으로 외우는 N5 단어</p>
+        <p className="text-xs text-ink/60">그림으로 외우는 N5 단어</p>
       </div>
       <svg
         viewBox="0 0 24 24"
@@ -307,11 +305,11 @@ function SectionTitle({
 }) {
   return (
     <div className="mb-3 flex items-baseline justify-between">
-      <h2 className="text-[15px] font-semibold text-ink">{children}</h2>
+      <h2 className="text-base font-semibold text-ink">{children}</h2>
       {href ? (
         <Link
           href={href}
-          className="text-xs text-ink/45 transition hover:text-ink"
+          className="text-sm text-ink/60 transition-colors hover:text-ink"
         >
           전체 보기
         </Link>
@@ -336,11 +334,11 @@ export function TodayView({
   booksLoading,
 }: TodayViewProps) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-7 px-5 pb-10 pt-6 break-keep">
+    <main className="mx-auto flex w-full max-w-md flex-col gap-8 px-5 pb-10 pt-6 break-keep">
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs text-ink/45">{dateLabel}</p>
-          <h1 className="mt-1 text-[22px] font-bold tracking-tight text-ink">
+          <p className="text-sm text-ink/60">{dateLabel}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-[-0.01em] text-ink">
             안녕하세요!
           </h1>
         </div>
@@ -381,7 +379,7 @@ export function TodayView({
         ) : (
           <Link
             href="/word-books/new"
-            className="flex min-h-[96px] items-center justify-center rounded-2xl border border-dashed border-ink/20 text-sm text-ink/45 transition hover:border-ink/40 hover:text-ink"
+            className="flex min-h-[96px] items-center justify-center rounded-2xl border border-dashed border-ink/20 text-sm text-ink/60 transition-colors hover:border-ink/40 hover:text-ink"
           >
             {booksLoading ? "불러오는 중…" : "+ 첫 단어장 만들기"}
           </Link>

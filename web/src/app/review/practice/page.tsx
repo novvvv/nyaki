@@ -179,13 +179,13 @@ function PracticeScreen() {
         >
           <div
             className={cn(
-              "h-px bg-ink transition-all duration-200",
+              "h-px bg-ink transition-[width] duration-200",
               appMode && "h-full rounded-full",
             )}
             style={{ width: `${(Math.min(index + 1, total) / total) * 100}%` }}
           />
         </div>
-        <span className="text-xs tabular-nums text-ink/45">
+        <span className="text-xs tabular-nums text-ink/60">
           {Math.min(index + 1, total)} / {total}
         </span>
       </div>
@@ -225,29 +225,36 @@ function PracticeScreen() {
               {card.term}
             </div>
             {flipped ? (
-              <div className="space-y-3">
+              <div className="flex flex-col gap-2">
                 {card.pronunciation ? (
-                  <p className="text-base text-ink/45">{card.pronunciation}</p>
+                  <p className="text-lg text-ink/60">{card.pronunciation}</p>
                 ) : null}
                 <p className="whitespace-pre-wrap text-2xl text-ink">
                   {card.meaning}
                 </p>
-                {card.example ? (
-                  <p className="pt-4 text-base text-ink/55">{card.example}</p>
-                ) : null}
-                {card.exampleMeaning ? (
-                  <p className="text-sm text-ink/40">{card.exampleMeaning}</p>
+                {/* 예문은 답과 다른 묶음 — 테스트 카드와 같다. */}
+                {card.example || card.exampleMeaning ? (
+                  <div className="mt-6 flex flex-col gap-1">
+                    {card.example ? (
+                      <p className="text-lg text-ink/75">{card.example}</p>
+                    ) : null}
+                    {card.exampleMeaning ? (
+                      <p className="text-base text-ink/60">
+                        {card.exampleMeaning}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
             ) : (
-              <p className="text-xs text-ink/25">눌러서 뜻 보기</p>
+              <p className="text-xs text-ink/60">눌러서 뜻 보기</p>
             )}
           </div>
         </button>
       ) : (
         <div className="my-10 flex flex-1 flex-col items-center justify-center gap-2 text-center">
           <p className="text-lg font-semibold text-ink">다 넘겨 봤어요</p>
-          <p className="text-sm text-ink/45">단어 {total}개</p>
+          <p className="text-sm text-ink/60">단어 {total}개</p>
         </div>
       )}
 

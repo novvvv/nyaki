@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Serif_KR } from "next/font/google";
+import { Inter, Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
 import localFont from "next/font/local";
 
 import { AppProviders } from "@/components/app-providers";
@@ -13,6 +13,14 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+// 한글 본문 — Inter에는 한글이 없어서, 없으면 한글이 기기 기본 글꼴로 나온다.
+// 라틴 글자와 숫자는 Inter가 먼저 맡는다. 한중일 글꼴은 글자 범위별로 잘게
+// 나뉘어 있어 미리 받지 않는다(필요한 조각만 받는다).
+const notoSansKr = Noto_Sans_KR({
+  variable: "--font-noto-sans-kr",
+  preload: false,
+});
+
 // 픽셀 폰트. 한자·한글이 없어서 본문에는 못 쓴다 — 가나 장식 문구 전용.
 // 출처와 라이선스는 fonts/README.md
 const donguri = localFont({
@@ -21,7 +29,7 @@ const donguri = localFont({
   display: "swap",
 });
 
-// 명조 — 테스트 화면 노트 스킨의 본문 전용. 한글·한자·가나가 모두 있다.
+// 명조 — 브라우저 화면의 큰 제목 · 테스트 카드의 단어, 노트 스킨의 본문. 한글·한자·가나가 모두 있다.
 // 한중일 글꼴은 글자 범위별로 잘게 나뉘어 있어 미리 받을 수 없고, 노트 스킨을
 // 켠 사람만 쓰므로 그럴 필요도 없다.
 const notoSerifKr = Noto_Serif_KR({
@@ -75,7 +83,7 @@ export default function RootLayout({
     // 달아서 서버가 만든 className과 달라진다. 의도한 차이라 경고를 끈다.
     <html
       lang="ko"
-      className={`${inter.variable} ${donguri.variable} ${notoSerifKr.variable} h-full`}
+      className={`${inter.variable} ${notoSansKr.variable} ${donguri.variable} ${notoSerifKr.variable} h-full`}
       suppressHydrationWarning
     >
       <head>

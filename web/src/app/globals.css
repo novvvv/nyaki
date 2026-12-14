@@ -26,6 +26,10 @@
   --nyaki-blank-line: rgba(17, 17, 17, 0.5); /* 노트 스킨의 빈칸 밑줄 */
   --nyaki-highlight: #fdf3b0; /* 형광펜(==형광==) */
   --nyaki-selection: rgba(17, 17, 17, 0.12);
+  /* 분홍 — 원래 화면 곳곳에 값으로 박혀 있던 두 색을 토큰으로 묶었다(새 색 아님).
+     blush는 공부한 날 · 카드 그림자 · 형광펜, blush-soft는 넓은 면(공지 띠 · 카드). */
+  --nyaki-blush: #efd6d6;
+  --nyaki-blush-soft: #f7e9e9;
 
   /* shadcn/Bklit 차트가 참조하는 토큰 — nyaki 팔레트에 매핑 */
   --border: rgba(17, 17, 17, 0.12);
@@ -61,6 +65,8 @@
   --nyaki-blank-line: rgba(236, 236, 236, 0.5);
   --nyaki-highlight: rgba(250, 204, 21, 0.3);
   --nyaki-selection: rgba(236, 236, 236, 0.2);
+  --nyaki-blush: rgba(239, 214, 214, 0.3);
+  --nyaki-blush-soft: rgba(239, 214, 214, 0.15);
 
   --border: rgba(236, 236, 236, 0.12);
   --chart-foreground-muted: rgba(236, 236, 236, 0.6);
@@ -94,6 +100,8 @@
   --color-subtle: var(--nyaki-subtle);
   --color-paper: var(--nyaki-paper);
   --color-highlight: var(--nyaki-highlight);
+  --color-blush: var(--nyaki-blush);
+  --color-blush-soft: var(--nyaki-blush-soft);
   --color-foreground: var(--foreground);
   --color-border: var(--border);
   --color-chart-label: var(--chart-label);
@@ -102,10 +110,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-inter), var(--font-noto-sans-kr), sans-serif;
   /* 픽셀 폰트 — 가나 장식 문구 전용. 한자·한글이 없다. app/fonts/README.md */
   --font-pixel: var(--font-donguri);
-  /* 명조 — 테스트 화면 노트 스킨의 본문 전용 */
+  /* 명조 — 브라우저 화면의 큰 제목 · 테스트 카드의 단어, 노트 스킨의 본문 */
   --font-serif: var(--font-noto-serif-kr), serif;
 }
 
@@ -113,11 +121,31 @@ html {
   scroll-behavior: smooth;
 }
 
+/* 가로로 넘치는 것은 자른다 — hidden은 sticky 머리말을 깨뜨려서 clip을 쓴다. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* 키보드로 옮겨 다닐 때 어디에 있는지 바로 보이게. 유틸리티(outline-none 등)가
+   이기도록 base 층에 둔다. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--nyaki-ink);
+    outline-offset: 2px;
+  }
+}
+
 body {
   background: var(--nyaki-cream);
   color: var(--nyaki-ink);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 앱 모드는 글꼴을 예전대로 둔다 — 이번 디자인 시안은 브라우저 화면만 바꾼다. */
+.app body {
+  font-family: var(--font-inter), system-ui, sans-serif;
 }
 
 /* 앱 모드에서는 웹용 큰 여백(px-8 py-14)을 폰 화면에 맞게 줄인다. 화면마다 고치지
@@ -146,7 +174,7 @@ body {
 .app .tab-bar {
   display: block;
 }
-/* 테스트 화면 높이 — 웹 머리말(8.5rem) 대신 앱 위 바 · 탭 바를 뺀다. 카드가 화면을 채운다. */
+/* 테스트 화면 높이 — 웹 머리말(4rem) 대신 앱 위 바 · 탭 바를 뺀다. 카드가 화면을 채운다. */
 .app .review-screen {
   min-height: calc(
     100dvh - 7.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)

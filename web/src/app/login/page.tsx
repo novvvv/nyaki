@@ -11,7 +11,7 @@ import { safeNext } from "@/lib/safe-next";
 
 // 헤더·푸터를 뺀 높이만큼만 써서 화면 한가운데에 둔다.
 const SCREEN =
-  "flex min-h-[calc(100vh-8.5rem)] flex-col items-center justify-center px-6 py-16 text-center";
+  "flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-6 py-16 text-center";
 
 /* Firebase 오류 코드를 사람이 읽을 문구로. 서비스 톤에 맞춘다. */
 function messageFor(error: unknown): string {

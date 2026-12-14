@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/components/auth-provider";
+import { cn } from "@/lib/utils";
 
 export const navItems = [
   { href: "/word-books", label: "내 단어장" },
@@ -31,7 +32,7 @@ function AccountArea({ pathname }: { pathname: string }) {
     return (
       <Link
         href={`/login?next=${encodeURIComponent(next)}`}
-        className="text-xs text-ink/45 transition hover:text-ink"
+        className="text-sm text-ink/60 transition-colors hover:text-ink"
       >
         로그인
       </Link>
@@ -40,13 +41,13 @@ function AccountArea({ pathname }: { pathname: string }) {
 
   return (
     <>
-      <span className="hidden max-w-[180px] truncate text-xs text-ink/35 sm:block">
+      <span className="hidden max-w-[180px] truncate text-sm text-ink/60 lg:block">
         {user.displayName ?? user.email}
       </span>
       <button
         type="button"
         onClick={() => void signOutUser()}
-        className="text-xs text-ink/45 transition hover:text-ink"
+        className="text-sm text-ink/60 transition-colors hover:text-ink"
       >
         로그아웃
       </button>
@@ -54,49 +55,51 @@ function AccountArea({ pathname }: { pathname: string }) {
   );
 }
 
+/**
+ * 브라우저 머리말 — 한 줄. 왼쪽 로고, 이어서 메뉴, 오른쪽 계정.
+ * 지금 있는 메뉴는 글자색과 옅은 바탕으로만 표시한다(검은 칠은 화면의 주요 버튼 몫).
+ * 폰 크기에서는 메뉴를 숨기고 아래 탭 바(MobileTabBar)가 대신한다 — 앱처럼.
+ */
 export function SiteHeader() {
   const pathname = usePathname();
   const current = navItems.find((item) => isActive(pathname, item.href));
 
   return (
-    <header className="web-only sticky top-0 z-20 bg-cream">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-6">
+    <header className="web-only sticky top-0 z-20 border-b border-ink/10 bg-cream">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
         <Link
           href="/"
           aria-label="Nyaki 홈"
-          className="text-sm font-semibold tracking-tight text-ink"
+          className="shrink-0 text-base font-medium text-ink"
         >
           /ᐠ. ᴗ.ᐟ\
         </Link>
 
-        <div className="flex items-center gap-4">
+        <nav
+          aria-label="주 메뉴"
+          className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto md:flex"
+        >
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={current?.href === item.href ? "page" : undefined}
+              className={cn(
+                "whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors",
+                current?.href === item.href
+                  ? "bg-subtle font-medium text-ink"
+                  : "text-ink/60 hover:text-ink",
+              )}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex shrink-0 items-center gap-4">
           <AccountArea pathname={pathname} />
         </div>
       </div>
-
-      {/* 폰 크기에서는 아래 탭 바(MobileTabBar)가 대신한다 — 앱처럼. */}
-      <nav className="hidden overflow-x-auto border-y border-taupe/50 bg-card md:block">
-        <div className="mx-auto flex w-max min-w-full max-w-7xl items-center justify-center px-6">
-          {navItems.map((item, index) => (
-            <div key={item.href} className="flex items-center">
-              {index > 0 ? (
-                <span className="h-3 w-px shrink-0 bg-taupe" aria-hidden />
-              ) : null}
-              <Link
-                href={item.href}
-                aria-current={current?.href === item.href ? "page" : undefined}
-                className={`whitespace-nowrap px-5 py-3.5 text-sm transition ${
-                  current?.href === item.href
-                    ? "font-medium text-ink"
-                    : "text-ink/60 hover:text-ink"
-                }`}
-              >
-                {item.label}
-              </Link>
-            </div>
-          ))}
-        </div>
-      </nav>
     </header>
   );
 }

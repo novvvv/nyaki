@@ -265,7 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // 사이드바는 화면 왼쪽 끝에 붙인다. 예전에는 사이드바와 본문을 함께 최대 폭
     // 상자 안에서 가운데 정렬해서, 넓은 화면에서 사이드바 왼쪽이 비었다.
     // 본문은 각 화면이 남은 영역 안에서 스스로 가운데 정렬한다(mx-auto max-w-*).
-    <div className="flex min-h-[calc(100vh-8.5rem)] w-full">
+    <div className="flex min-h-[calc(100vh-4rem)] w-full">
       {showSidebar ? (
         <aside
           style={{ width: sidebarWidth }}

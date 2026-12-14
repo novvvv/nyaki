@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { ProgressBand } from "@/components/progress-band";
 import { GhostButton, PrimaryButton } from "@/components/ui";
 import { useAppMode } from "@/lib/app-mode";
 import { shuffled } from "@/lib/review";
@@ -26,7 +27,7 @@ import { activeWords, useVocab } from "@/lib/vocab-store";
  * ?books=a,b 로 받는다. 없으면 모든 단어장이다. 빈칸 노트는 아직 빠진다.
  */
 
-const SCREEN = "review-screen min-h-[calc(100vh-8.5rem)]";
+const SCREEN = "review-screen min-h-[calc(100vh-4rem)]";
 
 const noop = () => () => {};
 /** 브라우저에서 그리는 중인가. 섞기(Math.random)를 서버 렌더와 맞추려고 쓴다. */
@@ -114,19 +115,25 @@ function PracticeScreen() {
       <div>
         <h1
           className={cn(
-            "font-semibold tracking-tight text-ink",
-            appMode ? "text-[22px] font-bold" : "text-xl",
+            appMode
+              ? "text-[22px] font-bold tracking-tight text-ink"
+              : "font-serif text-4xl font-bold tracking-[-0.02em] text-ink",
           )}
         >
           연습 모드
         </h1>
-        <p className="mt-1 text-xs text-ink/45">
+        <p
+          className={cn(
+            "mt-1 text-xs text-ink/45",
+            !appMode && "mt-3 text-base text-ink/75",
+          )}
+        >
           넘겨 보기만 해요. 복습 기록과 다음 복습일에는 남지 않아요.
         </p>
       </div>
       <Link
         href="/review"
-        className="web-only shrink-0 text-xs text-ink/45 transition hover:text-ink"
+        className="web-only shrink-0 text-sm text-ink/60 underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
       >
         테스트로
       </Link>
@@ -155,6 +162,144 @@ function PracticeScreen() {
             단어장으로 가기
           </Link>
         </div>
+      </main>
+    );
+  }
+
+  // 브라우저 — 테스트 화면과 같은 모양(명조 단어 · 큰 카드 · 단축키 표시).
+  // 앱 모양은 아래 그대로다.
+  if (!appMode) {
+    const keycap =
+      "hidden min-w-6 items-center justify-center rounded-md border border-current/25 px-1.5 py-0.5 font-sans text-xs font-normal leading-none opacity-70 pointer-fine:inline-flex";
+    return (
+      <main
+        className={cn(
+          SCREEN,
+          "mx-auto flex w-full max-w-4xl flex-col px-6 py-10",
+        )}
+      >
+        {head}
+
+        {/* 진행 — 테스트 화면과 같은 굵은 띠와 명조 숫자. */}
+        <div className="mt-8 flex flex-col gap-3">
+          <span className="font-serif text-2xl font-bold tabular-nums text-ink">
+            {Math.min(index + 1, total)} / {total}
+          </span>
+          <ProgressBand
+            value={Math.min(index + 1, total)}
+            total={total}
+            label="연습 진행"
+          />
+        </div>
+
+        {card ? (
+          <button
+            type="button"
+            onClick={() => setFlipped((prev) => !prev)}
+            className={cn(
+              "my-8 flex min-h-[26rem] flex-1 cursor-pointer flex-col items-center justify-center gap-8 px-10 py-12 text-center",
+              "rounded-3xl border border-ink/80 bg-cream shadow-[0_8px_0_-1px_var(--nyaki-blush)]",
+              sideBySide && "md:flex-row md:gap-12",
+            )}
+          >
+            {card.photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={card.photoUrl}
+                alt=""
+                className={cn(
+                  "max-h-56 w-auto max-w-full rounded-2xl object-contain",
+                  sideBySide &&
+                    "md:max-h-[26rem] md:w-[46%] md:max-w-none md:shrink-0",
+                )}
+              />
+            ) : null}
+            <div
+              className={cn(
+                "flex flex-col items-center gap-8",
+                sideBySide && "md:min-w-0 md:flex-1",
+              )}
+            >
+              <div className="whitespace-pre-wrap font-serif text-6xl font-bold leading-tight tracking-[-0.02em] text-ink">
+                {card.term}
+              </div>
+              {flipped ? (
+                <div className="flex flex-col gap-2">
+                  {card.pronunciation ? (
+                    <p className="text-xl text-ink/60">{card.pronunciation}</p>
+                  ) : null}
+                  <p className="whitespace-pre-wrap text-3xl font-medium text-ink">
+                    {card.meaning}
+                  </p>
+                  {card.example || card.exampleMeaning ? (
+                    <div className="mt-8 flex flex-col gap-1.5">
+                      {card.example ? (
+                        <p className="font-serif text-xl text-ink/75">
+                          {card.example}
+                        </p>
+                      ) : null}
+                      {card.exampleMeaning ? (
+                        <p className="text-base text-ink/60">
+                          {card.exampleMeaning}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 text-sm text-ink/60">
+                  <span>눌러서 뜻 보기</span>
+                  <kbd aria-hidden className={keycap}>
+                    Space
+                  </kbd>
+                </p>
+              )}
+            </div>
+          </button>
+        ) : (
+          <div className="my-10 flex flex-1 flex-col items-center justify-center gap-3 text-center">
+            <p className="font-serif text-3xl font-bold text-ink">
+              다 넘겨 봤어요
+            </p>
+            <p className="text-base text-ink/60">단어 {total}개</p>
+          </div>
+        )}
+
+        {done ? (
+          <div className="grid grid-cols-2 gap-3">
+            <PrimaryButton onClick={restart} className="h-14 text-base">
+              다시 섞어서 보기
+            </PrimaryButton>
+            <Link
+              href="/review"
+              className="inline-flex h-14 items-center justify-center rounded-lg border border-ink/80 text-base font-medium text-ink transition-colors hover:bg-subtle"
+            >
+              테스트로
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <GhostButton
+              onClick={() => go(-1)}
+              disabled={index === 0}
+              className="inline-flex h-14 items-center justify-center gap-3 border border-ink/80 text-base font-medium text-ink"
+            >
+              이전
+              <kbd aria-hidden className={keycap}>
+                ←
+              </kbd>
+            </GhostButton>
+            <PrimaryButton
+              onClick={() => go(1)}
+              className="h-14 gap-3 text-base"
+            >
+              다음
+              <kbd aria-hidden className={keycap}>
+                →
+              </kbd>
+            </PrimaryButton>
+          </div>
+        )}
       </main>
     );
   }

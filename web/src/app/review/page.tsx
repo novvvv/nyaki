@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { CatEarsMark } from "@/components/cat-ears-mark";
+import { ProgressBand } from "@/components/progress-band";
 import { Chevron, ItemIcon } from "@/components/tree-icons";
 import { PrimaryButton, SubtleButton } from "@/components/ui";
 import {
@@ -34,7 +36,7 @@ import { useVocab } from "@/lib/vocab-store";
 type Phase = "setup" | "session" | "done";
 
 // review-screen — 앱에서는 위 바 · 탭 바를 뺀 높이로 바꾼다(globals.css).
-const SCREEN = "review-screen min-h-[calc(100vh-8.5rem)]";
+const SCREEN = "review-screen min-h-[calc(100vh-4rem)]";
 // 서버 /v1/review/due의 상한과 같다. 실제 출제량은 하루 한도(마이페이지)와
 // 오늘 due인 단어 수가 정한다 — 이 값은 그 위에 얹힌 안전장치일 뿐이다.
 const MAX_COUNT = 9999;
@@ -556,6 +558,22 @@ function saveKey(card: DueCard): string {
     : `word:${card.word?.id ?? card.id}`;
 }
 
+/**
+ * 단축키 표시 — 마우스 · 트랙패드가 있는 화면에서만 보인다. 이미 있는 단축키
+ * (스페이스 · 엔터로 뒤집기, ← 모름, → 외움)를 알려 줄 뿐이다. 읽기 프로그램에는
+ * 버튼 이름만 읽히게 숨긴다.
+ */
+function Keycap({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd
+      aria-hidden
+      className="hidden min-w-6 items-center justify-center rounded-md border border-current/25 px-1.5 py-0.5 font-sans text-xs font-normal leading-none opacity-70 pointer-fine:inline-flex"
+    >
+      {children}
+    </kbd>
+  );
+}
+
 /** 앱의 테스트 시작 머리 — 오늘 화면과 같은 분홍 카드에 파이팅 냐키. */
 function AppTestHeader({
   loading,
@@ -953,6 +971,222 @@ export default function ReviewPage() {
   if (phase === "session" && current) {
     // PC에서 사진이 있는 단어 카드는 사진을 왼쪽에 크게, 글을 오른쪽에 둔다.
     const sideBySide = !appMode && !current.cloze && !!current.word?.photoUrl;
+
+    // 브라우저 — 머리 한 줄(진행 · 저장 · 그만하기), 가운데 큰 단어 카드, 그 아래
+    // 채점 버튼. 넓으면 오른쪽 칸에 냐키가 표정을 바꾼다. 앱 모양은 아래 그대로다.
+    if (!appMode) {
+      return (
+        <div
+          className={cn(
+            "flex justify-center px-6",
+            skin === "note" && "bg-paper",
+          )}
+        >
+          <main
+            className={cn(
+              SCREEN,
+              "grid w-full max-w-6xl gap-x-16 py-10 lg:grid-cols-[minmax(0,1fr)_15rem]",
+            )}
+          >
+            <div className="flex min-w-0 flex-col">
+              {/* 진행 — 숫자를 명조로 크게, 그 아래 굵은 띠. 손잡이(저장 · 그만하기)는 오른쪽에 테두리 버튼. */}
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-4">
+                  <span className="shrink-0 font-serif text-2xl font-bold tabular-nums text-ink">
+                    {finished} / {sessionSize}
+                  </span>
+                  {/* 어느 방향으로 묻는 카드인지. 기본 종류뿐이면 군더더기라 숨긴다. */}
+                  {kindLabel(current) ? (
+                    <span className="min-w-0 truncate text-sm text-ink/60">
+                      {kindLabel(current)}
+                    </span>
+                  ) : null}
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void toggleSave(current)}
+                      aria-pressed={isSaved(current)}
+                      className={cn(
+                        "h-9 whitespace-nowrap rounded-lg border px-3 text-sm transition-colors",
+                        isSaved(current)
+                          ? "border-ink bg-blush-soft font-medium text-ink"
+                          : "border-ink/20 text-ink/75 hover:border-ink/60 hover:text-ink",
+                      )}
+                    >
+                      {isSaved(current) ? "★ 저장됨" : "☆ 저장"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stop}
+                      className="h-9 whitespace-nowrap rounded-lg border border-ink/20 px-3 text-sm text-ink/75 transition-colors hover:border-ink/60 hover:text-ink"
+                    >
+                      그만하기
+                    </button>
+                  </div>
+                </div>
+                <ProgressBand
+                  value={finished}
+                  total={sessionSize}
+                  label="테스트 진행"
+                />
+              </div>
+
+              {skin === "note" ? (
+                <NoteSheet
+                  card={current}
+                  flipped={flipped}
+                  onFlip={() => setFlipped((prev) => !prev)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setFlipped((prev) => !prev)}
+                  className={cn(
+                    "my-8 flex min-h-[26rem] flex-1 cursor-pointer flex-col items-center justify-center gap-8 px-10 py-12 text-center",
+                    // 손에 쥔 단어 카드 — 테두리와 분홍 그림자.
+                    "rounded-3xl border border-ink/80 bg-cream shadow-[0_8px_0_-1px_var(--nyaki-blush)]",
+                    sideBySide && "md:flex-row md:gap-12",
+                  )}
+                >
+                  {/* 카드 사진(유료) — 앞면 · 뒷면 모두 같은 자리에 둔다. */}
+                  {!current.cloze && current.word?.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={current.word.photoUrl}
+                      alt=""
+                      className={cn(
+                        "max-h-56 w-auto max-w-full rounded-2xl object-contain",
+                        sideBySide &&
+                          "md:max-h-[26rem] md:w-[46%] md:max-w-none md:shrink-0",
+                      )}
+                    />
+                  ) : null}
+                  <div
+                    className={cn(
+                      "flex flex-col items-center gap-8",
+                      sideBySide && "md:min-w-0 md:flex-1",
+                    )}
+                  >
+                    {/* div다 — 빈칸 노트에 표가 들어가면 p 안에 표를 둘 수 없다. */}
+                    <div
+                      className={cn(
+                        "whitespace-pre-wrap text-ink",
+                        // 단어는 사전 표제어처럼 명조로 크게. 빈칸 문장은 길이에 따라 줄인다.
+                        current.cloze
+                          ? clozeLength(current) > 160
+                            ? "text-lg font-medium leading-loose"
+                            : clozeLength(current) > 60
+                              ? "text-xl font-medium leading-relaxed"
+                              : "text-3xl font-medium leading-relaxed"
+                          : "font-serif text-6xl font-bold leading-tight tracking-[-0.02em]",
+                      )}
+                    >
+                      {current.cloze ? (
+                        <ClozeText
+                          segments={current.cloze.segments}
+                          revealed={flipped}
+                        />
+                      ) : (
+                        front(current)
+                      )}
+                    </div>
+
+                    {flipped && !current.cloze ? (
+                      <div className="flex flex-col gap-2">
+                        {current.word?.pronunciation ? (
+                          <p className="text-xl text-ink/60">
+                            {current.word.pronunciation}
+                          </p>
+                        ) : null}
+                        <p className="text-3xl font-medium text-ink">
+                          {back(current)}
+                        </p>
+                        {/* 예문은 답과 다른 묶음 — 묶음 사이를 묶음 안보다 넓게 띄운다. */}
+                        {current.word?.example ||
+                        current.word?.exampleMeaning ? (
+                          <div className="mt-8 flex flex-col gap-1.5">
+                            {current.word?.example ? (
+                              <p className="font-serif text-xl text-ink/75">
+                                {current.word.example}
+                              </p>
+                            ) : null}
+                            {current.word?.exampleMeaning ? (
+                              <p className="text-base text-ink/60">
+                                {current.word.exampleMeaning}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : flipped ? null : (
+                      <p className="flex items-center gap-2 text-sm text-ink/60">
+                        <span>
+                          {current.cloze
+                            ? "눌러서 답 보기"
+                            : current.kind === "recall"
+                              ? "눌러서 단어 보기"
+                              : "눌러서 뜻 보기"}
+                        </span>
+                        <Keycap>Space</Keycap>
+                      </p>
+                    )}
+                  </div>
+                </button>
+              )}
+
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={nyaki(mood)}
+                alt=""
+                width={1792}
+                height={2400}
+                className="mx-auto mb-4 block h-auto w-20 lg:hidden"
+              />
+
+              {/* 안키가 버튼 위에 <1m / <10m를 띄우는 것과 같다. 계산은 서버가 한다. */}
+              {showDelays ? (
+                <div className="mb-2 grid grid-cols-2 gap-3 text-center text-xs tabular-nums text-ink/60">
+                  <span>{delays.again}</span>
+                  <span>{delays.good}</span>
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => grade("again")}
+                  className="inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-lg border border-ink text-base font-medium text-ink transition-colors hover:bg-subtle"
+                >
+                  모름
+                  <Keycap>←</Keycap>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => grade("good")}
+                  className="group relative inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-lg border border-ink bg-ink text-base font-medium text-cream transition-colors hover:bg-ink/85"
+                >
+                  <CatEarsMark />
+                  외움
+                  <Keycap>→</Keycap>
+                </button>
+              </div>
+            </div>
+
+            {/* 넓은 화면 — 오른쪽 칸에 냐키. 채점하면 표정이 바뀐다. */}
+            <div className="hidden items-end pb-20 lg:flex">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={nyaki(mood)}
+                alt=""
+                width={1792}
+                height={2400}
+                className="block h-auto w-full"
+              />
+            </div>
+          </main>
+        </div>
+      );
+    }
     return (
       // 노트 스킨은 화면 전체가 종이다. 바깥을 칠해야 가운데 단만 뜨지 않는다.
       // 큰 화면에서는 캐릭터가 카드 오른쪽에 크게 선다.
@@ -1215,6 +1449,58 @@ export default function ReviewPage() {
 
   if (phase === "done") {
     const total = result.again + result.good;
+    // 브라우저 — 명조 제목, 숫자 둘을 선으로 가르고, 버튼 둘. 앱 모양은 아래 그대로다.
+    if (!appMode) {
+      return (
+        <main
+          className={cn(
+            SCREEN,
+            "mx-auto flex w-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center",
+          )}
+        >
+          <h1 className="text-balance font-serif text-4xl font-bold tracking-[-0.02em] text-ink">
+            {total === 0 ? "오늘 복습할 단어가 없습니다" : "테스트 완료"}
+          </h1>
+
+          {total > 0 ? (
+            <div className="mt-12 grid w-full max-w-md grid-cols-2 border-y border-ink/10">
+              <div className="border-r border-ink/10 py-10">
+                <p className="font-serif text-6xl font-bold tabular-nums text-ink">
+                  {result.good}
+                </p>
+                <p className="mt-3 text-sm text-ink/60">외움</p>
+              </div>
+              <div className="py-10">
+                <p className="font-serif text-6xl font-bold tabular-nums text-ink">
+                  {result.again}
+                </p>
+                <p className="mt-3 text-sm text-ink/60">모름</p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-4 text-base text-ink/60">
+              다음 복습 시각이 될 때까지 기다려 주세요
+            </p>
+          )}
+
+          <div className="mt-12 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPhase("setup")}
+              className="h-12 min-w-36 whitespace-nowrap rounded-lg bg-ink px-6 text-base font-medium text-cream transition-colors hover:bg-ink/85"
+            >
+              다시 하기
+            </button>
+            <Link
+              href="/word-books"
+              className="inline-flex h-12 min-w-36 items-center justify-center whitespace-nowrap rounded-lg border border-ink/80 px-6 text-base font-medium text-ink transition-colors hover:bg-subtle"
+            >
+              내 단어장
+            </Link>
+          </div>
+        </main>
+      );
+    }
     return (
       <main
         className={cn(
@@ -1295,6 +1581,247 @@ export default function ReviewPage() {
             {appMode ? "오늘 화면" : "내 단어장"}
           </Link>
         </div>
+      </main>
+    );
+  }
+
+  // 단어장 고르기 목록 — 앱과 브라우저가 같이 쓴다. 감싸는 상자만 다르다.
+  const bookList = bookGroups.map((group) => {
+    const ids = group.books.map((book) => book.id);
+    const allOn = ids.every((id) => selected.includes(id));
+    const someOn = ids.some((id) => selected.includes(id));
+    const due = ids.reduce((sum, id) => sum + (counts?.byBook[id] ?? 0), 0);
+    const open = !group.folder || !collapsedFolders.includes(group.folder.id);
+    return (
+      <div key={group.folder?.id ?? "loose"}>
+        {group.folder ? (
+          <div className="mb-0.5 flex items-center gap-1">
+            {/* 폴더 줄을 누르면 안의 단어장을 한꺼번에 고른다. 다 켜졌으면
+                        단어장 줄처럼 칠하고, 일부만 켜졌으면 옅게 칠한다. */}
+            <button
+              type="button"
+              onClick={() => toggleFolder(ids)}
+              aria-pressed={allOn}
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition",
+                allOn
+                  ? "bg-ink text-cream"
+                  : someOn
+                    ? "bg-subtle text-ink/70 hover:text-ink"
+                    : "text-ink/60 hover:text-ink",
+              )}
+            >
+              <ItemIcon
+                src={
+                  open
+                    ? "/sidebar/folder_clicked.png"
+                    : "/sidebar/folder_unclicked.png"
+                }
+                onFilled={allOn}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {group.folder.title}
+              </span>
+              <span
+                className={cn(
+                  "shrink-0 tabular-nums",
+                  allOn ? "text-cream/60" : "text-ink/45",
+                )}
+              >
+                {due}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleCollapsed(group.folder!.id)}
+              aria-expanded={open}
+              aria-label={`${group.folder.title} ${open ? "접기" : "펼치기"}`}
+              className="shrink-0 rounded-md p-1.5 text-ink/45 transition hover:bg-subtle hover:text-ink"
+            >
+              <Chevron open={open} />
+            </button>
+          </div>
+        ) : null}
+        {open ? (
+          <ul
+            className={cn(
+              "flex flex-col gap-0.5",
+              // 폴더 안 단어장은 사이드바처럼 한 칸 들여 선을 긋는다.
+              group.folder && "ml-3 border-l border-taupe/30 pl-1.5",
+            )}
+          >
+            {group.books.map((book) => {
+              const n = counts?.byBook[book.id] ?? 0;
+              const on = selected.includes(book.id);
+              return (
+                <li key={book.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleBook(book.id)}
+                    aria-pressed={on}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition",
+                      // 켜진 줄은 행 전체를 Obsidian으로 채운다.
+                      // 디자인 토큰의 "선택은 Obsidian 채움" 규칙 그대로다.
+                      on ? "bg-ink text-cream" : "text-ink/60 hover:text-ink",
+                    )}
+                  >
+                    <ItemIcon
+                      src={
+                        on
+                          ? "/sidebar/doc_clicked.png"
+                          : "/sidebar/doc_unclicked.png"
+                      }
+                      onFilled={on}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {book.title}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 tabular-nums",
+                        on ? "text-cream/60" : "text-ink/45",
+                      )}
+                    >
+                      {n}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
+    );
+  });
+
+  // 브라우저 — 왼쪽에 명조 제목 · 개수 · 시작, 오른쪽 칸에 단어장 목록.
+  // 앱 모양은 아래 그대로다.
+  if (!appMode) {
+    return (
+      <main
+        className={cn(
+          SCREEN,
+          "mx-auto grid w-full max-w-6xl content-center gap-12 px-6 py-16 lg:gap-16",
+          showBookPicker && "lg:grid-cols-[minmax(0,1fr)_20rem]",
+        )}
+      >
+        <section className="flex min-w-0 flex-col items-start">
+          <p aria-hidden className="text-base text-ink/75">
+            /ᐠ .⑅.ᐟ\ﾉ
+          </p>
+          <h1 className="mt-4 flex items-baseline gap-4 font-serif text-5xl font-bold tracking-[-0.02em] text-ink">
+            <span>테스트</span>
+            {/* 픽셀 폰트는 한자·한글이 없다 — 이 가나 문구에만 쓴다 */}
+            <span className="font-pixel text-2xl font-normal tracking-normal text-ink/60">
+              テスト
+            </span>
+          </h1>
+          <p className="mt-4 text-lg text-ink/75">
+            {loading ? (
+              "단어를 세는 중이냥"
+            ) : dueCount === 0 ? (
+              "오늘은 복습할 단어가 없다냥"
+            ) : (
+              <>
+                복습할 때가 된 단어{" "}
+                <span className="font-bold tabular-nums text-ink">
+                  {dueCount}
+                </span>
+                개가 기다리는 중이냥
+              </>
+            )}
+          </p>
+
+          <div className="mt-12 grid w-full items-end gap-10 border-t border-ink/10 pt-10 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">몇 개 볼까요?</p>
+              <div className="mt-4 flex items-baseline gap-3">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={limit === 0 ? 0 : 1}
+                  max={limit}
+                  disabled={limit === 0}
+                  value={countValue}
+                  onChange={(e) => setCountText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void start();
+                  }}
+                  aria-label="출제할 단어 개수"
+                  className="w-44 min-w-24 border-b border-ink/15 bg-transparent pb-2 pr-2 font-serif text-8xl supports-[field-sizing:content]:w-auto [field-sizing:content] font-bold leading-none tabular-nums tracking-[-0.03em] text-ink outline-none transition-colors focus:border-ink"
+                />
+                <span className="text-xl text-ink/60">개</span>
+              </div>
+
+              <input
+                type="range"
+                min={limit === 0 ? 0 : 1}
+                // max가 min보다 작으면 브라우저가 값을 제멋대로 잡는다.
+                max={Math.max(limit, 1)}
+                disabled={limit === 0}
+                value={size}
+                onChange={(e) => setCountText(e.target.value)}
+                aria-label="출제할 단어 개수 조절"
+                className="mt-8 h-1 w-full max-w-md cursor-pointer accent-ink"
+              />
+
+              <div className="mt-8">
+                <SubtleButton
+                  onClick={() => setShuffle((prev) => !prev)}
+                  aria-pressed={shuffle}
+                  className={cn(
+                    "h-9 border-ink/15 px-4 text-sm text-ink/75",
+                    shuffle && "border-ink bg-ink text-cream hover:text-cream",
+                  )}
+                >
+                  {shuffle ? "랜덤 섞기 ON" : "랜덤 섞기"}
+                </SubtleButton>
+              </div>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={nyaki("fighting")}
+              alt=""
+              width={1792}
+              height={2400}
+              className="hidden h-auto w-48 shrink-0 sm:block"
+            />
+          </div>
+
+          {error ? <p className="mt-6 text-sm text-red-700">{error}</p> : null}
+
+          <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
+            <PrimaryButton
+              onClick={start}
+              disabled={!due || size < 1 || loading || picked.length === 0}
+              className="group relative h-12 min-w-44 px-8 text-base hover:bg-ink/85"
+            >
+              {loading ? null : <CatEarsMark />}
+              {loading ? "불러오는 중…" : "시작하기"}
+            </PrimaryButton>
+            {/* 연습 모드 — 채점 없이 넘겨 보기. 고른 단어장을 그대로 넘긴다(안 골랐으면 전체). */}
+            <Link
+              href={
+                showBookPicker && selected.length > 0
+                  ? `/review/practice?books=${selected.map(encodeURIComponent).join(",")}`
+                  : "/review/practice"
+              }
+              className="text-base text-ink/75 underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+            >
+              연습 모드 — 기록 없이 넘겨 보기
+            </Link>
+          </div>
+        </section>
+
+        {showBookPicker ? (
+          <aside className="flex flex-col gap-1 lg:border-l lg:border-ink/10 lg:pl-8 [&_button]:text-sm">
+            <p className="mb-3 px-3 text-sm font-medium text-ink">
+              단어장 고르기
+            </p>
+            {bookList}
+          </aside>
+        ) : null}
       </main>
     );
   }
@@ -1449,120 +1976,7 @@ export default function ReviewPage() {
                 단어장 고르기
               </p>
             ) : null}
-            {bookGroups.map((group) => {
-              const ids = group.books.map((book) => book.id);
-              const allOn = ids.every((id) => selected.includes(id));
-              const someOn = ids.some((id) => selected.includes(id));
-              const due = ids.reduce(
-                (sum, id) => sum + (counts?.byBook[id] ?? 0),
-                0,
-              );
-              const open =
-                !group.folder || !collapsedFolders.includes(group.folder.id);
-              return (
-                <div key={group.folder?.id ?? "loose"}>
-                  {group.folder ? (
-                    <div className="mb-0.5 flex items-center gap-1">
-                      {/* 폴더 줄을 누르면 안의 단어장을 한꺼번에 고른다. 다 켜졌으면
-                        단어장 줄처럼 칠하고, 일부만 켜졌으면 옅게 칠한다. */}
-                      <button
-                        type="button"
-                        onClick={() => toggleFolder(ids)}
-                        aria-pressed={allOn}
-                        className={cn(
-                          "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition",
-                          allOn
-                            ? "bg-ink text-cream"
-                            : someOn
-                              ? "bg-subtle text-ink/70 hover:text-ink"
-                              : "text-ink/60 hover:text-ink",
-                        )}
-                      >
-                        <ItemIcon
-                          src={
-                            open
-                              ? "/sidebar/folder_clicked.png"
-                              : "/sidebar/folder_unclicked.png"
-                          }
-                          onFilled={allOn}
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {group.folder.title}
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 tabular-nums",
-                            allOn ? "text-cream/60" : "text-ink/45",
-                          )}
-                        >
-                          {due}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleCollapsed(group.folder!.id)}
-                        aria-expanded={open}
-                        aria-label={`${group.folder.title} ${open ? "접기" : "펼치기"}`}
-                        className="shrink-0 rounded-md p-1.5 text-ink/45 transition hover:bg-subtle hover:text-ink"
-                      >
-                        <Chevron open={open} />
-                      </button>
-                    </div>
-                  ) : null}
-                  {open ? (
-                    <ul
-                      className={cn(
-                        "flex flex-col gap-0.5",
-                        // 폴더 안 단어장은 사이드바처럼 한 칸 들여 선을 긋는다.
-                        group.folder && "ml-3 border-l border-taupe/30 pl-1.5",
-                      )}
-                    >
-                      {group.books.map((book) => {
-                        const n = counts?.byBook[book.id] ?? 0;
-                        const on = selected.includes(book.id);
-                        return (
-                          <li key={book.id}>
-                            <button
-                              type="button"
-                              onClick={() => toggleBook(book.id)}
-                              aria-pressed={on}
-                              className={cn(
-                                "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition",
-                                // 켜진 줄은 행 전체를 Obsidian으로 채운다.
-                                // 디자인 토큰의 "선택은 Obsidian 채움" 규칙 그대로다.
-                                on
-                                  ? "bg-ink text-cream"
-                                  : "text-ink/60 hover:text-ink",
-                              )}
-                            >
-                              <ItemIcon
-                                src={
-                                  on
-                                    ? "/sidebar/doc_clicked.png"
-                                    : "/sidebar/doc_unclicked.png"
-                                }
-                                onFilled={on}
-                              />
-                              <span className="min-w-0 flex-1 truncate">
-                                {book.title}
-                              </span>
-                              <span
-                                className={cn(
-                                  "shrink-0 tabular-nums",
-                                  on ? "text-cream/60" : "text-ink/45",
-                                )}
-                              >
-                                {n}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : null}
-                </div>
-              );
-            })}
+            {bookList}
           </div>
         ) : null}
       </main>

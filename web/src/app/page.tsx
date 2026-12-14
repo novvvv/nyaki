@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { useAuth } from "@/components/auth-provider";
-import { InstallButton } from "@/components/install-button";
+import { CatEarsMark } from "@/components/cat-ears-mark";
+import { WebHome } from "@/components/web-home";
 import { pictureWords, WordCard } from "@/components/word-card";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
@@ -15,10 +16,10 @@ import { cn } from "@/lib/utils";
 
 // import { PricingSection } from "@/components/pricing-section"; // 플랜 섹션 일단 주석처리
 
-/** 형광펜 밑줄 — 글자 아래쪽 절반에만 칠한다. 다크모드에서는 더 옅게. */
+/** 형광펜 밑줄 — 글자 아래쪽 절반에만 칠한다. 색은 분홍 토큰(다크에서는 저절로 옅어진다). */
 function Mark({ children }: { children: ReactNode }) {
   return (
-    <mark className="bg-transparent bg-[linear-gradient(transparent_58%,var(--marker)_58%)] px-0.5 text-ink [--marker:#efd6d6] dark:[--marker:rgba(239,214,214,0.3)]">
+    <mark className="bg-transparent bg-[linear-gradient(transparent_58%,var(--nyaki-blush)_58%)] px-0.5 text-ink">
       {children}
     </mark>
   );
@@ -27,7 +28,7 @@ function Mark({ children }: { children: ReactNode }) {
 /** 이미지 연상 — 그림 한 장이 단어 하나로 이어진다. */
 function PictureToWord() {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/cards/N5_1_aki.webp"
@@ -35,17 +36,19 @@ function PictureToWord() {
         width={720}
         height={793}
         loading="lazy"
-        className="size-16 rounded-lg bg-white object-cover object-top ring-1 ring-black/10"
+        className="size-16 rounded-lg bg-white object-cover object-top ring-1 ring-ink/10"
       />
       <div className="text-center">
-        <p className="text-[10px] leading-none text-ink/45">あき</p>
-        <p className="mt-1 text-3xl font-semibold leading-none text-ink">秋</p>
+        <p className="text-xs leading-none text-ink/60">あき</p>
+        <p className="mt-1 font-serif text-4xl font-bold leading-none text-ink">
+          秋
+        </p>
       </div>
     </div>
   );
 }
 
-/** 쇼츠 — 유튜브 재생 아이콘 하나. */
+/** 쇼츠 — 유튜브 재생 아이콘 하나. 유튜브의 표시라 그 빨강을 그대로 쓴다. */
 function ShortsIcon() {
   return (
     <svg viewBox="0 0 28 20" aria-hidden className="h-12 w-auto">
@@ -58,11 +61,12 @@ function ShortsIcon() {
 /**
  * 망각곡선 — 복습 없이 떨어지는 점선과, 복습할 때마다 다시 올라가며 점점
  * 천천히 떨어지는 실선. 그림일 뿐 실제 계산값은 아니다.
+ * 복습한 점은 테스트 화면의 "공부한 날"과 같은 표시(분홍 + 검은 테두리)다.
  */
 function ForgettingCurve() {
   const reviews = [30, 80, 150];
   return (
-    <div className="w-full max-w-[260px]">
+    <div className="w-full max-w-[240px]">
       <svg viewBox="0 0 240 60" aria-hidden className="h-14 w-full">
         <path
           d="M0 6 Q30 46 240 56"
@@ -80,15 +84,22 @@ function ForgettingCurve() {
           className="text-ink"
         />
         {reviews.map((x) => (
-          <circle key={x} cx={x} cy={6} r={3.5} fill="#f59e0b" />
+          <circle
+            key={x}
+            cx={x}
+            cy={6}
+            r={4}
+            className="fill-blush stroke-ink"
+            strokeWidth={1.5}
+          />
         ))}
       </svg>
-      <div className="mt-1.5 flex gap-3 text-[10px] text-ink/50">
-        <span className="flex items-center gap-1">
-          <span className="size-1.5 rounded-full bg-[#f59e0b]" />
+      <div className="mt-2 flex gap-4 text-xs text-ink/60">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full border border-ink bg-blush" />
           복습할수록 오래 기억
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-1.5">
           <span className="w-3 border-t border-dashed border-ink/40" />
           복습 안 하면
         </span>
@@ -100,16 +111,16 @@ function ForgettingCurve() {
 /** 내 단어장 — 어디서 왔든 같은 단어장에 담긴다. */
 function CustomChips() {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {["애니 대사", "J-POP 가사", "자주 틀리는 단어"].map((label) => (
         <span
           key={label}
-          className="rounded-full border border-taupe/60 px-2.5 py-1 text-[11px] text-ink/70"
+          className="rounded-full border border-ink/15 px-3 py-1 text-xs text-ink/75"
         >
           {label}
         </span>
       ))}
-      <span className="rounded-full border border-dashed border-ink/40 px-2.5 py-1 text-[11px] text-ink/55">
+      <span className="rounded-full border border-dashed border-ink/40 px-3 py-1 text-xs text-ink/60">
         + 직접 추가
       </span>
     </div>
@@ -163,125 +174,105 @@ const FEATURES: { title: string; visual: ReactNode; body: ReactNode }[] = [
   },
 ];
 
-/** 랜딩에 펼쳐 보이는 카드 — 예전 N5 그림 단어 팩의 카드들. */
+/** 랜딩에 보이는 카드 — 예전 N5 그림 단어 팩의 카드들. */
 const SAMPLE_CARDS = pictureWords(LANDING_CARDS);
 
-/** 카드마다 부채꼴 자리 — 왼쪽 · 가운데 · 오른쪽. 마우스를 올리면 조금 더 벌어진다. */
-const FAN = [
-  "-translate-x-[135%] translate-y-4 rotate-[-10deg] group-hover:-translate-x-[150%] group-hover:rotate-[-13deg]",
-  "-translate-x-1/2 -translate-y-1 group-hover:-translate-y-3",
-  "translate-x-[35%] translate-y-4 rotate-[10deg] group-hover:translate-x-1/2 group-hover:rotate-[13deg]",
-];
-
-/** 겹쳐 펼친 카드 팩. */
-function CardDeck() {
-  const base =
-    "absolute left-1/2 top-6 transition-transform duration-300 ease-out";
+/** 섹션 머리 — 명조 제목, 그 아래 상태(준비 중)와 한 문장. 꼬리표를 제목 위에 따로 달지 않는다. */
+function SectionHead({
+  title,
+  status,
+  children,
+}: {
+  title: string;
+  status?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className="group relative mx-auto h-[300px] w-full max-w-xl sm:h-[420px]">
-      {SAMPLE_CARDS.slice(0, FAN.length).map((word, index) => (
-        <WordCard
-          key={word.term}
-          word={word}
-          no={index + 1}
-          className={cn(base, "w-[136px] sm:w-[200px]", FAN[index])}
-        />
-      ))}
+    <div className="max-w-md">
+      <h2 className="text-balance font-serif text-3xl font-bold leading-tight tracking-[-0.01em] text-ink sm:text-4xl">
+        {title}
+      </h2>
+      {status ? (
+        <p className="mt-3 text-sm font-medium text-ink/60">{status}</p>
+      ) : null}
+      {children ? (
+        <p className="mt-4 text-base leading-relaxed text-ink/75">{children}</p>
+      ) : null}
     </div>
   );
 }
 
-/**
- * 로그인한 사람의 메인 — 냐키와, 그 옆에 폰 크기로 띄운 이 사이트(앱 화면).
- * 같은 주소라 로그인 · 단어장이 그대로 보이고 눌러서 쓸 수 있다. 설치한 앱도
- * 바로 이 화면이다.
- *
- * 좁은 화면에서는 폰을 빼고 다운로드 버튼만 둔다 — 폰 안에 폰을 넣지 않는다.
- * 그래서 폰 안의 메인(좁은 폭)은 다시 폰을 그리지 않는다.
- */
-/** 메인의 요금제 — 가격만 짧게, 자세한 건 /pricing. */
+/** 메인의 요금제 — 가격만 짧게, 자세한 건 /pricing. 칸은 카드 대신 선으로 가른다. */
 function PlansTeaser() {
   return (
-    <section className="mt-20">
-      <div className="flex flex-col items-center text-center">
-        <span className="rounded-full border border-taupe/60 px-2.5 py-0.5 text-[11px] font-medium text-ink/55">
-          준비 중
-        </span>
-        <h2 className="mt-3 text-lg font-semibold text-ink sm:text-xl">
-          요금제
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink/55">
+    <section className="grid gap-12 border-t border-ink/10 py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <div>
+        <SectionHead title="요금제" status="준비 중">
           기본 기능은 무료예요. 유료 플랜은 준비 중이고, 가격은 바뀔 수 있어요.
-        </p>
-      </div>
-      <ul className="mx-auto mt-8 grid max-w-2xl gap-3 sm:grid-cols-3">
-        {PLANS.map((plan) => (
-          <li
-            key={plan.id}
-            className={cn(
-              "rounded-2xl border px-4 py-4 text-center",
-              plan.highlight ? "border-ink/80" : "border-taupe/60",
-            )}
-          >
-            <p className="text-sm font-semibold text-ink">{plan.name}</p>
-            <p className="mt-1 text-ink">
-              <span className="text-xl font-bold tabular-nums">
-                {plan.price}
-              </span>
-              {plan.per ? (
-                <span className="ml-0.5 text-xs text-ink/45">{plan.per}</span>
-              ) : null}
-            </p>
-            <p className="mt-1 text-xs text-ink/45">{plan.summary}</p>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-6 text-center">
+        </SectionHead>
         <Link
           href="/pricing"
-          className="inline-flex rounded-full border border-ink px-4 py-2 text-sm font-medium text-ink transition hover:bg-subtle"
+          className="mt-8 inline-flex h-11 items-center rounded-lg border border-ink/80 px-5 text-sm font-medium text-ink transition-colors hover:bg-subtle"
         >
           요금제 자세히 보기
         </Link>
       </div>
+      <ul className="grid self-start border-y border-ink/10 sm:grid-cols-3 sm:divide-x sm:divide-ink/10">
+        {PLANS.map((plan) => (
+          <li
+            key={plan.id}
+            className={cn(
+              "border-t-2 py-8 first:pl-0 sm:px-6 sm:last:pr-0",
+              // 강조할 칸은 바탕색을 바꾸지 않고 위에 굵은 선 하나.
+              plan.highlight ? "border-t-ink" : "border-t-transparent",
+            )}
+          >
+            <p className="text-sm font-medium text-ink">{plan.name}</p>
+            <p className="mt-4 whitespace-nowrap text-ink">
+              <span className="font-serif text-3xl font-bold tabular-nums">
+                {plan.price}
+              </span>
+              {plan.per ? (
+                <span className="ml-1 text-sm text-ink/60">{plan.per}</span>
+              ) : null}
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-ink/75">
+              {plan.summary}
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
+/**
+ * 로그인 상태를 확인하는 동안, 그리고 앱에서 오늘 화면으로 넘어가는 동안 —
+ * 고양이만 보여 준다(로그인한 사람에게 소개 페이지가 번쩍이지 않게).
+ */
 function CatOnly() {
   const nyaki = useNyakiImage();
   return (
-    <main className="flex min-h-[calc(100vh-8.5rem)] flex-col items-center justify-center gap-10 px-6 py-16 md:flex-row md:gap-16">
+    <main className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center justify-center px-6 py-16">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={nyaki("normal")}
         alt="Nyaki 고양이"
         width={1792}
         height={2400}
-        className="block h-auto w-[min(380px,80vw)]"
+        className="block h-auto w-[min(320px,70vw)]"
       />
-      <div className="flex flex-col items-center gap-5">
-        <div className="hidden overflow-hidden rounded-[44px] border-[10px] border-ink shadow-[0_24px_60px_-20px_rgba(0,0,0,0.35)] md:block">
-          <iframe
-            src="/today"
-            title="Nyaki 앱 화면"
-            className="block h-[min(720px,calc(100vh-14rem))] w-[360px] bg-cream"
-            style={{ border: 0 }}
-          />
-        </div>
-        <InstallButton />
-        <Link
-          href="/pricing"
-          className="text-sm text-ink/50 underline-offset-4 transition hover:text-ink hover:underline"
-        >
-          요금제 보기
-        </Link>
-      </div>
     </main>
   );
 }
 
-/** 메인. 로그인 안 한 사람에게는 냐키가 무엇인지 알려주는 짧은 랜딩을 보여준다. */
+/**
+ * 메인. 로그인한 사람에게는 오늘 할 일(WebHome), 앱에서는 오늘 화면으로 보낸다.
+ * 로그인 안 한 사람에게는 냐키가 무엇인지 알려주는 짧은 랜딩을 보여준다.
+ * 첫 화면 — 왼쪽 글(명조 제목 · 한 문장 · 버튼), 오른쪽 냐키와 그 앞에 놓인 카드 한 장.
+ * 1280×800에서 제목 · 문장 · 버튼이 스크롤 없이 모두 보인다.
+ * 그다음 그림 카드 세 장, 기능 넷, 요금제.
+ */
 export default function HomePage() {
   const { ready, user } = useAuth();
   const appMode = useAppMode();
@@ -291,101 +282,102 @@ export default function HomePage() {
   useEffect(() => {
     if (appMode && user) router.replace("/today");
   }, [appMode, user, router]);
-  // 로그인 상태를 확인하는 동안에도 고양이만 — 로그인한 사람에게 랜딩이 번쩍이지 않게.
-  if (!ready || user) return <CatOnly />;
+  if (!ready || (appMode && user)) return <CatOnly />;
+  // 브라우저에서 로그인했으면 오늘 할 일을 넓은 화면 모양으로.
+  if (user) return <WebHome />;
+
+  const [first] = SAMPLE_CARDS;
 
   return (
-    <main className="mx-auto w-full max-w-4xl break-keep px-6 py-16 sm:py-20">
-      {/* 첫 화면 — 왼쪽 소개, 오른쪽 냐키. 좁은 화면에서는 냐키가 아래로. */}
-      <section className="flex flex-col items-center gap-10 pt-4 text-center sm:flex-row sm:justify-between sm:gap-8 sm:text-left">
-        <div className="flex flex-col items-center sm:items-start">
-          <h1 className="text-2xl font-semibold leading-snug tracking-tight text-ink sm:text-3xl">
-            이미지 연상과 간격 반복으로 완성하는
-            <br />
-            JLPT N5 · N4 단어장
+    <main className="mx-auto w-full max-w-6xl break-keep px-6">
+      <section className="grid items-center gap-12 py-16 lg:min-h-[min(calc(100vh-4rem),56rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-12">
+        <div className="flex min-w-0 flex-col items-start">
+          <h1 className="font-serif text-4xl font-bold leading-[1.2] tracking-[-0.02em] text-ink [overflow-wrap:break-word] sm:text-5xl lg:text-[56px]">
+            <span className="block text-balance">
+              이미지 연상과 간격 반복으로 완성하는
+            </span>
+            <span className="block">JLPT N5 · N4 단어장</span>
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-ink/55 sm:text-base">
-            뇌과학이 증명한 두 가지 암기법,
-            <br className="sm:hidden" /> 냐키가 제일 편하게 떠먹여 줄게요.
+          <p className="mt-6 max-w-md text-balance text-lg leading-relaxed text-ink/75">
+            뇌과학이 증명한 두 가지 암기법, 냐키가 제일 편하게 떠먹여 줄게요.
           </p>
-          {/* 복습 화면의 외움 · 모름 버튼과 같은 모양. 로그인이 외움(귀 · 눈), 카드 보기가 모름. */}
-          <div className="mt-10 grid w-full max-w-md grid-cols-2 gap-2.5">
+          {/* 테스트 화면의 외움 버튼과 같은 모양 — 귀 · 눈이 달린 것이 주요 버튼이다. */}
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <Link
+              href="/login?next=%2Fword-books"
+              className="group relative inline-flex h-12 min-w-44 items-center justify-center whitespace-nowrap rounded-lg border border-ink bg-ink px-8 text-base font-medium text-cream transition-colors hover:bg-ink/85"
+            >
+              <CatEarsMark />
+              로그인
+            </Link>
             <a
               href="#cards"
-              className="flex items-center justify-center whitespace-nowrap rounded-lg border border-ink px-3 py-3.5 text-sm font-medium text-ink transition hover:bg-subtle"
+              className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-lg border border-ink/80 px-6 text-base font-medium text-ink transition-colors hover:bg-subtle"
             >
               단어 카드 미리보기
             </a>
-            <Link
-              href="/login?next=%2Fword-books"
-              className="group relative flex items-center justify-center whitespace-nowrap rounded-lg border border-ink bg-ink px-3 py-3.5 text-sm font-medium text-cream transition hover:bg-ink/85"
+          </div>
+        </div>
+
+        {/* 냐키가 서 있고, 그 앞에 그림 카드 한 장이 비스듬히 놓인다. */}
+        <div className="relative mx-auto w-full max-w-[420px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={nyaki("normal")}
+            alt="Nyaki"
+            width={1792}
+            height={2400}
+            className="ml-auto block h-auto w-[82%]"
+          />
+          {first ? (
+            <WordCard
+              word={first}
+              no={1}
+              className="absolute bottom-6 left-0 w-[44%] -rotate-6"
+            />
+          ) : null}
+        </div>
+      </section>
+
+      <section id="cards" className="scroll-mt-24 border-t border-ink/10 py-24">
+        <SectionHead title="JLPT N5 · N4 그림 단어장" status="준비 중">
+          유튜브 쇼츠에서 하루 한 장씩 먼저 공개하고, 차곡차곡 모아서 단어장으로
+          올릴 예정이에요.
+        </SectionHead>
+        {/* 카드를 겹치지 않고 크게 나란히 — 한 장씩 들여다볼 수 있게. */}
+        <ul className="mt-14 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-4 sm:gap-8">
+          {SAMPLE_CARDS.map((word, index) => (
+            <li key={word.term}>
+              <WordCard
+                word={word}
+                no={index + 1}
+                className="transition-transform duration-200 hover:-translate-y-1 motion-reduce:transition-none"
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* 기능 넷 — 같은 모양의 카드 네 장 대신, 그림 · 제목 · 글을 한 줄씩 선으로 가른다. */}
+      <section className="border-t border-ink/10">
+        <dl className="divide-y divide-ink/10">
+          {FEATURES.map((feature) => (
+            <div
+              key={feature.title}
+              className="grid gap-6 py-12 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-12"
             >
-              <svg
-                viewBox="0 0 40 14"
-                aria-hidden
-                className="absolute -top-3 right-3 h-3.5 w-10 fill-ink transition group-hover:fill-ink/85"
-              >
-                <path d="M1.5 14 C2.6 8.5 4 4 6.2 0 C8.6 4.2 10.8 9 13 14 Z" />
-                <path d="M27 14 C29.2 9 31.4 4.2 33.8 0 C36 4 37.4 8.5 38.5 14 Z" />
-              </svg>
-              <span
-                aria-hidden
-                className="absolute right-10 top-2 flex size-2 items-center justify-center"
-              >
-                <span className="h-[2px] w-2 rounded-full bg-cream transition-all duration-200 group-hover:h-2 group-hover:w-[2px]" />
-              </span>
-              <span
-                aria-hidden
-                className="absolute right-[22px] top-2 flex size-2 items-center justify-center"
-              >
-                <span className="h-[2px] w-2 rounded-full bg-cream transition-all duration-200 group-hover:h-2 group-hover:w-[2px]" />
-              </span>
-              로그인
-            </Link>
-          </div>
-        </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={nyaki("normal")}
-          alt="Nyaki"
-          width={1792}
-          height={2400}
-          className="block h-auto w-[min(300px,70vw)] shrink-0 sm:w-[280px]"
-        />
-      </section>
-
-      <section id="cards" className="mt-24 scroll-mt-24">
-        <div className="flex flex-col items-center text-center">
-          <span className="rounded-full border border-taupe/60 px-2.5 py-0.5 text-[11px] font-medium text-ink/55">
-            준비 중
-          </span>
-          <h2 className="mt-3 text-lg font-semibold text-ink sm:text-xl">
-            JLPT N5 · N4 그림 단어장
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/55">
-            유튜브 쇼츠에서 하루 한 장씩 먼저 공개하고,
-            <br className="sm:hidden" /> 차곡차곡 모아서 단어장으로 올릴
-            예정이에요.
-          </p>
-        </div>
-        <div className="mt-8">
-          <CardDeck />
-        </div>
-      </section>
-
-      <section className="mt-20 grid gap-4 sm:grid-cols-2">
-        {FEATURES.map((feature) => (
-          <div
-            key={feature.title}
-            className="rounded-lg border border-taupe/60 px-5 py-5"
-          >
-            <div className="mb-4 flex h-20 items-center">{feature.visual}</div>
-            <h2 className="text-sm font-semibold text-ink">{feature.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink/55">
-              {feature.body}
-            </p>
-          </div>
-        ))}
+              <div className="flex h-20 items-center">{feature.visual}</div>
+              <div className="max-w-xl">
+                <dt className="text-balance font-serif text-2xl font-bold leading-snug text-ink">
+                  {feature.title}
+                </dt>
+                <dd className="mt-3 text-base leading-relaxed text-ink/75">
+                  {feature.body}
+                </dd>
+              </div>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <PlansTeaser />

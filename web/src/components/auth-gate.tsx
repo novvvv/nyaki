@@ -16,7 +16,7 @@ function LandingScreen({
 }) {
   const nyaki = useNyakiImage();
   return (
-    <main className="flex min-h-[calc(100vh-8.5rem)] flex-col items-center justify-center px-6 py-16 text-center">
+    <main className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-6 py-16 text-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={nyaki("normal")}

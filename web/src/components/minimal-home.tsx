@@ -9,10 +9,17 @@ import {
   type MemoryPoint,
   type MemorySeries,
 } from "@/components/charts/memory-curve";
+import { WordAddedTrend } from "@/components/charts/word-added-trend";
 import { IndexLabel } from "@/components/minimal-ui";
 import type { TodayViewProps } from "@/components/today-view";
-import { fetchMasteryHistory, type MasteryPoint } from "@/lib/api-client";
+import {
+  fetchDailyAdded,
+  fetchMasteryHistory,
+  type DailyAdded,
+  type MasteryPoint,
+} from "@/lib/api-client";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { fillDailyCounts, type DailyCount } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 
 const CURVE_DAYS = 30;
@@ -76,10 +83,46 @@ function useMemoryNote(): MemoryNote {
   return { curve };
 }
 
+interface AddedNote {
+  /** 날짜별 추가한 단어 수(빈 날도 0으로 채움). 받는 중이면 null */
+  added: DailyCount[] | null;
+}
+
+/** 메인의 단어 추가 막대 — 통계 화면과 같은 API(/v1/stats/daily-added), 곡선과 같은 30일. */
+function useAddedNote(): AddedNote {
+  const { getToken } = useAuth();
+  const [rows, setRows] = useState<DailyAdded[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const token = await getToken();
+      if (!token) return;
+      try {
+        const next = await fetchDailyAdded(token, CURVE_DAYS);
+        if (!cancelled) setRows(next);
+      } catch {
+        // 막대 하나 때문에 메인을 못 보게 만들지 않는다 — 빈 막대로 둔다.
+        if (!cancelled) setRows([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken]);
+
+  const added = useMemo(
+    () => (rows ? fillDailyCounts(rows, CURVE_DAYS) : null),
+    [rows],
+  );
+  return { added };
+}
+
 /** 미니멀 스킨의 브라우저 메인(로그인한 사람). 데이터를 모아 아래 모양에 넘긴다. */
 export function MinimalHome(today: TodayViewProps) {
   const note = useMemoryNote();
-  return <MinimalHomeView {...today} {...note} />;
+  const added = useAddedNote();
+  return <MinimalHomeView {...today} {...note} {...added} />;
 }
 
 /**
@@ -151,20 +194,56 @@ function CurveColumn({
 }
 
 /**
+ * 단어 추가 한 단 — 통계 화면의 New words와 같은 막대(막대 · 곡선 토글 포함).
+ * 이름표 · 뜻 한 줄은 곡선 단과 같은 모양이고, 곡선 단의 "오늘 값" 줄 자리에
+ * 차트의 제목 줄이 온다. 막대 그림 칸(160px)의 위끝이 곡선 그림 칸과 같은 높이에
+ * 오도록 차트를 조금 덜 띄운다(제목 줄 아래 12px + 차트 안 위 여백 14px만큼).
+ */
+function AddedColumn({ added }: AddedNote) {
+  const total = added?.reduce((sum, day) => sum + day.count, 0) ?? 0;
+  return (
+    <section aria-labelledby="added-title">
+      <div className="flex items-baseline gap-3">
+        <IndexLabel id="added-title" className={COLUMN_LABEL}>
+          New words
+        </IndexLabel>
+        <span className="text-[11px] text-ink/40">최근 {CURVE_DAYS}일</span>
+      </div>
+      <p className="mt-1 text-[11px] text-ink/45">하루에 새로 추가한 단어</p>
+      {added ? (
+        <div className="mt-2.5">
+          <WordAddedTrend
+            data={added}
+            note={`${CURVE_DAYS}일 동안 ${total}개`}
+            shapeToggle
+          />
+        </div>
+      ) : (
+        <p className="mt-4 flex h-40 items-center text-ink/45">불러오는 중…</p>
+      )}
+    </section>
+  );
+}
+
+/**
  * 미니멀 스킨의 메인 — doildev 같은 한 장짜리 노트. 선 · 상자 없이 여백으로 나눈다.
  * 맨 위 가운데: 왼쪽에 냐키, 오른쪽에 오늘 복습할 카드 수 · 문구 · 테스트 시작 · 연습 모드.
- * 그 아래 두 단: 장기 기억 곡선(다음 복습이 한 달 이상 남은 카드) |
- * 외운 카드 곡선(하루 이상 남은 카드). 둘 다 지난 30일, 같은 세로 기준(전체 카드).
+ * 그 아래 세 단: 장기 기억 곡선(다음 복습이 한 달 이상 남은 카드) |
+ * 외운 카드 곡선(하루 이상 남은 카드) | 날짜별 추가한 단어. 모두 지난 30일.
+ * 두 곡선은 같은 세로 기준(전체 카드)이다. 세 단이 좁아지지 않게 본문을 머리말(5xl)보다
+ * 넓은 6xl로 둔다 — 머리말은 가운데 정렬이라 폭이 달라도 어긋나 보이지 않는다.
+ * 중간 폭에서는 곡선 둘을 나란히, 단어 추가는 그 아래 한 줄 전체로.
  */
 export function MinimalHomeView({
   due,
   curve,
-}: Pick<TodayViewProps, "due"> & MemoryNote) {
+  added,
+}: Pick<TodayViewProps, "due"> & MemoryNote & AddedNote) {
   const done = due === 0;
   const nyaki = useNyakiImage();
 
   return (
-    <main className="mx-auto w-full max-w-5xl break-keep px-6 pb-24 text-[13px] leading-relaxed">
+    <main className="mx-auto w-full max-w-6xl break-keep px-6 pb-24 text-[13px] leading-relaxed">
       {/* 오늘 — 냐키와 숫자를 한 묶음으로 가운데에. 왼쪽 냐키(할 일이 있으면 파이팅,
           다 보면 웃는 얼굴)는 상반신만, 아래를 흐리게 지워 잘린 자리가 보이지 않게.
           오른쪽은 숫자 · 문구 · 링크를 왼쪽 정렬로. */}
@@ -220,8 +299,8 @@ export function MinimalHomeView({
         </div>
       </section>
 
-      {/* 두 단 — 장기 기억 | 외운 카드. */}
-      <div className="mt-20 grid gap-x-16 gap-y-14 md:grid-cols-2">
+      {/* 세 단 — 장기 기억 | 외운 카드 | 단어 추가. */}
+      <div className="mt-20 grid gap-x-12 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
         <CurveColumn
           id="long-term-title"
           title="Long-term memory"
@@ -238,6 +317,9 @@ export function MinimalHomeView({
           series="ok"
           curve={curve}
         />
+        <div className="md:col-span-2 lg:col-span-1">
+          <AddedColumn added={added} />
+        </div>
       </div>
     </main>
   );

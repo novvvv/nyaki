@@ -492,6 +492,10 @@ def sync_cards_for_word(session: Session, user_id: str, word: WordModel) -> None
 STAGE_LABELS = ("새 카드", "학습 중", "1일", "3일", "1주", "1달+")
 
 
+# 장기 기억 — 다음 복습까지 한 달 이상 남은 카드. 암기 단계의 마지막 칸(1달+)이다.
+LONG_TERM_DAYS = 30
+
+
 def _stage(interval_days: int, last_reviewed_at: datetime | None) -> int:
     if interval_days <= 0:
         return 0 if last_reviewed_at is None else 1
@@ -499,7 +503,7 @@ def _stage(interval_days: int, last_reviewed_at: datetime | None) -> int:
         return 2
     if interval_days < 7:
         return 3
-    if interval_days < 30:
+    if interval_days < LONG_TERM_DAYS:
         return 4
     return 5
 
@@ -602,12 +606,14 @@ def mastery_history(
     user_id: str,
     days: int,
     tz_offset_minutes: int = 0,
-) -> dict[str, list[tuple[str, int, int]]]:
-    """단어장별 날짜별 (OK 카드 수, 전체 카드 수). 통계 화면의 암기율 곡선이 쓴다.
+) -> dict[str, list[tuple[str, int, int, int]]]:
+    """단어장별 날짜별 (OK 카드 수, 전체 카드 수, 장기 기억 카드 수).
+    통계 화면의 암기율 곡선과 메인의 기억 곡선이 쓴다.
 
     지난 암기율은 저장해 두지 않았다. 대신 review_logs에 채점이 전부 남아 있어서
     카드마다 채점을 처음부터 다시 돌려(SM-2 재생) 그날 밤 카드 상태를 되살린다.
     OK 기준은 book_summaries와 같다 — 간격 1일 이상이고 너무 밀리지 않은 카드.
+    장기 기억은 그중 간격이 한 달(LONG_TERM_DAYS) 이상인 카드 — 암기 단계의 1달+ 칸.
 
     - 그날 끝(로컬 자정 직전)의 상태로 센다. **오늘은 지금 카드 상태**를 그대로
       써서 막대 · 단어장 화면의 암기율과 마지막 점이 반드시 같다.
@@ -677,6 +683,7 @@ def mastery_history(
     config = load_step_config(session, user_id)
     ok = [dict[str, int]() for _ in dates]
     total = [dict[str, int]() for _ in dates]
+    long_term = [dict[str, int]() for _ in dates]
 
     for card_id, (book_id, created_at, interval_now, due_now) in cards.items():
         state = Sm2State(
@@ -696,18 +703,27 @@ def mastery_history(
                 state.interval_days, state.due_at, checkpoint
             ):
                 ok[i][book_id] = ok[i].get(book_id, 0) + 1
+                if state.interval_days >= LONG_TERM_DAYS:
+                    long_term[i][book_id] = long_term[i].get(book_id, 0) + 1
 
         # 오늘 — 지금 카드 상태
         last = len(dates) - 1
         total[last][book_id] = total[last].get(book_id, 0) + 1
         if interval_now >= 1 and not _is_stale(interval_now, due_now, now):
             ok[last][book_id] = ok[last].get(book_id, 0) + 1
+            if interval_now >= LONG_TERM_DAYS:
+                long_term[last][book_id] = long_term[last].get(book_id, 0) + 1
 
-    result: dict[str, list[tuple[str, int, int]]] = {}
+    result: dict[str, list[tuple[str, int, int, int]]] = {}
     for i, d in enumerate(dates):
         for book_id, count in total[i].items():
             result.setdefault(book_id, []).append(
-                (d.isoformat(), ok[i].get(book_id, 0), count)
+                (
+                    d.isoformat(),
+                    ok[i].get(book_id, 0),
+                    count,
+                    long_term[i].get(book_id, 0),
+                )
             )
     return result
 

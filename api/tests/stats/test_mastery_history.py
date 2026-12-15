@@ -142,3 +142,26 @@ def test_today_matches_current_mastery_rate() -> None:
     assert _points(client, 1) == [(1, 2)]
     rows = client.get("/v1/word-books/summaries").json()
     assert next(r for r in rows if r["word_book_id"] == BOOK)["mastery_rate"] == 50
+
+
+def test_long_term_counts_cards_a_month_or_more_apart() -> None:
+    """장기 기억(long) — OK 카드 가운데 다음 복습까지 한 달 이상 남은 카드.
+    암기 단계의 마지막 칸(1달+)과 같은 값이어야 한다."""
+    client, user = _client()
+    for word_id in ("month", "week", "stale"):
+        _word(client, word_id)
+    now = datetime.now(timezone.utc)
+    _set_now_state(user, "month", 30, now + timedelta(days=30))
+    _set_now_state(user, "week", 7, now + timedelta(days=7))
+    # 한 달 간격인데 복습일을 한 달 넘게 넘겼다 — OK에서도 장기 기억에서도 빠진다.
+    _set_now_state(user, "stale", 30, now - timedelta(days=31))
+
+    rows = client.get(
+        "/v1/stats/mastery-history", params={"days": 1, "tz_offset": 0}
+    ).json()
+    point = next(row for row in rows if row["word_book_id"] == BOOK)["points"][-1]
+    assert (point["ok"], point["cards"], point["long"]) == (2, 3, 1)
+
+    summaries = client.get("/v1/word-books/summaries").json()
+    summary = next(row for row in summaries if row["word_book_id"] == BOOK)
+    assert summary["stages"][5] == point["long"]

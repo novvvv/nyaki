@@ -170,12 +170,14 @@ class DailyReviewedResponse(BaseModel):
 
 
 class MasteryPointResponse(BaseModel):
-    """그날 끝의 암기 카드 수(ok)와 전체 카드 수(cards). 암기율은 클라이언트가 나눈다 —
-    그룹은 단어장 여러 개를 더한 뒤 나눠야 맞아서다."""
+    """그날 끝의 암기 카드 수(ok)와 전체 카드 수(cards), 장기 기억 카드 수(long).
+    암기율은 클라이언트가 나눈다 — 그룹은 단어장 여러 개를 더한 뒤 나눠야 맞아서다.
+    long은 ok 가운데 다음 복습까지 한 달 이상 남은 카드(암기 단계의 1달+)다."""
 
     date: str  # YYYY-MM-DD, 요청한 시차 기준
     ok: int
     cards: int
+    long: int = 0
 
 
 class MasteryHistoryResponse(BaseModel):

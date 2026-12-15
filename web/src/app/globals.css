@@ -460,6 +460,12 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   border-color: var(--nyaki-stroke);
   color: var(--nyaki-ink);
 }
+/* 고른 상태(bg-ink — 단어/빈칸 · 섞기 · 설정 켜기 등). 바로 위 규칙이 글자를 먹색으로
+   덮어 검은 바탕에 검은 글자가 됐다. 주요 버튼(.ui-btn-primary)과 같은 모양으로. */
+:root[data-skin="minimal"]:not(.app) .ui-btn-subtle.bg-ink {
+  border-color: var(--nyaki-ink);
+  color: var(--nyaki-cream);
+}
 :root[data-skin="minimal"]:not(.app) .ui-btn-ghost {
   text-decoration: underline;
   text-decoration-color: var(--nyaki-taupe);

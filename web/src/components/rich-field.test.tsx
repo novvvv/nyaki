@@ -55,6 +55,8 @@ function select(editor: Editor, text: string) {
     if (index >= 0) from = pos + index;
   });
   if (from < 0) throw new Error(`${text}를 찾지 못했다`);
+  // 말풍선은 칸에 초점이 있을 때만 뜬다. jsdom은 초점을 옮기지 않으니 알려 준다.
+  fireEvent.focus(editor.view.dom);
   act(() => {
     editor.commands.setTextSelection({ from, to: from + text.length });
   });
@@ -74,6 +76,35 @@ describe("서식 넣는 단어 칸", () => {
   it("빈칸 · 표 기호는 글자 그대로 보인다", async () => {
     const { root } = await setup("{{c1::답}} | 가 |");
     expect(root.textContent).toBe("{{c1::답}} | 가 |");
+  });
+
+  it("서식 말풍선은 글자를 골랐을 때만 뜬다", async () => {
+    const { editor, root } = await setup("生成の負荷が");
+
+    fireEvent.focus(root);
+    expect(screen.queryByRole("toolbar")).toBeNull();
+
+    select(editor, "負荷");
+    expect(
+      screen.getByRole("toolbar", { name: "단어 서식" }),
+    ).toBeInTheDocument();
+
+    fireEvent.blur(root);
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("말풍선은 고른 글자에 걸린 서식을 눌린 상태로 보인다", async () => {
+    const { editor } = await setup("**굵게** 보통");
+
+    select(editor, "굵게");
+    expect(screen.getByRole("button", { name: "굵게 (⌘B)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "밑줄 (⌘U)" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   it("글자를 고르고 밑줄 버튼을 누르면 원문이 ++ ++로 감싸진다", async () => {

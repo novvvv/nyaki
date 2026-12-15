@@ -211,9 +211,10 @@ export default function WordBookDetailPage() {
       id: word.id,
       kind: "word" as const,
       createdAt: word.createdAt,
-      primary: word.term,
-      hint: word.pronunciation,
-      secondary: word.meaning,
+      // 굵게 · 형광 · 밑줄 기호는 목록에서 걷어 낸다(빈칸 노트 미리보기와 같게).
+      primary: stripInline(word.term),
+      hint: word.pronunciation ? stripInline(word.pronunciation) : undefined,
+      secondary: stripInline(word.meaning),
       href: `/word-books/${book.id}/words/${word.id}`,
       bookmarked: word.isBookmarked,
     })),

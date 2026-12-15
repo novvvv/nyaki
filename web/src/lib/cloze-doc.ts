@@ -95,6 +95,25 @@ export function markupToDoc(raw: string): JSONContent {
   return { type: "doc", content: content.length > 0 ? content : [paragraph([])] };
 }
 
+/**
+ * 단어 칸(단어 · 의미 · 예문 …)의 원문 → 편집기 문서(components/rich-field.tsx).
+ *
+ * 단어 칸에는 굵게 · 형광 · 밑줄만 있다. 빈칸(`{{c1::}}`)과 표(`| 가 |`)는 풀지
+ * 않고 글자 그대로 둔다 — 단어나 예문에 그런 글자가 있어도 바뀌지 않게.
+ * 되돌릴 때는 docToMarkup을 그대로 쓴다. 빈칸 · 표 노드가 없으니 서식만 감싼다.
+ */
+export function inlineMarkupToDoc(raw: string): JSONContent {
+  const lines: JSONContent[][] = [[]];
+  for (const token of parseInline(raw)) {
+    const marks = marksOf(token, null);
+    token.text.split("\n").forEach((part, index) => {
+      if (index > 0) lines.push([]);
+      if (part) lines.at(-1)!.push(textNode(part, marks));
+    });
+  }
+  return { type: "doc", content: lines.map((line) => paragraph(line)) };
+}
+
 function hasMark(node: JSONContent, type: string): boolean {
   return node.marks?.some((mark) => mark.type === type) ?? false;
 }

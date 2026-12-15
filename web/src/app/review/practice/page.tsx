@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { Marked } from "@/components/marked";
 import { ProgressBand } from "@/components/progress-band";
 import { GhostButton, PrimaryButton } from "@/components/ui";
 import { useAppMode } from "@/lib/app-mode";
@@ -222,26 +223,28 @@ function PracticeScreen() {
               )}
             >
               <div className="whitespace-pre-wrap font-serif text-6xl font-bold leading-tight tracking-[-0.02em] text-ink">
-                {card.term}
+                <Marked text={card.term} />
               </div>
               {flipped ? (
                 <div className="flex flex-col gap-2">
                   {card.pronunciation ? (
-                    <p className="text-xl text-ink/60">{card.pronunciation}</p>
+                    <p className="text-xl text-ink/60">
+                      <Marked text={card.pronunciation} />
+                    </p>
                   ) : null}
                   <p className="whitespace-pre-wrap text-3xl font-medium text-ink">
-                    {card.meaning}
+                    <Marked text={card.meaning} />
                   </p>
                   {card.example || card.exampleMeaning ? (
                     <div className="mt-8 flex flex-col gap-1.5">
                       {card.example ? (
                         <p className="font-serif text-xl text-ink/75">
-                          {card.example}
+                          <Marked text={card.example} />
                         </p>
                       ) : null}
                       {card.exampleMeaning ? (
                         <p className="text-base text-ink/60">
-                          {card.exampleMeaning}
+                          <Marked text={card.exampleMeaning} />
                         </p>
                       ) : null}
                     </div>
@@ -368,25 +371,29 @@ function PracticeScreen() {
             )}
           >
             <div className="whitespace-pre-wrap text-4xl font-semibold tracking-tight text-ink">
-              {card.term}
+              <Marked text={card.term} />
             </div>
             {flipped ? (
               <div className="flex flex-col gap-2">
                 {card.pronunciation ? (
-                  <p className="text-lg text-ink/60">{card.pronunciation}</p>
+                  <p className="text-lg text-ink/60">
+                    <Marked text={card.pronunciation} />
+                  </p>
                 ) : null}
                 <p className="whitespace-pre-wrap text-2xl text-ink">
-                  {card.meaning}
+                  <Marked text={card.meaning} />
                 </p>
                 {/* 예문은 답과 다른 묶음 — 테스트 카드와 같다. */}
                 {card.example || card.exampleMeaning ? (
                   <div className="mt-6 flex flex-col gap-1">
                     {card.example ? (
-                      <p className="text-lg text-ink/75">{card.example}</p>
+                      <p className="text-lg text-ink/75">
+                        <Marked text={card.example} />
+                      </p>
                     ) : null}
                     {card.exampleMeaning ? (
                       <p className="text-base text-ink/60">
-                        {card.exampleMeaning}
+                        <Marked text={card.exampleMeaning} />
                       </p>
                     ) : null}
                   </div>

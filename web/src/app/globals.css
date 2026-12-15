@@ -304,6 +304,36 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   background: color-mix(in srgb, var(--nyaki-ink) 8%, transparent);
 }
 
+/* 서식을 넣는 단어 칸(components/rich-field.tsx) — 입력칸처럼 보이게.
+   테두리 · 바탕은 바깥 상자(.ui-input)가 그린다. */
+.rich-field {
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rich-field p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in srgb, var(--nyaki-ink) 30%, transparent);
+}
+
+.rich-field strong {
+  font-weight: 600;
+}
+
+.rich-field u {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.rich-field mark {
+  background: var(--nyaki-highlight);
+  color: inherit;
+}
+
 /* ==========================================================================
    화면 스킨: 미니멀(기본) — 잡지 · 공부 노트 같은 다른 사이트.
    따뜻한 종이색 바탕에 먹색 명조, 각진 모서리, 가는 선. 냐키 그림은 냐키 스킨과 같은 자리에 둔다.
@@ -447,7 +477,8 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   padding-right: 0;
   box-shadow: none;
 }
-:root[data-skin="minimal"]:not(.app) .ui-input:focus {
+:root[data-skin="minimal"]:not(.app) .ui-input:focus,
+:root[data-skin="minimal"]:not(.app) .ui-input:focus-within {
   border-color: var(--nyaki-ink);
 }
 :root[data-skin="minimal"]:not(.app) .ui-card {

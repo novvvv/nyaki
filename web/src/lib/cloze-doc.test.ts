@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { toBlocks, toPieces } from "./cloze";
-import { docToMarkup, markupToDoc } from "./cloze-doc";
+import { docToMarkup, inlineMarkupToDoc, markupToDoc } from "./cloze-doc";
 
 /**
  * 원문 ↔ 서식 편집기 문서.
@@ -137,6 +137,32 @@ describe("문서 → 원문 — 편집기에서 만든 글", () => {
       kind: "table",
       header: [[{ text: "용어" }], [{ text: "뜻" }]],
       rows: [[[{ text: "RTO", blank: true }], []]],
+    });
+  });
+});
+
+describe("단어 칸 — 원문 → 문서 → 원문 (inlineMarkupToDoc)", () => {
+  it.each([
+    ["", "빈 칸"],
+    ["그냥 글", "서식 없음"],
+    ["生成の++負荷++が**かかり**ません", "일본어 문장 속 밑줄 · 굵게"],
+    ["==형광== 과 **++겹친 서식++**", "형광 · 겹친 서식"],
+    ["첫 줄\n\n셋째 줄", "여러 줄(예문)"],
+    ["{{c1::답}}은 글자 그대로", "빈칸 기호"],
+    ["| 가 | 나 |", "표 기호"],
+  ])("%j (%s)", (raw) => {
+    expect(docToMarkup(inlineMarkupToDoc(raw))).toBe(raw);
+  });
+
+  it("빈칸 · 표 기호는 풀지 않고 글자로 둔다 — 단어 칸에는 빈칸 · 표가 없다", () => {
+    expect(inlineMarkupToDoc("{{c1::답}} | 가 |")).toEqual({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "{{c1::답}} | 가 |" }],
+        },
+      ],
     });
   });
 });

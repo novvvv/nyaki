@@ -5,16 +5,17 @@ import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { RichField } from "@/components/rich-field";
 import {
   FieldLabel,
   GhostButton,
   PageHeader,
   PrimaryButton,
-  TextArea,
   TextInput,
 } from "@/components/ui";
 import { WordPhotoField, type PhotoChange } from "@/components/word-photo-field";
 import { removeWordPhoto, uploadWordPhoto } from "@/lib/api-client";
+import { stripInline } from "@/lib/cloze";
 import { WORD_PAGE_SIZE } from "@/lib/constants";
 import { PHOTO_MESSAGES } from "@/lib/photo";
 import { WORD_LIMITS } from "@/lib/word-limits";
@@ -24,6 +25,20 @@ import type { WordInput } from "@/lib/types";
 interface WordFormProps {
   mode: "create" | "edit";
 }
+
+/** 서식(굵게 · 형광 · 밑줄)을 넣을 수 있는 칸. 저장 값에 기호가 섞인다. */
+const RICH_FIELDS = [
+  "term",
+  "meaning",
+  "pronunciation",
+  "description",
+  "example",
+  "exampleMeaning",
+] as const;
+
+type FieldErrors = Partial<
+  Record<(typeof RICH_FIELDS)[number] | "tags", string>
+>;
 
 export function WordForm({ mode }: WordFormProps) {
   const params = useParams<{ id: string; wordId?: string }>();
@@ -51,11 +66,7 @@ export function WordForm({ mode }: WordFormProps) {
   const [tagsText, setTagsText] = useState(
     () => (existing?.tags ?? []).join(", "),
   );
-  const [errors, setErrors] = useState<{
-    term?: string;
-    meaning?: string;
-    tags?: string;
-  }>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [photo, setPhoto] = useState<PhotoChange>(null);
   const [saving, setSaving] = useState(false);
 
@@ -84,18 +95,26 @@ export function WordForm({ mode }: WordFormProps) {
 
   function validate() {
     const tags = splitTags(tagsText);
-    const next = {
-      term: form.term.trim() ? undefined : "단어를 입력해 주세요",
-      meaning: form.meaning.trim() ? undefined : "의미를 입력해 주세요",
-      tags:
-        tags.length > WORD_LIMITS.tags
-          ? `태그는 ${WORD_LIMITS.tags}개까지 넣을 수 있어요`
-          : tags.some((tag) => tag.length > WORD_LIMITS.tag)
-            ? `태그 하나는 ${WORD_LIMITS.tag}자까지예요`
-            : undefined,
-    };
+    const next: FieldErrors = {};
+    // 서식만 걸린 빈 글자(`++ ++`)는 비어 있는 것이다.
+    if (!stripInline(form.term).trim()) next.term = "단어를 입력해 주세요";
+    if (!stripInline(form.meaning).trim()) {
+      next.meaning = "의미를 입력해 주세요";
+    }
+    // 서식 칸은 입력 중에 글자 수를 막지 않는다 — 서버 한도는 기호까지 센다.
+    for (const key of RICH_FIELDS) {
+      const limit = WORD_LIMITS[key];
+      if (!next[key] && (form[key] ?? "").length > limit) {
+        next[key] = `서식 기호를 포함해 ${limit}자까지 넣을 수 있어요`;
+      }
+    }
+    if (tags.length > WORD_LIMITS.tags) {
+      next.tags = `태그는 ${WORD_LIMITS.tags}개까지 넣을 수 있어요`;
+    } else if (tags.some((tag) => tag.length > WORD_LIMITS.tag)) {
+      next.tags = `태그 하나는 ${WORD_LIMITS.tag}자까지예요`;
+    }
     setErrors(next);
-    return !next.term && !next.meaning && !next.tags;
+    return Object.values(next).every((message) => !message);
   }
 
   async function handleSubmit() {
@@ -154,7 +173,9 @@ export function WordForm({ mode }: WordFormProps) {
 
   async function handleDelete() {
     if (!book || !existing) return;
-    if (!window.confirm(`"${existing.term}" 단어를 삭제할까요?`)) return;
+    if (!window.confirm(`"${stripInline(existing.term)}" 단어를 삭제할까요?`)) {
+      return;
+    }
     try {
       await deleteWord(book.id, existing.id);
       router.push(`/word-books/${book.id}`);
@@ -193,72 +214,57 @@ export function WordForm({ mode }: WordFormProps) {
           void handleSubmit();
         }}
       >
-        <div>
-          <FieldLabel>단어</FieldLabel>
-          <TextInput
-            value={form.term}
-            onChange={(e) => setField("term", e.target.value)}
-            maxLength={WORD_LIMITS.term}
-            placeholder="cat"
-            autoFocus
-          />
-          {errors.term ? (
-            <p className="mt-1 text-xs text-red-700">{errors.term}</p>
-          ) : null}
-        </div>
+        <RichField
+          label="단어"
+          value={form.term}
+          onChange={(next) => setField("term", next)}
+          placeholder="cat"
+          autoFocus
+          error={errors.term}
+        />
 
-        <div>
-          <FieldLabel>의미</FieldLabel>
-          <TextInput
-            value={form.meaning}
-            onChange={(e) => setField("meaning", e.target.value)}
-            maxLength={WORD_LIMITS.meaning}
-            placeholder="고양이"
-          />
-          {errors.meaning ? (
-            <p className="mt-1 text-xs text-red-700">{errors.meaning}</p>
-          ) : null}
-        </div>
+        <RichField
+          label="의미"
+          value={form.meaning}
+          onChange={(next) => setField("meaning", next)}
+          placeholder="고양이"
+          error={errors.meaning}
+        />
 
-        <div>
-          <FieldLabel>발음</FieldLabel>
-          <TextInput
-            value={form.pronunciation ?? ""}
-            onChange={(e) => setField("pronunciation", e.target.value)}
-            maxLength={WORD_LIMITS.pronunciation}
-            placeholder="/kæt/"
-          />
-        </div>
+        <RichField
+          label="발음"
+          value={form.pronunciation ?? ""}
+          onChange={(next) => setField("pronunciation", next)}
+          placeholder="/kæt/"
+          error={errors.pronunciation}
+        />
 
-        <div>
-          <FieldLabel>설명</FieldLabel>
-          <TextArea
-            value={form.description ?? ""}
-            onChange={(e) => setField("description", e.target.value)}
-            maxLength={WORD_LIMITS.description}
-            placeholder="추가 메모"
-          />
-        </div>
+        <RichField
+          label="설명"
+          multiline
+          value={form.description ?? ""}
+          onChange={(next) => setField("description", next)}
+          placeholder="추가 메모"
+          error={errors.description}
+        />
 
-        <div>
-          <FieldLabel>예문</FieldLabel>
-          <TextArea
-            value={form.example ?? ""}
-            onChange={(e) => setField("example", e.target.value)}
-            maxLength={WORD_LIMITS.example}
-            placeholder="I have a cat."
-          />
-        </div>
+        <RichField
+          label="예문"
+          multiline
+          value={form.example ?? ""}
+          onChange={(next) => setField("example", next)}
+          placeholder="I have a cat."
+          error={errors.example}
+        />
 
-        <div>
-          <FieldLabel>예문 뜻</FieldLabel>
-          <TextArea
-            value={form.exampleMeaning ?? ""}
-            onChange={(e) => setField("exampleMeaning", e.target.value)}
-            maxLength={WORD_LIMITS.exampleMeaning}
-            placeholder="나는 고양이가 있다."
-          />
-        </div>
+        <RichField
+          label="예문 뜻"
+          multiline
+          value={form.exampleMeaning ?? ""}
+          onChange={(next) => setField("exampleMeaning", next)}
+          placeholder="나는 고양이가 있다."
+          error={errors.exampleMeaning}
+        />
 
         <WordPhotoField
           savedUrl={existing?.photoUrl}

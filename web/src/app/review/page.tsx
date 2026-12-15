@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatEarsMark } from "@/components/cat-ears-mark";
+import { Marked } from "@/components/marked";
 import { ProgressBand } from "@/components/progress-band";
 import { Chevron, ItemIcon } from "@/components/tree-icons";
 import { PrimaryButton, SubtleButton } from "@/components/ui";
@@ -22,7 +23,6 @@ import {
 } from "@/lib/api-client";
 import {
   BLANK_FILL,
-  parseInline,
   toBlocks,
   type ClozePiece,
   type TableRow,
@@ -178,32 +178,6 @@ function ClozeTable({
         ))}
       </tbody>
     </table>
-  );
-}
-
-/**
- * 굵게·형광 마커를 푼다.
- *
- * 서버는 `{{cN::}}`만 보고 문장을 자르므로 `**굵게**`는 조각 안의 글자로 그대로
- * 온다. 여기서 안 풀면 시험 화면에 별표가 그대로 보인다. 편집 화면의 미리보기와
- * 같은 파서를 쓴다.
- */
-function Marked({ text }: { text: string }) {
-  return (
-    <>
-      {parseInline(text).map((token, index) => (
-        <span
-          key={index}
-          className={cn(
-            token.bold && "font-semibold",
-            token.highlight && "bg-highlight",
-            token.underline && "underline decoration-1 underline-offset-[3px]",
-          )}
-        >
-          {token.text}
-        </span>
-      ))}
-    </>
   );
 }
 
@@ -446,7 +420,9 @@ function NoteSheet({
   const word = card.word;
   const recall = card.kind === "recall";
   const reading = word?.pronunciation ? (
-    <NoteText className="text-ink/60">{word.pronunciation}</NoteText>
+    <NoteText className="text-ink/60">
+      <Marked text={word.pronunciation} />
+    </NoteText>
   ) : null;
 
   if (card.cloze) {
@@ -508,7 +484,7 @@ function NoteSheet({
       ) : null}
       <p className={NOTE_LINE}>
         <NoteText className="whitespace-pre-wrap text-[22px] font-semibold">
-          {front(card)}
+          <Marked text={front(card)} />
         </NoteText>
       </p>
 
@@ -528,7 +504,9 @@ function NoteSheet({
         )}
       >
         {flipped ? (
-          <NoteText className="text-lg font-semibold">{back(card)}</NoteText>
+          <NoteText className="text-lg font-semibold">
+            <Marked text={back(card)} />
+          </NoteText>
         ) : null}
       </p>
 
@@ -538,13 +516,15 @@ function NoteSheet({
 
       {flipped && word?.example ? (
         <p className={cn(NOTE_LINE, "mt-8")}>
-          <NoteText className="text-lg text-ink/75">{word.example}</NoteText>
+          <NoteText className="text-lg text-ink/75">
+            <Marked text={word.example} />
+          </NoteText>
         </p>
       ) : null}
       {flipped && word?.exampleMeaning ? (
         <p className={NOTE_LINE}>
           <NoteText className="text-base text-ink/60">
-            {word.exampleMeaning}
+            <Marked text={word.exampleMeaning} />
           </NoteText>
         </p>
       ) : null}
@@ -1092,7 +1072,7 @@ export default function ReviewPage() {
                           revealed={flipped}
                         />
                       ) : (
-                        front(current)
+                        <Marked text={front(current)} />
                       )}
                     </div>
 
@@ -1100,11 +1080,11 @@ export default function ReviewPage() {
                       <div className="flex flex-col gap-2">
                         {current.word?.pronunciation ? (
                           <p className="text-xl text-ink/60">
-                            {current.word.pronunciation}
+                            <Marked text={current.word.pronunciation} />
                           </p>
                         ) : null}
                         <p className="text-3xl font-medium text-ink">
-                          {back(current)}
+                          <Marked text={back(current)} />
                         </p>
                         {/* 예문은 답과 다른 묶음 — 묶음 사이를 묶음 안보다 넓게 띄운다. */}
                         {current.word?.example ||
@@ -1112,12 +1092,12 @@ export default function ReviewPage() {
                           <div className="mt-8 flex flex-col gap-1.5">
                             {current.word?.example ? (
                               <p className="font-serif text-xl text-ink/75">
-                                {current.word.example}
+                                <Marked text={current.word.example} />
                               </p>
                             ) : null}
                             {current.word?.exampleMeaning ? (
                               <p className="text-base text-ink/60">
-                                {current.word.exampleMeaning}
+                                <Marked text={current.word.exampleMeaning} />
                               </p>
                             ) : null}
                           </div>
@@ -1325,7 +1305,7 @@ export default function ReviewPage() {
                       revealed={flipped}
                     />
                   ) : (
-                    front(current)
+                    <Marked text={front(current)} />
                   )}
                 </div>
 
@@ -1333,21 +1313,23 @@ export default function ReviewPage() {
                   <div className="flex flex-col gap-2">
                     {current.word?.pronunciation ? (
                       <p className="text-lg text-ink/60">
-                        {current.word.pronunciation}
+                        <Marked text={current.word.pronunciation} />
                       </p>
                     ) : null}
-                    <p className="text-2xl text-ink">{back(current)}</p>
+                    <p className="text-2xl text-ink">
+                      <Marked text={back(current)} />
+                    </p>
                     {/* 예문은 답과 다른 묶음 — 묶음 사이를 묶음 안보다 넓게 띄운다. */}
                     {current.word?.example || current.word?.exampleMeaning ? (
                       <div className="mt-6 flex flex-col gap-1">
                         {current.word?.example ? (
                           <p className="text-lg text-ink/75">
-                            {current.word.example}
+                            <Marked text={current.word.example} />
                           </p>
                         ) : null}
                         {current.word?.exampleMeaning ? (
                           <p className="text-base text-ink/60">
-                            {current.word.exampleMeaning}
+                            <Marked text={current.word.exampleMeaning} />
                           </p>
                         ) : null}
                       </div>

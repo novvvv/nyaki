@@ -4,12 +4,24 @@ import { useState } from "react";
 
 import { smoothPath } from "./smooth-path";
 
-/** 하루치 — 그날 기준 외운 카드(다음 복습이 하루 넘게 남은 카드)와 전체 카드. */
+/**
+ * 하루치 — 그날 기준 외운 카드(다음 복습이 하루 넘게 남은 카드), 전체 카드,
+ * 장기 기억(다음 복습이 한 달 넘게 남은 카드). 장기 기억은 예전 서버가 안 보낸다.
+ */
 export interface MemoryPoint {
   date: string;
   ok: number;
   cards: number;
+  long?: number;
 }
+
+/** 진한 선으로 그릴 값 — 외운 카드(ok) 또는 장기 기억(long). */
+export type MemorySeries = "ok" | "long";
+
+const SERIES_LABEL: Record<MemorySeries, string> = {
+  ok: "외운 카드",
+  long: "장기 기억",
+};
 
 /** 깔끔한 값으로 올린다 (1, 2, 5, 10, 20, 50 …). */
 function niceCeil(value: number): number {
@@ -35,14 +47,23 @@ function spreadLabels(a: number, b: number, gap = 16): [number, number] {
 }
 
 /**
- * 기억 곡선 — 날짜별 외운 카드(진한 선)와 전체 카드(옅은 점선)를 겹쳐 그린다.
- * 둘 사이 틈이 아직 못 외운 카드다. 오른쪽 끝에 이름표를 바로 붙여 범례를 대신한다.
+ * 기억 곡선 — 날짜별 외운 카드 또는 장기 기억(진한 선)과 전체 카드(옅은 점선)를 겹쳐
+ * 그린다. 둘 사이 틈이 아직 그만큼 기억하지 못한 카드다. 오른쪽 끝에 이름표를 바로 붙여
+ * 범례를 대신한다. 두 곡선을 나란히 놓으면 세로 눈금이 같은 기준(전체 카드)이라 비교된다.
  * 올리면 그날의 숫자를 보여 준다. 화면 읽기 프로그램에는 같은 내용을 표로 준다.
  *
  * SVG는 0~100 좌표로 그리고 늘려 쓴다(선 굵기는 그대로) — 폭을 잴 필요가 없다.
  */
-export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
+export function MemoryCurve({
+  points,
+  series = "ok",
+}: {
+  points: MemoryPoint[];
+  series?: MemorySeries;
+}) {
   const [hover, setHover] = useState<number | null>(null);
+  const label = SERIES_LABEL[series];
+  const value = (p: MemoryPoint) => (series === "long" ? (p.long ?? 0) : p.ok);
 
   if (points.length < 2) {
     return (
@@ -59,12 +80,14 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
   const maxY = Math.max(step, Math.ceil(top / step) * step);
   const x = (i: number) => (i / (n - 1)) * 100;
   const y = (v: number) => 100 - (v / maxY) * 100;
-  const okLine = smoothPath(points.map((p, i) => ({ x: x(i), y: y(p.ok) })));
+  const okLine = smoothPath(
+    points.map((p, i) => ({ x: x(i), y: y(value(p)) })),
+  );
   const cardLine = smoothPath(
     points.map((p, i) => ({ x: x(i), y: y(p.cards) })),
   );
   const last = points[n - 1]!;
-  const [okLabelY, cardLabelY] = spreadLabels(y(last.ok), y(last.cards));
+  const [okLabelY, cardLabelY] = spreadLabels(y(value(last)), y(last.cards));
   const shown = hover === null ? null : points[hover]!;
 
   function pick(event: React.PointerEvent<HTMLDivElement>) {
@@ -122,7 +145,7 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
         <span
           aria-hidden
           className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream bg-ink"
-          style={{ left: "100%", top: `${y(last.ok)}%` }}
+          style={{ left: "100%", top: `${y(value(last))}%` }}
         />
 
         {/* 끝 이름표 — 범례 대신 */}
@@ -131,7 +154,7 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
           className="absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs text-ink"
           style={{ top: `${okLabelY}%` }}
         >
-          외운 카드 <b className="font-semibold tabular-nums">{last.ok}</b>
+          {label} <b className="font-semibold tabular-nums">{value(last)}</b>
         </span>
         <span
           aria-hidden
@@ -152,7 +175,7 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
             <span
               aria-hidden
               className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink"
-              style={{ left: `${x(hover)}%`, top: `${y(shown.ok)}%` }}
+              style={{ left: `${x(hover)}%`, top: `${y(value(shown))}%` }}
             />
             <div
               aria-hidden
@@ -161,7 +184,7 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
             >
               <p className="text-ink/50">{shortDate(shown.date)}</p>
               <p className="tabular-nums text-ink">
-                외운 카드 <b className="font-semibold">{shown.ok}</b>
+                {label} <b className="font-semibold">{value(shown)}</b>
                 <span className="text-ink/50"> / {shown.cards}</span>
               </p>
             </div>
@@ -186,11 +209,11 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
       </div>
 
       <table className="sr-only">
-        <caption>날짜별 외운 카드와 전체 카드</caption>
+        <caption>날짜별 {label}와 전체 카드</caption>
         <thead>
           <tr>
             <th>날짜</th>
-            <th>외운 카드</th>
+            <th>{label}</th>
             <th>전체 카드</th>
           </tr>
         </thead>
@@ -198,7 +221,7 @@ export function MemoryCurve({ points }: { points: MemoryPoint[] }) {
           {points.map((p) => (
             <tr key={p.date}>
               <td>{p.date}</td>
-              <td>{p.ok}</td>
+              <td>{value(p)}</td>
               <td>{p.cards}</td>
             </tr>
           ))}

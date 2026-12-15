@@ -107,27 +107,27 @@ function ThemeToggle() {
 }
 
 /**
- * 미니멀 머리말 — 가운데 NYAKI, 그 아래 메뉴 · 계정 · 다크 전환 한 줄, 가는 선.
- * 위에 붙지 않는다(노트 표지처럼 맨 위에만 있다).
+ * 미니멀 머리말 — 가운데 큰 NYAKI, 그 아래 작은 글씨로 메뉴 · 계정 · 다크 전환 한 줄.
+ * 선 없이 여백으로 본문과 나눈다. 위에 붙지 않는다(노트 표지처럼 맨 위에만 있다).
  */
 export function MinimalMasthead() {
   const pathname = usePathname();
   const current = NAV.find((item) => isActive(pathname, item.href));
   return (
     <header className="web-only bg-cream">
-      {/* 공부 노트의 표지 — 가운데 이름, 그 아래 메뉴 한 줄. 선은 본문 폭에 맞춘다. */}
+      {/* 공부 노트의 표지 — 가운데 이름, 그 아래 메뉴 한 줄. */}
       <div className="mx-auto max-w-5xl px-6">
-        <div className="flex flex-col items-center gap-3 border-b border-taupe pb-4 pt-7">
+        <div className="flex flex-col items-center gap-5 pb-2 pt-12">
           <Link
             href="/"
             aria-label="Nyaki 홈"
-            className="font-display text-[38px] font-medium leading-none tracking-[0.05em] text-ink"
+            className="font-display text-[60px] font-medium leading-none tracking-[0.04em] text-ink"
           >
             NYAKI
           </Link>
           <nav
             aria-label="주 메뉴"
-            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px]"
           >
             {NAV.map((item) => (
               <NavLink

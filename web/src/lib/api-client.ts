@@ -318,6 +318,8 @@ export interface MasteryPoint {
   date: string;
   ok: number;
   cards: number;
+  /** 장기 기억 — ok 가운데 다음 복습이 한 달 이상 남은 카드. 예전 서버는 안 보낸다. */
+  long?: number;
 }
 
 /**

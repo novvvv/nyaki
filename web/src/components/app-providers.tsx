@@ -5,6 +5,7 @@ import { AuthProvider } from "./auth-provider";
 import { AuthGate } from "./auth-gate";
 import { Footer } from "./footer";
 import { MobileTabBar } from "./mobile-tab-bar";
+import { NyakiChat } from "./nyaki-chat";
 import { SiteHeader } from "./site-header";
 import { MinimalFooter, MinimalMasthead } from "./minimal-frame";
 import { useServiceWorker } from "@/lib/pwa";
@@ -33,6 +34,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <MobileTabBar />
+        {/* 오른쪽 아래 냐키에게 물어보기(웹만, 카드 넘기는 화면에서는 숨김). */}
+        <NyakiChat />
       </VocabProvider>
     </AuthProvider>
   );

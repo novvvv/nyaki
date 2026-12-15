@@ -226,6 +226,12 @@ body {
   }
 }
 
+/* 냐키에게 물어보기(components/nyaki-chat.tsx) — 단어 카드를 넘기는 화면
+   (테스트 문제 · 연습 모드)에서는 카드와 채점 버튼을 가리지 않게 숨긴다. */
+body:has([data-nyaki-chat-off]) .nyaki-chat {
+  display: none;
+}
+
 /* 빈칸 노트 서식 편집기(components/cloze-rich-editor.tsx) — 기호 없이 보이는
    그대로 쓴다. 테두리는 바깥 상자가 그린다. */
 .cloze-rich {
@@ -300,7 +306,7 @@ body {
 
 /* ==========================================================================
    화면 스킨: 미니멀(기본) — 잡지 · 공부 노트 같은 다른 사이트.
-   따뜻한 종이색 바탕에 먹색 명조, 각진 모서리, 가는 선, 그림 없음.
+   따뜻한 종이색 바탕에 먹색 명조, 각진 모서리, 가는 선. 냐키 그림은 냐키 스킨과 같은 자리에 둔다.
    <html data-skin>은 lib/site-skin.ts가 단다. 앱 모드는 스킨과 상관없이 그대로라
    모든 규칙에서 .app을 뺀다. 층(layer) 밖 규칙이라 유틸리티 클래스보다 우선한다.
    냐키 스킨(data-skin="nyaki")은 이 파일 위쪽의 기본값 그대로다.
@@ -372,14 +378,9 @@ body {
 :root[data-skin="minimal"]:not(.app) .font-display {
   font-variant-numeric: lining-nums tabular-nums;
 }
-/* 로그인 — 냐키 그림이 빠지면 상자 하나만 가운데. */
-:root[data-skin="minimal"]:not(.app) .login-pair {
-  justify-content: center;
-}
 
-/* 냐키의 장식 — 캐릭터 그림(상점처럼 그림이 곧 내용인 곳은 keep-art), 픽셀 가나,
-   분홍 그림자 카드, 그림자, 폰의 아래 탭 바(미니멀은 머리말 메뉴가 줄바꿈해 대신한다). */
-:root[data-skin="minimal"]:not(.app) img[src^="/nyaki/"]:not(.keep-art),
+/* 냐키의 장식 — 픽셀 가나, 분홍 그림자 카드, 그림자,
+   폰의 아래 탭 바(미니멀은 머리말 메뉴가 줄바꿈해 대신한다). */
 :root[data-skin="minimal"]:not(.app) .font-pixel,
 :root[data-skin="minimal"]:not(.app) .tab-bar {
   display: none;

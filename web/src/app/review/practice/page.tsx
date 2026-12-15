@@ -15,7 +15,6 @@ import { ProgressBand } from "@/components/progress-band";
 import { GhostButton, PrimaryButton } from "@/components/ui";
 import { useAppMode } from "@/lib/app-mode";
 import { shuffled } from "@/lib/review";
-import { useSiteSkin } from "@/lib/site-skin";
 import type { Word } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { activeWords, useVocab } from "@/lib/vocab-store";
@@ -44,7 +43,6 @@ function PracticeScreen() {
   const params = useSearchParams();
   const { wordBooks, loading: vocabLoading } = useVocab();
   const appMode = useAppMode();
-  const siteSkin = useSiteSkin();
   // 서버 렌더에서는 섞지 않는다 — 섞은 순서가 브라우저와 달라 화면이 어긋난다.
   const mounted = useMounted();
   const loading = vocabLoading || !mounted;
@@ -142,167 +140,6 @@ function PracticeScreen() {
     </div>
   );
 
-  // 미니멀 스킨 — 테스트 문제 화면과 같은 모양(머리 한 줄 · 가는 진행선 · 테두리
-  // 카드 · 버튼 둘). 불러오는 중 · 빈 화면도 여기서 그린다. 문구 · 동작은 아래와 같다.
-  if (!appMode && siteSkin === "minimal") {
-    const keycap =
-      "hidden min-w-6 items-center justify-center border border-current/25 px-1.5 py-0.5 font-sans text-xs font-normal leading-none opacity-70 pointer-fine:inline-flex";
-    const position = Math.min(index + 1, total);
-    return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col break-keep px-6 pb-16 pt-8 text-sm">
-        <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-taupe pb-4">
-          <h1 className="text-xl font-semibold text-ink">연습 모드</h1>
-          <p className="text-ink/60">
-            넘겨 보기만 해요. 복습 기록과 다음 복습일에는 남지 않아요.
-          </p>
-          <Link
-            href="/review"
-            className="ml-auto shrink-0 text-ink/60 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
-          >
-            테스트로
-          </Link>
-        </header>
-
-        {loading ? (
-          <p className="mt-6 text-ink/45">불러오는 중…</p>
-        ) : total === 0 ? (
-          <p className="mt-6 text-ink/60">
-            연습할 단어가 없어요.{" "}
-            <Link
-              href="/word-books"
-              className="text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink"
-            >
-              단어장으로 가기
-            </Link>
-          </p>
-        ) : (
-          <>
-            <span className="mt-5 font-medium tabular-nums text-ink">
-              {position} / {total}
-            </span>
-            <div className="mt-3">
-              <ProgressBand value={position} total={total} label="연습 진행" />
-            </div>
-
-            {card ? (
-              <button
-                type="button"
-                onClick={() => setFlipped((prev) => !prev)}
-                className={cn(
-                  "mt-5 flex min-h-80 cursor-pointer flex-col items-center justify-center gap-6 border border-taupe px-8 py-10 text-center transition-colors hover:border-ink/40",
-                  sideBySide && "md:flex-row md:gap-10",
-                )}
-              >
-                {card.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={card.photoUrl}
-                    alt=""
-                    className={cn(
-                      "max-h-48 w-auto max-w-full object-contain",
-                      sideBySide &&
-                        "md:max-h-72 md:w-[42%] md:max-w-none md:shrink-0",
-                    )}
-                  />
-                ) : null}
-                <div
-                  className={cn(
-                    "flex flex-col items-center gap-5",
-                    sideBySide && "md:min-w-0 md:flex-1",
-                  )}
-                >
-                  <div className="whitespace-pre-wrap text-4xl font-semibold leading-tight text-ink">
-                    {card.term}
-                  </div>
-                  {flipped ? (
-                    <div className="flex flex-col gap-1">
-                      {card.pronunciation ? (
-                        <p className="text-ink/55">{card.pronunciation}</p>
-                      ) : null}
-                      <p className="whitespace-pre-wrap text-xl font-medium text-ink">
-                        {card.meaning}
-                      </p>
-                      {card.example || card.exampleMeaning ? (
-                        <div className="mt-5 flex flex-col gap-1">
-                          {card.example ? (
-                            <p className="text-base text-ink/75">
-                              {card.example}
-                            </p>
-                          ) : null}
-                          {card.exampleMeaning ? (
-                            <p className="text-ink/55">{card.exampleMeaning}</p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p className="flex items-center gap-2 text-xs text-ink/50">
-                      <span>눌러서 뜻 보기</span>
-                      <kbd aria-hidden className={keycap}>
-                        Space
-                      </kbd>
-                    </p>
-                  )}
-                </div>
-              </button>
-            ) : (
-              <div className="mt-5 flex min-h-80 flex-col items-center justify-center gap-1 border border-taupe text-center">
-                <p className="text-base font-semibold text-ink">
-                  다 넘겨 봤어요
-                </p>
-                <p className="text-ink/60">단어 {total}개</p>
-              </div>
-            )}
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {done ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={restart}
-                    className="inline-flex h-11 items-center justify-center whitespace-nowrap border border-ink bg-ink font-medium text-cream transition-colors hover:bg-ink/85"
-                  >
-                    다시 섞어서 보기
-                  </button>
-                  <Link
-                    href="/review"
-                    className="inline-flex h-11 items-center justify-center whitespace-nowrap border border-ink/80 font-medium text-ink transition-colors hover:bg-subtle"
-                  >
-                    테스트로
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => go(-1)}
-                    disabled={index === 0}
-                    className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap border border-ink/80 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
-                  >
-                    이전
-                    <kbd aria-hidden className={keycap}>
-                      ←
-                    </kbd>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => go(1)}
-                    className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap border border-ink bg-ink font-medium text-cream transition-colors hover:bg-ink/85"
-                  >
-                    다음
-                    <kbd aria-hidden className={keycap}>
-                      →
-                    </kbd>
-                  </button>
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </main>
-    );
-  }
-
   if (loading) {
     return (
       <main className={cn(SCREEN, "mx-auto w-full max-w-xl px-6 py-10")}>
@@ -336,6 +173,7 @@ function PracticeScreen() {
       "hidden min-w-6 items-center justify-center rounded-md border border-current/25 px-1.5 py-0.5 font-sans text-xs font-normal leading-none opacity-70 pointer-fine:inline-flex";
     return (
       <main
+        data-nyaki-chat-off
         className={cn(
           SCREEN,
           "mx-auto flex w-full max-w-4xl flex-col px-6 py-10",

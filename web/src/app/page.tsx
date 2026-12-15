@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatEarsMark } from "@/components/cat-ears-mark";
-import { MinimalLabel, SleepingNyaki } from "@/components/minimal-ui";
+import { MinimalLabel } from "@/components/minimal-ui";
 import { WebHome } from "@/components/web-home";
 import { pictureWords, WordCard } from "@/components/word-card";
 import { useAppMode } from "@/lib/app-mode";
@@ -250,16 +250,17 @@ function PlansTeaser() {
 
 /**
  * 미니멀 스킨의 소개 페이지(로그인 안 한 사람).
- * 맨 위 가운데 잠든 냐키 · 제목 · 한 문장 · 로그인, 그 아래 기능 넷(번호 · 제목 · 설명),
+ * 맨 위 가운데 제목 · 한 문장 · 로그인과 냐키, 그 아래 기능 넷(번호 · 제목 · 설명),
  * 마지막 줄에 그림 단어장 미리보기와 요금제를 나란히. 문구는 냐키 스킨의 소개 페이지와 같다.
  */
 function MinimalLanding() {
+  const nyaki = useNyakiImage();
   return (
     <main className="mx-auto w-full max-w-5xl break-keep px-6 pb-20 text-sm">
-      {/* 첫 장 — 메인과 같이 가운데 잠든 냐키, 그 아래 제목 · 한 문장 · 로그인. */}
-      <section className="flex flex-col items-center border-b border-taupe pb-10 pt-10 text-center">
-        <SleepingNyaki className="w-40" />
-        <h1 className="mt-5 text-2xl font-semibold leading-snug text-ink">
+      {/* 첫 장 — 가운데 제목 · 한 문장 · 로그인. 그 아래 냐키가 첫 장의 밑줄 위로
+          상반신만 보인다(그림의 잘린 허리는 밑줄에 걸친다). */}
+      <section className="flex flex-col items-center border-b border-taupe pt-10 text-center">
+        <h1 className="text-2xl font-semibold leading-snug text-ink">
           <span className="block">이미지 연상과 간격 반복으로 완성하는</span>
           <span className="block">JLPT N5 · N4 단어장</span>
         </h1>
@@ -272,6 +273,14 @@ function MinimalLanding() {
         >
           로그인
         </Link>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={nyaki("normal")}
+          alt=""
+          width={900}
+          height={1206}
+          className="pointer-events-none mt-8 h-40 w-36 object-cover object-top"
+        />
       </section>
 
       {/* 기능 넷 — 번호 · 제목 · 설명. 그림은 빼고 글만. */}

@@ -9,7 +9,6 @@ import {
   type MemoryPoint,
   type MemorySeries,
 } from "@/components/charts/memory-curve";
-import { WordAddedTrend } from "@/components/charts/word-added-trend";
 import { IndexLabel } from "@/components/minimal-ui";
 import type { TodayViewProps } from "@/components/today-view";
 import {
@@ -193,14 +192,164 @@ function CurveColumn({
   );
 }
 
+/** 깔끔한 값으로 올린다 (1, 2, 5, 10, 20, 50 …) — 기억 곡선과 같은 눈금. */
+function niceCeil(value: number): number {
+  if (value <= 1) return 1;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
+  const normalized = value / magnitude;
+  const step =
+    normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  return step * magnitude;
+}
+
+/** "2026-11-19" → "11/19" */
+function shortDate(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${Number(month)}/${Number(day)}`;
+}
+
 /**
- * 단어 추가 한 단 — 통계 화면의 New words와 같은 막대(막대 · 곡선 토글 포함).
- * 이름표 · 뜻 한 줄은 곡선 단과 같은 모양이고, 곡선 단의 "오늘 값" 줄 자리에
- * 차트의 제목 줄이 온다. 막대 그림 칸(160px)의 위끝이 곡선 그림 칸과 같은 높이에
- * 오도록 차트를 조금 덜 띄운다(제목 줄 아래 12px + 차트 안 위 여백 14px만큼).
+ * 날짜별 추가한 단어 — 옆 기억 곡선(MemoryCurve)과 같은 틀의 막대.
+ * 그림 칸 높이(160px) · 오른쪽 이름표 자리 · 옅은 가로 눈금 셋 · 처음 날과 "오늘"만
+ * 적는 날짜 줄 · 말풍선을 곡선과 똑같이 둔다. 오늘 막대만 진하게(곡선의 오늘 점),
+ * 나머지는 옅게. 올린 날도 진하게 하고 그날 숫자를 보여 준다.
+ * 화면 읽기 프로그램에는 같은 내용을 표로 준다.
+ */
+function AddedBars({ days }: { days: DailyCount[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const n = days.length;
+  const top = Math.max(0, ...days.map((day) => day.count));
+
+  if (n === 0 || top === 0) {
+    return (
+      <p className="flex h-40 items-center justify-center border border-dashed border-taupe text-ink/50">
+        단어를 추가하면 여기에 막대가 그려져요.
+      </p>
+    );
+  }
+
+  const step = niceCeil(top / 3);
+  const maxY = Math.max(step, Math.ceil(top / step) * step);
+  const band = 100 / n;
+  const height = (count: number) => (count / maxY) * 100;
+  const last = days[n - 1]!;
+  const shown = hover === null ? null : days[hover]!;
+
+  function pick(event: React.PointerEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = (event.clientX - rect.left) / rect.width;
+    setHover(Math.min(n - 1, Math.max(0, Math.floor(ratio * n))));
+  }
+
+  return (
+    <figure>
+      <div className="relative mr-24 h-40">
+        {/* 가로 눈금 — 0 · 절반 · 상한. 아주 옅게. 절반이 정수가 아니면 숫자는 뺀다. */}
+        {[0, 0.5, 1].map((t) => (
+          <div
+            key={t}
+            aria-hidden
+            className="absolute inset-x-0 border-t border-ink/10"
+            style={{ top: `${(1 - t) * 100}%` }}
+          >
+            {Number.isInteger(maxY * t) ? (
+              <span className="absolute -top-2 right-full mr-2 text-[10px] tabular-nums text-ink/40">
+                {maxY * t}
+              </span>
+            ) : null}
+          </div>
+        ))}
+
+        {/* 막대 — 칸 가운데 60% 폭. 0인 날은 그리지 않는다. */}
+        {days.map((day, i) =>
+          day.count === 0 ? null : (
+            <span
+              key={day.date}
+              aria-hidden
+              className={cn(
+                "absolute bottom-0 transition-colors duration-150",
+                i === n - 1 || i === hover ? "bg-ink" : "bg-ink/25",
+              )}
+              style={{
+                left: `${(i + 0.2) * band}%`,
+                width: `${band * 0.6}%`,
+                height: `${height(day.count)}%`,
+                minHeight: 2,
+              }}
+            />
+          ),
+        )}
+
+        {/* 끝 이름표 — 범례 대신. 오늘 막대 꼭대기 높이에. */}
+        <span
+          aria-hidden
+          className="absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs text-ink"
+          style={{ top: `${100 - height(last.count)}%` }}
+        >
+          오늘 <b className="font-semibold tabular-nums">{last.count}</b>
+        </span>
+
+        {/* 올렸을 때 — 그날 숫자 */}
+        {shown && hover !== null ? (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 border border-taupe bg-cream px-2.5 py-1.5 text-xs shadow-sm"
+            style={{
+              left: `${Math.min(85, Math.max(15, (hover + 0.5) * band))}%`,
+            }}
+          >
+            <p className="text-ink/50">{shortDate(shown.date)}</p>
+            <p className="tabular-nums text-ink">
+              추가 <b className="font-semibold">{shown.count}</b>
+            </p>
+          </div>
+        ) : null}
+
+        {/* 올림 판정 칸 — 그래프 전체 */}
+        <div
+          aria-hidden
+          className="absolute inset-0 cursor-crosshair"
+          onPointerMove={pick}
+          onPointerLeave={() => setHover(null)}
+        />
+      </div>
+
+      <div
+        aria-hidden
+        className="mr-24 mt-2 flex justify-between text-[11px] tabular-nums text-ink/45"
+      >
+        <span>{shortDate(days[0]!.date)}</span>
+        <span>오늘</span>
+      </div>
+
+      <table className="sr-only">
+        <caption>날짜별 추가한 단어</caption>
+        <thead>
+          <tr>
+            <th>날짜</th>
+            <th>추가한 단어</th>
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((day) => (
+            <tr key={day.date}>
+              <td>{day.date}</td>
+              <td>{day.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+/**
+ * 단어 추가 한 단 — 곡선 단(CurveColumn)과 같은 모양: 구획 이름 · 뜻 한 줄 ·
+ * 30일 동안 추가한 수와 오늘 추가한 수 · 막대.
  */
 function AddedColumn({ added }: AddedNote) {
   const total = added?.reduce((sum, day) => sum + day.count, 0) ?? 0;
+  const today = added?.at(-1)?.count ?? 0;
   return (
     <section aria-labelledby="added-title">
       <div className="flex items-baseline gap-3">
@@ -210,17 +359,25 @@ function AddedColumn({ added }: AddedNote) {
         <span className="text-[11px] text-ink/40">최근 {CURVE_DAYS}일</span>
       </div>
       <p className="mt-1 text-[11px] text-ink/45">하루에 새로 추가한 단어</p>
-      {added ? (
-        <div className="mt-2.5">
-          <WordAddedTrend
-            data={added}
-            note={`${CURVE_DAYS}일 동안 ${total}개`}
-            shapeToggle
-          />
-        </div>
-      ) : (
-        <p className="mt-4 flex h-40 items-center text-ink/45">불러오는 중…</p>
-      )}
+      {total > 0 ? (
+        <p className="mt-4 text-ink/70">
+          추가한 단어{" "}
+          <b className="font-display text-base font-medium tabular-nums text-ink">
+            {total}
+          </b>
+          개
+          {today > 0 ? (
+            <span className="text-ink/45"> · 오늘 +{today}</span>
+          ) : null}
+        </p>
+      ) : null}
+      <div className="mt-4 pl-7">
+        {added ? (
+          <AddedBars days={added} />
+        ) : (
+          <p className="flex h-40 items-center text-ink/45">불러오는 중…</p>
+        )}
+      </div>
     </section>
   );
 }

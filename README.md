@@ -54,6 +54,13 @@
 - **Skills:**
   - ローカルストレージに依存せず、サーバー (Hub) を原本として直接通信するビューア／エディタの実装
 
+### Desktop (macOS, プロトタイプ)
+- **Stack:** Electron, Swift (Apple Vision · Translation)
+- **Skills:**
+  - 画面で選んだ範囲を Apple Vision で端末内 OCR し、Apple 翻訳で韓国語に訳す流れ（通信・外部送信なし）
+  - macOS 15 では翻訳セッションを SwiftUI のビューからしか取得できないため、見えないウィンドウの中で翻訳する小さな Swift ヘルパーを作り、Electron から呼び出す
+  - 常に最前面の透明ウィンドウで、ニャキと吹き出しの上だけクリックを受け、それ以外は背後のウィンドウへ通す処理
+
 ### Backend (Sync Hub)
 - **Stack:** FastAPI, Python, PostgreSQL, SQLAlchemy 2, Alembic
 - **Skills:**
@@ -111,6 +118,7 @@ Firebase は認証だけを担い、データはすべて自前の Hub に置く
 - **間隔反復学習 (SM-2):** アルゴリズムによる復習スケジューリングと、スワイプによる採点
 - **ゲーミフィケーション:** KST の深夜 0 時で切り替わる「ニャキを撫でる」「朝／夜の復習」クエスト
 - **ウェブ専用:** 単語パックのダウンロードと、PC 向けに最適化した単語帳編集
+- **デスクトップ (macOS, プロトタイプ):** 画面の文字をドラッグで読み取り (OCR)、韓国語訳を吹き出しで表示。Papago・DeepL・Google 翻訳でも続けて見られる
 - **OCR での単語保存:** 計画中
 
 ---
@@ -121,6 +129,7 @@ Firebase は認証だけを担い、データはすべて自前の Hub に置く
 nyaki/
 ├── app/     Flutter アプリ
 ├── web/     Next.js ウェブ
+├── desktop/ Electron デスクトップ (macOS, プロトタイプ)
 ├── api/     Sync Hub (FastAPI + Postgres)
 └── docs/    アーキテクチャ · タスク · 企画
 ```
@@ -136,6 +145,9 @@ cd web && npm install && npm run dev    # http://localhost:3000
 
 # アプリ
 cd app && flutter pub get && flutter run
+
+# デスクトップ (macOS) — 詳細は desktop/README.md
+cd desktop && npm install && npm start
 ```
 
 ## テスト
@@ -153,3 +165,4 @@ cd app && flutter test   # SM-2 の計算 · 進捗リポジトリ
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 構成 · 設計判断 · 既知の不具合 · 残タスク (韓国語) |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | デプロイ · サーバー設定 · テスト · ログ (韓国語) |
 | [api/README.md](api/README.md) | ローカル実行 · 環境変数 · デプロイ手順 |
+| [desktop/README.md](desktop/README.md) | デスクトップの実行 · 権限 · 翻訳言語の準備 · 構成 (韓国語) |

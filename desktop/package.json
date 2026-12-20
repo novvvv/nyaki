@@ -1,0 +1,14 @@
+{
+  "name": "nyaki-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "화면 오른쪽 아래에 냐키를 띄워 두고, 고른 영역의 글자를 읽어 주는 맥 앱(프로토타입)",
+  "main": "main.js",
+  "scripts": {
+    "build:ocr": "node scripts/build-ocr.js",
+    "start": "npm run build:ocr && electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

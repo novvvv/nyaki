@@ -55,6 +55,13 @@
 - **Skills:**
   - 로컬 저장소 의존 없이 서버(Hub) 데이터를 원본으로 직접 통신하는 웹 뷰어/편집기 구현
 
+### Desktop (macOS, 프로토타입)
+- **Stack:** Electron, Swift (Apple Vision · Translation)
+- **Skills:**
+  - 화면에서 고른 영역을 Apple Vision으로 기기 안에서 OCR하고, Apple 번역으로 한국어로 옮기는 흐름(인터넷 · 외부 전송 없음)
+  - macOS 15에서는 번역 세션을 SwiftUI 화면에서만 받을 수 있어서, 보이지 않는 창 안에서 번역하는 작은 Swift 도우미를 만들어 Electron에서 호출
+  - 항상 위에 떠 있는 투명 창에서 냐키 · 말풍선 위에서만 클릭을 받고, 나머지는 뒤 창으로 통과시키는 처리
+
 ### Backend (Sync Hub)
 - **Stack:** FastAPI, Python, PostgreSQL, SQLAlchemy 2, Alembic
 - **Skills:**
@@ -113,6 +120,7 @@ Firebase는 인증만 맡고 데이터는 전부 자체 Hub에 둔다.</sub>
 - **간격 반복 학습 (SM-2):** 알고리즘 기반 복습 일정 최적화 및 제스처 기반 채점
 - **게이미피케이션:** KST 자정 기준으로 갱신되는 고양이 쓰다듬기, 아침/저녁 복습 퀘스트
 - **웹 전용 기능:** 단어 팩 다운로드 및 PC 환경에 최적화된 단어장 편집 기능
+- **데스크탑 (macOS, 프로토타입):** 화면 글자를 드래그해 읽고(OCR) 한국어 번역을 말풍선으로 보여 주기, 파파고 · DeepL · 구글 번역으로 이어 보기
 - **OCR 단어 저장:** 계획 중
 
 ---
@@ -123,6 +131,7 @@ Firebase는 인증만 맡고 데이터는 전부 자체 Hub에 둔다.</sub>
 nyaki/
 ├── app/     Flutter 앱
 ├── web/     Next.js 웹
+├── desktop/ Electron 데스크탑 (macOS, 프로토타입)
 ├── api/     Sync Hub (FastAPI + Postgres)
 └── docs/    아키텍처 · 할 일 · 기획
 ```
@@ -138,6 +147,9 @@ cd web && npm install && npm run dev    # http://localhost:3000
 
 # 앱
 cd app && flutter pub get && flutter run
+
+# 데스크탑 (macOS) — 자세한 내용은 desktop/README.md
+cd desktop && npm install && npm start
 ```
 
 ## 테스트
@@ -155,3 +167,4 @@ cd app && flutter test   # SM-2 계산 · 진행도 저장소
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 구조 · 설계 결정 · 알려진 결함 · 남은 일 |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | 배포 · 서버 설정 · 테스트 · 로그 |
 | [api/README.md](api/README.md) | 로컬 실행 · 환경 변수 · 배포 절차 |
+| [desktop/README.md](desktop/README.md) | 데스크탑 실행 · 권한 · 번역 언어 받기 · 구조 |

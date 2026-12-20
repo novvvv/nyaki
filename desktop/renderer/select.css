@@ -1,0 +1,96 @@
+/* 읽을 곳 고르기 — 모니터 한 장을 덮는 투명 창. 고르기 전에는 화면 전체를 어둡게,
+   드래그하는 동안에는 고른 사각형만 밝게(사각형의 큰 그림자로 바깥을 어둡게 칠한다). */
+
+:root {
+  --ink: #1d1c1a;
+  --dim: rgba(29, 28, 26, 0.38);
+  --blush: #efd6d6;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+body {
+  background: var(--dim);
+}
+
+body.dragging {
+  background: transparent;
+}
+
+/* 안내 — 냐키 말풍선과 같은 흰 바탕 · 먹 테두리 · 분홍 그림자. */
+.guide {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px 10px 18px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid rgba(29, 28, 26, 0.8);
+  border-radius: 999px;
+  box-shadow: 0 6px 0 -1px var(--blush);
+  font-size: 15px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+body.dragging .guide {
+  visibility: hidden;
+}
+
+.guide button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(29, 28, 26, 0.06);
+  color: rgba(29, 28, 26, 0.65);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.guide button:hover {
+  background: rgba(29, 28, 26, 0.12);
+  color: var(--ink);
+}
+
+.selection {
+  position: fixed;
+  box-sizing: border-box;
+  border: 1.5px solid #fff;
+  box-shadow:
+    0 0 0 1px rgba(29, 28, 26, 0.55),
+    0 0 0 200vmax var(--dim);
+  pointer-events: none;
+}
+
+.selection[hidden] {
+  display: none;
+}
+
+/* 크기 — 사각형 오른쪽 아래 바깥에 작게. */
+.size {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -1.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

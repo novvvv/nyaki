@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'"
+    />
+    <title>읽을 곳 고르기</title>
+    <link rel="stylesheet" href="select.css" />
+  </head>
+  <body>
+    <!-- 화면을 어둡게 깔고, 위 가운데에 안내 한 줄. 드래그한 곳만 밝게. -->
+    <div id="guide" class="guide">
+      <span>읽을 곳을 드래그해 주세요</span>
+      <button id="cancel" type="button">그만두기 · Esc</button>
+    </div>
+    <div id="selection" class="selection" hidden>
+      <span id="size" class="size"></span>
+    </div>
+    <script src="select.js"></script>
+  </body>
+</html>

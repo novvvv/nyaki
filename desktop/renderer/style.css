@@ -1,0 +1,608 @@
+/* 냐키 데스크탑 — 웹 미니멀 스킨의 종이 · 먹 색, 말풍선은 웹 오늘 복습 카드처럼
+   먹 테두리에 분홍 그림자. 창 바탕은 투명하다. */
+
+:root {
+  --paper: #ffffff;
+  --ink: #1d1c1a;
+  --ink-soft: rgba(29, 28, 26, 0.6);
+  --line: #d8d5cc;
+  --blush: #efd6d6;
+  --blush-soft: #f7e9e9;
+  /* 냐키 그림 칸 — 원본 900×1206에서 위쪽(상반신)만 */
+  --nyaki-width: 150px;
+  --nyaki-height: 184px;
+  /* 지금 캐릭터의 높이 · 말풍선 꼬리 자리 — 고양이를 고르면 body.character-cat에서 바뀐다. */
+  --figure-height: var(--nyaki-height);
+  --bubble-tail-right: 62px;
+}
+
+body.character-cat {
+  --figure-height: 86px;
+  --bubble-tail-right: 77px;
+}
+
+.nyaki[hidden],
+.cat[hidden] {
+  display: none;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font-family: -apple-system, "Apple SD Gothic Neo", "Hiragino Sans", sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 냐키 — 창 오른쪽 아래. 아래를 흐리게 지워 화면 아래에서 올라온 것처럼. */
+.nyaki {
+  position: fixed;
+  right: 8px;
+  bottom: 0;
+  width: var(--nyaki-width);
+  height: var(--nyaki-height);
+  object-fit: cover;
+  object-position: top;
+  -webkit-mask-image: linear-gradient(to bottom, #000 74%, transparent);
+  mask-image: linear-gradient(to bottom, #000 74%, transparent);
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+.nyaki:hover {
+  transform: translateY(-4px);
+}
+
+.nyaki:active {
+  cursor: grabbing;
+}
+
+/* 하얀 고양이 — 창 오른쪽 아래에서 왼쪽을 보고 선다. 흰 몸에 아주 옅은 테두리 · 그림자를 둘러
+   흰 창 위에서도 보이게. 가만히 두면 웅크렸다가(data-pose="loaf") 잠든다(data-pose="sleep"). */
+.cat {
+  position: fixed;
+  right: 8px;
+  bottom: 4px;
+  width: 120px;
+  height: 90px;
+  cursor: pointer;
+}
+
+.cat:active {
+  cursor: grabbing;
+}
+
+.cat-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 0.6px rgba(38, 42, 58, 0.6)) drop-shadow(0 2px 3px rgba(38, 42, 58, 0.14));
+  transition: transform 160ms ease;
+}
+
+.cat:hover .cat-svg {
+  transform: translateY(-4px);
+}
+
+/* 몸 · 머리 · 귀는 같은 색이라 겹쳐도 한 덩어리로 보인다. 위는 하얗고 아래로 갈수록 아주 옅은 회청색. */
+.cat-fill {
+  fill: url(#cat-shade);
+  stroke: url(#cat-shade);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.cat-tail {
+  fill: none;
+  stroke: url(#cat-shade);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+
+.cat-eyes ellipse {
+  fill: #2b2d3a;
+}
+
+.cat-eyes path,
+.cat-mouth,
+.cat-zzz path {
+  fill: none;
+  stroke: #2b2d3a;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 눈 — 기다릴 때 •, 다 읽으면 ^ ^, 안 되면 - -, 잘 때 ‿ ‿ */
+.cat-eyes-happy,
+.cat-eyes-flat,
+.cat-eyes-sleep,
+.cat[data-mood="happy"] .cat-eyes-open,
+.cat[data-mood="angry"] .cat-eyes-open,
+.cat[data-pose="sleep"] .cat-eyes-open {
+  display: none;
+}
+
+.cat[data-mood="happy"] .cat-eyes-happy,
+.cat[data-mood="angry"] .cat-eyes-flat,
+.cat[data-pose="sleep"] .cat-eyes-sleep {
+  display: inline;
+}
+
+/* 움직임 — 숨쉬기 · 꼬리 살랑 · 가끔 고개 갸웃 · 눈 깜빡 */
+.cat-all,
+.cat-breath,
+.cat-tail,
+.cat-head-pose,
+.cat-head,
+.cat-ear {
+  transform-box: view-box;
+}
+
+.cat-breath {
+  transform-origin: 86px 116px;
+  animation: cat-breath 3.2s ease-in-out infinite;
+}
+
+@keyframes cat-breath {
+  50% {
+    transform: scaleY(1.018);
+  }
+}
+
+.cat-tail {
+  transform-origin: 118px 56px;
+  animation: cat-tail 2.6s ease-in-out infinite;
+  transition: d 450ms ease;
+}
+
+@keyframes cat-tail {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+.cat-head {
+  transform-origin: 44px 70px;
+  animation: cat-tilt 7s ease-in-out infinite;
+}
+
+@keyframes cat-tilt {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70%,
+  85% {
+    transform: rotate(-5deg);
+  }
+}
+
+.cat-eyes-open ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cat-blink 4.6s infinite;
+}
+
+@keyframes cat-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+/* 고르는 중 · 읽는 중 — 꼬리를 빠르게, 고개를 까딱까딱 */
+.cat[data-mood="fighting"] .cat-tail {
+  animation-duration: 0.7s;
+}
+
+.cat[data-mood="fighting"] .cat-head {
+  animation: cat-bob 0.7s ease-in-out infinite;
+}
+
+@keyframes cat-bob {
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+/* 다 읽음 — 두 번 깡총, 꼬리를 바짝 */
+.cat[data-mood="happy"] .cat-all {
+  animation: cat-hop 0.9s ease-out 1;
+}
+
+@keyframes cat-hop {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  22% {
+    transform: translateY(-11px);
+  }
+  72% {
+    transform: translateY(-6px);
+  }
+}
+
+.cat[data-mood="happy"] .cat-tail {
+  animation: cat-tail-up 1.2s ease-in-out infinite;
+}
+
+@keyframes cat-tail-up {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(-4deg);
+  }
+}
+
+/* 안 됨 — 귀를 눕히고 고개를 떨구고 꼬리를 내린다 */
+.cat[data-mood="angry"] .cat-ear-left {
+  transform-origin: 29.5px 33px;
+  transform: translate(1px, 5px) rotate(-30deg) scale(0.8);
+}
+
+.cat[data-mood="angry"] .cat-ear-right {
+  transform-origin: 53.5px 35px;
+  transform: translate(-1px, 5px) rotate(28deg) scale(0.8);
+}
+
+.cat[data-mood="angry"] .cat-head {
+  animation: none;
+  transform: translateY(1.5px) rotate(-4deg);
+}
+
+.cat[data-mood="angry"] .cat-tail {
+  animation: none;
+  transform: rotate(40deg);
+}
+
+/* 웅크림 · 잠 — 다리를 접고 내려앉아 꼬리를 몸 뒤에 만다. 바뀔 때는 몸 모양이 이어서 변한다. */
+.cat-body {
+  transition: d 450ms ease;
+}
+
+.cat-head-pose {
+  transform-origin: 44px 70px;
+  transition: transform 450ms ease;
+}
+
+.cat[data-pose="loaf"] .cat-body,
+.cat[data-pose="sleep"] .cat-body {
+  d: path("M 40 53 C 58 49 66 58 80 62 C 96 66 112 63 124 66.5 C 135 69.5 140 79 139 92 C 139 100 138 106 136 110 L 134 113 C 132.5 115 131 116 126 116 L 128.5 116 C 124.5 116 123 116 123 116 L 123 116 C 123 116 120.5 116 117.5 116 C 114.5 116 112 116 112 116 L 112 116 C 112 116 110 116 106 116 L 102 116 C 98 116 96 116 96 116 L 96 116 C 96 116 92 116 86 116 L 76 116 C 71 116 68 116 68 116 L 68 116 C 68 116 66 116 62 116 L 61.5 116 C 57.5 116 56 116 56 116 L 56 116 C 56 116 54.5 116 53 116 C 51.5 116 50 116 50 116 L 50 116 C 50 116 48 116 44 116 L 46 116 C 39 116 35 113 35 106 L 35 104 C 35 100 32 96 27 92.5 Z");
+}
+
+.cat[data-pose="loaf"] .cat-tail,
+.cat[data-pose="sleep"] .cat-tail {
+  d: path("M122 104 C 136 112, 150 110, 148 95");
+  transform-origin: 122px 104px;
+  animation: cat-tail-rest 4s ease-in-out infinite;
+}
+
+@keyframes cat-tail-rest {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  80% {
+    transform: rotate(-7deg);
+  }
+}
+
+.cat[data-pose="loaf"] .cat-head-pose {
+  transform: translate(1px, 22px);
+}
+
+/* 잠 — 고개를 숙이고 눈을 감고, 숨을 천천히 크게, z가 피어오른다 */
+.cat[data-pose="sleep"] .cat-head-pose {
+  transform: translate(1px, 22px) rotate(-5deg);
+}
+
+.cat[data-pose="sleep"] .cat-head {
+  animation: none;
+}
+
+.cat[data-pose="sleep"] .cat-breath {
+  animation-duration: 4.4s;
+}
+
+.cat[data-pose="sleep"] .cat-tail {
+  animation: none;
+}
+
+.cat-zzz path {
+  opacity: 0;
+}
+
+.cat[data-pose="sleep"] .cat-zzz path {
+  transform-box: view-box;
+  animation: cat-zzz 3.6s ease-out infinite;
+}
+
+.cat[data-pose="sleep"] .cat-zzz path:nth-child(2) {
+  animation-delay: 1.2s;
+}
+
+.cat[data-pose="sleep"] .cat-zzz path:nth-child(3) {
+  animation-delay: 2.4s;
+}
+
+@keyframes cat-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 12px) scale(0.6);
+  }
+  25% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -10px) scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 말풍선 — 캐릭터 머리 위, 오른쪽 맞춤. 꼬리는 캐릭터 머리 쪽으로. */
+.bubble {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--figure-height) + 18px);
+  box-sizing: border-box;
+  min-width: 140px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 14px 10px;
+  background: var(--paper);
+  border: 1px solid rgba(29, 28, 26, 0.8);
+  border-radius: 16px;
+  box-shadow: 0 8px 0 -1px var(--blush);
+  animation: pop 160ms ease-out;
+}
+
+.bubble[hidden] {
+  display: none;
+}
+
+/* 꼬리 — 테두리 있는 작은 마름모를 반만 보이게. */
+.bubble::after {
+  content: "";
+  position: absolute;
+  right: var(--bubble-tail-right);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  border-right: 1px solid rgba(29, 28, 26, 0.8);
+  border-bottom: 1px solid rgba(29, 28, 26, 0.8);
+  transform: rotate(45deg);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.bubble-body {
+  max-height: 248px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 읽은 글자(원문) — 크게, 골라서 복사할 수 있게. 일본어 글꼴을 먼저. */
+.reading {
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Apple SD Gothic Neo", sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+/* 번역 — 원문 아래 가는 선 밑에. */
+.translation {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* 번역 글 — 원문보다 한 단계 작게, 한글 글꼴을 먼저. */
+.translation-text {
+  font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+/* 번역하는 중 · 언어 받기 안내 같은 말 — 흐리고 작게 */
+.translation.muted .translation-text {
+  font-size: 12px;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.bubble-body.muted,
+.translation.muted .translation-text {
+  color: var(--ink-soft);
+}
+
+/* 다른 번역기 — 번역 아래 오른쪽. 평소엔 흑백으로 흐리게, 올리면 원래 색. */
+.translators {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.translators-label {
+  margin-right: 2px;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.translators button {
+  display: flex;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.translators img {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  /* 흑백만 하면 파파고(흰 바탕 · 밝은 색)가 거의 안 보여서 대비를 올린다. */
+  filter: grayscale(1) contrast(1.8);
+  opacity: 0.8;
+  transition:
+    filter 120ms ease,
+    opacity 120ms ease;
+}
+
+.translators button:hover img,
+.translators button:focus-visible img {
+  filter: none;
+  opacity: 1;
+}
+
+.bubble-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.bubble-actions:empty {
+  display: none;
+}
+
+.bubble-actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bubble-actions button:hover {
+  color: var(--ink);
+}
+
+/* 주요 버튼 하나는 밑줄로 — 웹 미니멀의 "테스트 시작"처럼. */
+.bubble-actions button.primary {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(29, 28, 26, 0.3);
+  text-underline-offset: 4px;
+}
+
+.bubble-actions button.primary:hover {
+  text-decoration-color: var(--ink);
+}
+
+/* 말풍선 메뉴 — 캐릭터를 누르면. 줄마다 글자만, 올리면 옅은 분홍 바탕.
+   줄이 양옆으로 8px씩 넓어서(분홍 바탕이 글자보다 넓게) 메뉴일 때는 잘라내지 않는다
+   (잘라내면 바탕이 잘리고, 스크롤로 두면 가로 스크롤 막대가 보인다). 메뉴는 짧아서 스크롤이 필요 없다. */
+.bubble[data-mode="menu"] .bubble-body {
+  overflow: visible;
+}
+
+.menu-title {
+  margin: 0 0 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+
+.menu button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover:not(:disabled) {
+  background: var(--blush-soft);
+}
+
+.menu button:disabled {
+  color: rgba(29, 28, 26, 0.3);
+  cursor: default;
+}
+
+.menu button.primary {
+  font-weight: 600;
+}
+
+.menu kbd {
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 스크롤 막대 — 얇게 */
+.bubble-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bubble-body::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}

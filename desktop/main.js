@@ -1,0 +1,540 @@
+// 냐키 데스크탑(프로토타입) — 화면 오른쪽 아래에 냐키를 띄워 두고,
+// 냐키를 누르면 말풍선 메뉴, 메뉴의 "화면 글자 읽기"나 단축키로 고른 영역의 글자를 읽어
+// 말풍선에 보여 준다.
+//
+// 흐름: 읽을 곳 고르기(모니터마다 어두운 선택 창 — renderer/select.*) → 고른 사각형만
+//       screencapture -R로 임시 PNG → native/bin/nyaki-ocr(Apple Vision) → 글자 → 말풍선.
+//       임시 PNG는 바로 지운다.
+//       맥 기본 고르기(screencapture -i)는 커서만 십자로 바뀌어서 아무것도 안 뜬 것처럼
+//       보였다 — 그래서 고르는 화면을 직접 그린다.
+// 번역: 읽은 글자를 먼저 말풍선에 띄우고, 이어서 native/bin/nyaki-translate(Apple 번역,
+//       맥 안에서만)로 한국어로 옮겨 그 아래에 채운다. 언어 데이터가 없으면 받으라고 알린다.
+
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  clipboard,
+  globalShortcut,
+  ipcMain,
+  nativeImage,
+  screen,
+  shell,
+  systemPreferences,
+} = require("electron");
+const { execFile } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+/** 화면 글자 읽기 단축키 — 맥 스크린샷(⌘⇧3 · 4 · 5) 옆이라 외우기 쉽다. */
+const SHORTCUT = "CommandOrControl+Shift+2";
+const SHORTCUT_LABEL = "⌘⇧2";
+
+/** 창 크기 — 냐키(오른쪽 아래)와 그 위 말풍선이 들어갈 만큼. 투명한 자리는 클릭이 뒤로 간다. */
+const WIN_WIDTH = 380;
+const WIN_HEIGHT = 520;
+/** 화면 오른쪽 끝에서 띄우는 거리 */
+const MARGIN = 16;
+
+const OCR_BIN = path.join(__dirname, "native", "bin", "nyaki-ocr");
+const TRANSLATE_BIN = path.join(__dirname, "native", "bin", "nyaki-translate");
+/** 번역할 언어 */
+const TARGET_LANGUAGE = "ko";
+const SCREEN_SETTINGS =
+  "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
+/** 시스템 설정 → 일반 → 언어 및 지역(맨 아래 "번역 언어…"에서 언어 데이터를 받는다) */
+const TRANSLATION_SETTINGS = "x-apple.systempreferences:com.apple.Localization-Settings.extension";
+
+/**
+ * 원문 언어 코드를 번역 사이트가 아는 모양으로. 모르면 null(사이트가 알아서 감지).
+ * 중국어는 NaturalLanguage가 zh-Hans · zh-Hant로 주는데, 파파고 · 구글은 zh-CN · zh-TW, DeepL은 zh.
+ */
+function siteLanguage(source, service) {
+  if (typeof source !== "string" || !/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(source)) return null;
+  if (source.startsWith("zh")) {
+    if (service === "deepl") return "zh";
+    return source === "zh-Hant" ? "zh-TW" : "zh-CN";
+  }
+  return source.split("-")[0];
+}
+
+/**
+ * 다른 번역기 — 원문을 넣은 채로 브라우저에서 연다(원문 언어 → TARGET_LANGUAGE).
+ * DeepL은 주소의 # 뒤를 "원문언어/번역언어/글"로 읽어서, 글 속의 /는 \/로 막아 둔다.
+ * DeepL은 원문 언어를 비워 둘 수 없어서 모를 때는 일본어로 둔다.
+ */
+const TRANSLATORS = {
+  papago: (text, source) =>
+    `https://papago.naver.com/?sk=${siteLanguage(source, "papago") ?? "auto"}&tk=${TARGET_LANGUAGE}&st=${encodeURIComponent(text)}`,
+  deepl: (text, source) =>
+    `https://www.deepl.com/translator#${siteLanguage(source, "deepl") ?? "ja"}/${TARGET_LANGUAGE}/${encodeURIComponent(text.replace(/\//g, "\\/"))}`,
+  google: (text, source) =>
+    `https://translate.google.com/?sl=${siteLanguage(source, "google") ?? "auto"}&tl=${TARGET_LANGUAGE}&text=${encodeURIComponent(text)}&op=translate`,
+};
+
+/** @type {BrowserWindow | null} */
+let win = null;
+/** @type {Tray | null} */
+let tray = null;
+let busy = false;
+/** 읽을 때마다 하나씩 — 늦게 끝난 번역이 새 결과에 붙지 않게. */
+let resultId = 0;
+
+/** 오른쪽 아래 캐릭터 — 냐키(그림) · 하얀 고양이(코드로 그림). 고른 건 settings.json에 둔다. */
+const CHARACTERS = [
+  ["nyaki", "냐키"],
+  ["cat", "하얀 고양이"],
+];
+let character = "nyaki";
+/** 끌어서 옮기는 중 — 커서를 따라 창을 움직인다. */
+let drag = null;
+
+function send(state) {
+  if (win && !win.isDestroyed()) win.webContents.send("nyaki:state", state);
+}
+
+// ── 설정 — 사용자 데이터 폴더(~/Library/Application Support/nyaki-desktop)의 settings.json ──
+
+function settingsFile() {
+  return path.join(app.getPath("userData"), "settings.json");
+}
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
+    if (CHARACTERS.some(([id]) => id === saved.character)) character = saved.character;
+  } catch {
+    // 처음 켤 때는 파일이 없다 — 기본값(냐키).
+  }
+}
+
+function saveSettings() {
+  try {
+    fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+    fs.writeFileSync(settingsFile(), JSON.stringify({ character }, null, 2));
+  } catch (error) {
+    console.warn("설정을 저장하지 못했어요.", error);
+  }
+}
+
+function setCharacter(next) {
+  if (next === character || !CHARACTERS.some(([id]) => id === next)) return;
+  character = next;
+  saveSettings();
+  send({ kind: "character", character });
+  updateTrayMenu();
+}
+
+/** 처음 자리 — 주 화면 작업 영역(메뉴 막대 · Dock 제외)의 오른쪽 아래. */
+function homePosition() {
+  const { workArea } = screen.getPrimaryDisplay();
+  return {
+    x: workArea.x + workArea.width - WIN_WIDTH - MARGIN,
+    y: workArea.y + workArea.height - WIN_HEIGHT,
+  };
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    ...homePosition(),
+    width: WIN_WIDTH,
+    height: WIN_HEIGHT,
+    transparent: true,
+    backgroundColor: "#00000000",
+    frame: false,
+    hasShadow: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    // 다른 앱을 쓰다가 냐키를 한 번 눌러도 바로 반응하게(기본은 첫 클릭이 창 활성화로 끝난다).
+    acceptFirstMouse: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  win.setAlwaysOnTop(true, "floating");
+  // 데스크탑(스페이스)을 넘겨도, 전체 화면 앱 위에서도 보이게.
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // 처음에는 전부 통과 — 냐키 · 말풍선 위에 커서가 오면 화면 쪽에서 끈다(renderer.js).
+  win.setIgnoreMouseEvents(true, { forward: true });
+
+  // 다른 페이지로 가거나 새 창을 여는 일은 없다.
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+
+  win.loadFile(path.join(__dirname, "renderer", "index.html"));
+  win.once("ready-to-show", () => {
+    win.showInactive();
+    // 메뉴 막대 메뉴는 창이 뜨기 전에 만들어져서 "냐키 보이기"로 남아 있다 — 뜬 뒤에 다시 만든다.
+    updateTrayMenu();
+    send({ kind: "character", character });
+    send({ kind: "hint", shortcut: SHORTCUT_LABEL });
+  });
+  win.on("closed", () => {
+    win = null;
+  });
+}
+
+function toggleWindow() {
+  if (!win) return;
+  if (win.isVisible()) win.hide();
+  else win.showInactive();
+  updateTrayMenu();
+}
+
+function updateTrayMenu() {
+  if (!tray) return;
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "화면 글자 읽기",
+        accelerator: SHORTCUT,
+        click: () => void readScreen(),
+      },
+      {
+        label: win?.isVisible() ? "냐키 숨기기" : "냐키 보이기",
+        click: toggleWindow,
+      },
+      {
+        label: "캐릭터",
+        submenu: CHARACTERS.map(([id, label]) => ({
+          label,
+          type: "radio",
+          checked: character === id,
+          click: () => setCharacter(id),
+        })),
+      },
+      {
+        label: "오른쪽 아래로 돌려놓기",
+        click: () => {
+          if (!win) return;
+          const { x, y } = homePosition();
+          win.setPosition(x, y);
+        },
+      },
+      { type: "separator" },
+      { label: "화면 녹화 권한 설정 열기", click: () => shell.openExternal(SCREEN_SETTINGS) },
+      { type: "separator" },
+      { label: "냐키 끝내기", role: "quit" },
+    ]),
+  );
+}
+
+function createTray() {
+  // 메뉴 막대 아이콘 — 웃는 고양이 얼굴(assets/tray). 이름이 Template로 끝나는 검은 그림이라
+  // 맥이 막대 색(밝음 · 어두움)에 맞춰 칠한다. 레티나에서는 catTemplate@2x.png(눈 · 코 · 입),
+  // 1배 모니터에서는 catTemplate.png(작아서 입을 빼고 눈을 굵게)를 알아서 고른다.
+  const icon = nativeImage.createFromPath(path.join(__dirname, "assets", "tray", "catTemplate.png"));
+  icon.setTemplateImage(true);
+  tray = new Tray(icon);
+  // 그림을 못 읽으면 예전처럼 글자로.
+  if (icon.isEmpty()) tray.setTitle("냐키");
+  tray.setToolTip("냐키 — 화면 글자 읽기");
+  updateTrayMenu();
+}
+
+function registerShortcut() {
+  const ok = globalShortcut.register(SHORTCUT, () => void readScreen());
+  if (!ok) console.warn(`단축키 ${SHORTCUT_LABEL}를 다른 앱이 쓰고 있어요. 메뉴 막대의 고양이 아이콘으로 읽어 주세요.`);
+}
+
+/** 명령을 돌려 표준 출력을 받는다. input이 있으면 표준 입력으로 넘긴다. 실패하면 stderr를 담은 오류. */
+function run(command, args, input) {
+  return new Promise((resolve, reject) => {
+    const child = execFile(command, args, { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
+      if (error) reject(new Error(String(stderr).trim() || error.message));
+      else resolve(String(stdout));
+    });
+    if (input !== undefined) child.stdin?.end(input);
+  });
+}
+
+function screenAccess() {
+  try {
+    return systemPreferences.getMediaAccessStatus("screen");
+  } catch {
+    return "unknown";
+  }
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * 읽을 곳 고르기 — 모니터마다 그 모니터를 덮는 어두운 선택 창(renderer/select.html)을 띄우고,
+ * 어느 한 곳에서 드래그한 사각형을 전역 좌표(포인트, 주 모니터 왼쪽 위가 0,0)로 돌려준다.
+ * 그만두면 null. 선택 창은 냐키(floating)보다 위(screen-saver)에 뜬다.
+ * @returns {Promise<{x: number, y: number, width: number, height: number} | null>}
+ */
+function pickRegion() {
+  return new Promise((resolve) => {
+    /** @type {Map<number, {overlay: BrowserWindow, bounds: Electron.Rectangle}>} webContents id → 창 · 모니터 */
+    const overlays = new Map();
+    let settled = false;
+
+    function finish(region) {
+      if (settled) return;
+      settled = true;
+      ipcMain.removeListener("select:done", onDone);
+      ipcMain.removeListener("select:cancel", onCancel);
+      for (const { overlay } of overlays.values()) {
+        if (!overlay.isDestroyed()) overlay.destroy();
+      }
+      resolve(region);
+    }
+
+    function onDone(event, rect) {
+      const entry = overlays.get(event.sender.id);
+      if (!entry || !rect) return;
+      const values = [rect.x, rect.y, rect.width, rect.height].map(Number);
+      if (values.some((value) => !Number.isFinite(value))) return;
+      const [rx, ry, rw, rh] = values;
+      finish({
+        x: Math.round(entry.bounds.x + rx),
+        y: Math.round(entry.bounds.y + ry),
+        width: Math.max(1, Math.round(rw)),
+        height: Math.max(1, Math.round(rh)),
+      });
+    }
+
+    function onCancel(event) {
+      if (overlays.has(event.sender.id)) finish(null);
+    }
+
+    ipcMain.on("select:done", onDone);
+    ipcMain.on("select:cancel", onCancel);
+
+    const cursorDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    for (const display of screen.getAllDisplays()) {
+      const overlay = new BrowserWindow({
+        ...display.bounds,
+        transparent: true,
+        backgroundColor: "#00000000",
+        frame: false,
+        hasShadow: false,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        fullscreenable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        enableLargerThanScreen: true,
+        acceptFirstMouse: true,
+        show: false,
+        webPreferences: {
+          preload: path.join(__dirname, "select-preload.js"),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+        },
+      });
+      overlay.setAlwaysOnTop(true, "screen-saver");
+      overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      overlay.webContents.on("will-navigate", (event) => event.preventDefault());
+      overlays.set(overlay.webContents.id, { overlay, bounds: display.bounds });
+      // 누가 창을 닫아 버리면(⌘W 등) 그만둔 것으로.
+      overlay.on("closed", () => finish(null));
+      overlay.once("ready-to-show", () => {
+        if (settled) return;
+        // 메뉴 막대 아래로 밀리지 않게 한 번 더 맞춘다.
+        overlay.setBounds(display.bounds);
+        overlay.show();
+        // 커서가 있는 모니터의 창이 Esc를 받는다.
+        if (display.id === cursorDisplay.id) {
+          app.focus({ steal: true });
+          overlay.focus();
+        }
+      });
+      overlay.loadFile(path.join(__dirname, "renderer", "select.html"));
+    }
+  });
+}
+
+/**
+ * 읽은 글자를 TARGET_LANGUAGE로 옮겨 말풍선에 보낸다({kind: "translation", id, translation}).
+ * translation.status — ok · same-language · needs-download · unsupported · unknown-language ·
+ * empty · error · timeout (native/translate.swift)
+ */
+async function translate(id, text) {
+  let translation;
+  try {
+    translation = JSON.parse(await run(TRANSLATE_BIN, [TARGET_LANGUAGE], text));
+    // Apple 번역은 줄바꿈을 문단(빈 줄)으로 바꿔 돌려준다 — 원문에 빈 줄이 없으면 접는다.
+    if (typeof translation.text === "string" && !/\n\s*\n/.test(text)) {
+      translation.text = translation.text.replace(/\n\s*\n/g, "\n");
+    }
+  } catch (error) {
+    translation = { status: "error", message: error instanceof Error ? error.message : String(error) };
+  }
+  send({ kind: "translation", id, translation });
+}
+
+/** 영역을 골라 글자를 읽는다. 한 번에 하나만. */
+async function readScreen() {
+  if (busy || !win) return;
+  if (!fs.existsSync(OCR_BIN)) {
+    send({ kind: "error", message: "OCR 프로그램이 없어요. desktop 폴더에서 npm run build:ocr을 먼저 실행해 주세요." });
+    return;
+  }
+  // 권한을 거절한 게 확실하면 고르게 하지 않고 바로 알린다.
+  const access = screenAccess();
+  if (access === "denied" || access === "restricted") {
+    send({ kind: "permission" });
+    return;
+  }
+
+  busy = true;
+  // 숨겨 둔 채 단축키를 누르면 다시 나온다(메뉴 막대의 보이기/숨기기 글자도 맞춘다).
+  if (!win.isVisible()) {
+    win.showInactive();
+    updateTrayMenu();
+  }
+  const file = path.join(os.tmpdir(), `nyaki-capture-${process.pid}-${Date.now()}.png`);
+  try {
+    // 고르는 동안 말풍선을 치운다(골라 놓은 영역에 말풍선이 찍히지 않게).
+    send({ kind: "capturing" });
+    const region = await pickRegion();
+    if (!region) {
+      send({ kind: "idle" });
+      return;
+    }
+    // 선택 창이 화면에서 완전히 사라진 다음에 찍는다(어두운 막이 같이 찍히지 않게).
+    await wait(150);
+    // -x 셔터 소리 없음, -R 고른 사각형(전역 좌표, 포인트)만.
+    const { x, y, width, height } = region;
+    await run("/usr/sbin/screencapture", ["-x", `-R${x},${y},${width},${height}`, file]);
+    if (!fs.existsSync(file)) throw new Error("화면을 찍지 못했어요.");
+
+    send({ kind: "reading" });
+    const result = JSON.parse(await run(OCR_BIN, [file]));
+    const text = String(result.text ?? "").trim();
+    if (text) {
+      const id = ++resultId;
+      const canTranslate = fs.existsSync(TRANSLATE_BIN);
+      send({ kind: "result", id, text, translation: canTranslate ? { status: "pending" } : null });
+      // 번역은 기다리지 않는다 — 그동안에도 다시 고를 수 있게.
+      if (canTranslate) void translate(id, text);
+    }
+    // 권한이 없으면 배경 화면만 찍혀서 글자가 안 나온다.
+    else if (screenAccess() !== "granted") send({ kind: "permission" });
+    else send({ kind: "empty" });
+  } catch (error) {
+    send({ kind: "error", message: error instanceof Error ? error.message : String(error) });
+  } finally {
+    fs.rm(file, { force: true }, () => {});
+    busy = false;
+  }
+}
+
+// ── 화면(renderer)에서 오는 요청 ──────────────────────────────
+
+ipcMain.on("nyaki:click-through", (_event, on) => {
+  win?.setIgnoreMouseEvents(Boolean(on), { forward: true });
+});
+
+function stopDrag() {
+  if (drag) clearInterval(drag.timer);
+  const moved = Boolean(drag?.moved);
+  drag = null;
+  return moved;
+}
+
+// 끌기 — 커서 위치를 main에서 직접 읽어 창을 옮긴다(창 밖으로 커서가 빨리 나가도 놓치지 않게).
+// 4px 넘게 움직여야 끌기로 본다 — 그보다 적으면 클릭(글자 읽기)이다.
+ipcMain.on("nyaki:drag-start", () => {
+  if (!win) return;
+  stopDrag();
+  const cursor = screen.getCursorScreenPoint();
+  const [x, y] = win.getPosition();
+  const state = {
+    offsetX: cursor.x - x,
+    offsetY: cursor.y - y,
+    startX: cursor.x,
+    startY: cursor.y,
+    moved: false,
+    timer: null,
+  };
+  state.timer = setInterval(() => {
+    if (!win) return void stopDrag();
+    const point = screen.getCursorScreenPoint();
+    if (!state.moved && Math.hypot(point.x - state.startX, point.y - state.startY) < 4) return;
+    state.moved = true;
+    // 커서가 있는 화면 안에 창이 다 들어오게.
+    const { workArea } = screen.getDisplayNearestPoint(point);
+    win.setPosition(
+      clamp(point.x - state.offsetX, workArea.x, workArea.x + workArea.width - WIN_WIDTH),
+      clamp(point.y - state.offsetY, workArea.y, workArea.y + workArea.height - WIN_HEIGHT),
+    );
+  }, 16);
+  drag = state;
+});
+
+ipcMain.handle("nyaki:drag-end", () => stopDrag());
+
+ipcMain.on("nyaki:read-screen", () => void readScreen());
+
+ipcMain.on("nyaki:copy", (_event, text) => {
+  if (typeof text === "string") clipboard.writeText(text);
+});
+
+ipcMain.on("nyaki:open-permission", () => {
+  void shell.openExternal(SCREEN_SETTINGS);
+});
+
+ipcMain.on("nyaki:open-translation-settings", () => {
+  void shell.openExternal(TRANSLATION_SETTINGS);
+});
+
+// 주소는 여기서만 만든다 — 화면에서는 번역기 이름과 글만 받는다.
+ipcMain.on("nyaki:open-translator", (_event, service, text, source) => {
+  if (typeof service !== "string" || !Object.hasOwn(TRANSLATORS, service)) return;
+  if (typeof text !== "string" || !text.trim()) return;
+  void shell.openExternal(TRANSLATORS[service](text, source));
+});
+
+ipcMain.on("nyaki:hide", () => {
+  win?.hide();
+  updateTrayMenu();
+});
+
+// ── 앱 ────────────────────────────────────────────────────
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.whenReady().then(() => {
+    // Dock에 아이콘을 두지 않는다 — 메뉴 막대와 냐키만.
+    app.dock?.hide();
+    loadSettings();
+    createWindow();
+    createTray();
+    registerShortcut();
+
+    // 냐키가 있던 모니터를 빼면 주 화면 오른쪽 아래로 돌아온다.
+    screen.on("display-removed", () => {
+      if (!win) return;
+      const { x, y } = homePosition();
+      win.setPosition(x, y);
+    });
+  });
+
+  app.on("will-quit", () => {
+    globalShortcut.unregisterAll();
+  });
+}

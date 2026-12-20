@@ -9,6 +9,7 @@ import localFont from "next/font/local";
 
 import { AppProviders } from "@/components/app-providers";
 import { APP_MODE_SCRIPT } from "@/lib/app-mode";
+import { NYAKI_SKIN_SCRIPT } from "@/lib/nyaki-skin";
 import { DEFAULT_SITE_SKIN, SITE_SKIN_SCRIPT } from "@/lib/site-skin";
 import { THEME_SCRIPT } from "@/lib/theme";
 
@@ -95,7 +96,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // suppressHydrationWarning — 아래 스크립트가 리액트보다 먼저 dark 클래스 · data-skin을
+    // suppressHydrationWarning — 아래 스크립트가 리액트보다 먼저 dark 클래스 · data-skin · data-nyaki-skin을
     // 달아서 서버가 만든 값과 달라진다. 의도한 차이라 경고를 끈다.
     <html
       lang="ko"
@@ -111,6 +112,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT }} />
         {/* 화면 스킨(미니멀 · 냐키) — 색 · 모서리가 바뀌므로 같은 이유로 그리기 전에. lib/site-skin.ts */}
         <script dangerouslySetInnerHTML={{ __html: SITE_SKIN_SCRIPT }} />
+        {/* 냐키 스킨이 고양이면 — 서버가 그린 사람 냐키가 번쩍이지 않게 그리기 전에. lib/nyaki-skin.ts */}
+        <script dangerouslySetInnerHTML={{ __html: NYAKI_SKIN_SCRIPT }} />
       </head>
       <body className="min-h-full antialiased">
         <AppProviders>{children}</AppProviders>

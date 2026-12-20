@@ -39,6 +39,8 @@ export default function ShopPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={nyakiImage(skin.id, "normal")}
+                  // 고르기 전에 보여 주는 그림 — 고양이를 골랐어도 사람 냐키를 숨기지 않는다.
+                  data-nyaki-keep
                   alt=""
                   width={900}
                   height={1206}

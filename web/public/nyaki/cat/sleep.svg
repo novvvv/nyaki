@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 402" width="900" height="1206">
+  <!-- 하얀 고양이(잠 — 더 오래 가만히 두면) — 데스크탑 냐키(desktop/renderer/index.html)와 같은 그림. 냐키 그림과 같은
+       세로 틀(900×1206)에 아래쪽으로 세워 둬서, 냐키를 위쪽만 보이게 자르는 자리에서도 다 보인다. -->
+  <style>
+    .cat-fill { fill: url(#cat-shade); stroke: url(#cat-shade); stroke-width: 2; stroke-linejoin: round; }
+    .cat-tail { fill: none; stroke: url(#cat-shade); stroke-width: 13; stroke-linecap: round; }
+    .cat-eyes ellipse { fill: #2b2d3a; }
+    .cat-eyes path, .cat-mouth { fill: none; stroke: #2b2d3a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .cat-eyes-happy, .cat-eyes-flat, .cat-eyes-sleep,
+    [data-mood="happy"] .cat-eyes-open, [data-mood="angry"] .cat-eyes-open { display: none; }
+    [data-mood="happy"] .cat-eyes-happy, [data-mood="angry"] .cat-eyes-flat { display: inline; }
+
+    .cat-all, .cat-breath, .cat-tail, .cat-head, .cat-ear { transform-box: view-box; }
+    .cat-breath { transform-origin: 86px 116px; animation: breath 3.2s ease-in-out infinite; }
+    @keyframes breath { 50% { transform: scaleY(1.018); } }
+    .cat-tail { transform-origin: 118px 56px; animation: tail 2.6s ease-in-out infinite; }
+    @keyframes tail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(9deg); } }
+    .cat-head { transform-origin: 44px 70px; animation: tilt 7s ease-in-out infinite; }
+    @keyframes tilt { 0%, 60%, 100% { transform: rotate(0); } 70%, 85% { transform: rotate(-5deg); } }
+    .cat-eyes-open ellipse { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+    @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
+
+    /* 공부 중 — 꼬리를 빠르게, 고개를 까딱까딱 */
+    [data-mood="fighting"] .cat-tail { animation-duration: 0.7s; }
+    [data-mood="fighting"] .cat-head { animation: bob 0.7s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: translateY(1.5px); } }
+
+    /* 기쁨 — ^ω^ 하고 가끔 두 번 깡충, 꼬리를 바짝 */
+    [data-mood="happy"] .cat-all { animation: hop 2.8s ease-out infinite; }
+    @keyframes hop { 0%, 16%, 32%, 100% { transform: translateY(0); } 7% { transform: translateY(-11px); } 23% { transform: translateY(-6px); } }
+    [data-mood="happy"] .cat-tail { animation: tail-up 1.2s ease-in-out infinite; }
+    @keyframes tail-up { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(-4deg); } }
+
+    /* 속상 — 귀를 눕히고 고개를 떨구고 꼬리를 내린다 */
+    [data-mood="angry"] .cat-ear-left { transform-origin: 29.5px 33px; transform: translate(1px, 5px) rotate(-30deg) scale(0.8); }
+    [data-mood="angry"] .cat-ear-right { transform-origin: 53.5px 35px; transform: translate(-1px, 5px) rotate(28deg) scale(0.8); }
+    [data-mood="angry"] .cat-head { animation: none; transform: translateY(1.5px) rotate(-4deg); }
+    [data-mood="angry"] .cat-tail { animation: none; transform: rotate(40deg); }
+
+    /* 잠 — 고개를 숙이고 눈을 스르르 감고, 숨을 천천히 크게, z가 피어오른다 */
+    .cat-tail, .cat-head { animation: none; }
+    .cat-breath { animation-duration: 4.4s; }
+    .cat-eyes-open ellipse { animation: shut 0.5s ease-in forwards; }
+    @keyframes shut { to { transform: scaleY(0.12); } }
+    .cat-eyes-open { animation: gone 0.01s 0.5s forwards; }
+    @keyframes gone { to { opacity: 0; } }
+    .cat-eyes-sleep { display: inline; opacity: 0; animation: come 0.2s 0.5s forwards; }
+    @keyframes come { to { opacity: 1; } }
+    .cat-zzz path { fill: none; stroke: #2b2d3a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+      opacity: 0; transform-box: view-box; animation: zzz 3.6s 0.9s ease-out infinite; }
+    .cat-zzz path:nth-child(2) { animation-delay: 2.1s; }
+    .cat-zzz path:nth-child(3) { animation-delay: 3.3s; }
+    @keyframes zzz { 0% { opacity: 0; transform: translate(0, 12px) scale(0.6); } 25% { opacity: 0.8; }
+      100% { opacity: 0; transform: translate(10px, -10px) scale(1.1); } }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <svg x="11.75" y="110" width="280" height="210" viewBox="0 0 160 120" overflow="visible">
+    <g data-mood="normal">
+    <defs>
+      <!-- 흰 바탕에서도 보이게 — 옅은 회색 테두리(1px쯤)와 아주 옅은 그림자 -->
+      <filter id="cat-edge" x="-10%" y="-10%" width="120%" height="125%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="grown" />
+        <feFlood flood-color="#aeb4c2" />
+        <feComposite in2="grown" operator="in" result="edge" />
+        <feDropShadow in="edge" dx="0" dy="1.5" stdDeviation="1.6" flood-color="#262a3a" flood-opacity="0.12" result="shadowed" />
+        <feMerge>
+          <feMergeNode in="shadowed" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+      <linearGradient id="cat-shade" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="116">
+        <stop offset="0" stop-color="#fdfeff" />
+        <stop offset="0.78" stop-color="#f9fafd" />
+        <stop offset="1" stop-color="#e9edf4" />
+      </linearGradient>
+    </defs>
+    <g class="cat-all" filter="url(#cat-edge)">
+      <g class="cat-breath">
+        <path class="cat-tail" d="M122 104 C 136 112, 150 110, 148 95" />
+        <path class="cat-fill cat-body" d="M 40 53 C 58 49 66 58 80 62 C 96 66 112 63 124 66.5 C 135 69.5 140 79 139 92 C 139 100 138 106 136 110 L 134 113 C 132.5 115 131 116 126 116 L 128.5 116 C 124.5 116 123 116 123 116 L 123 116 C 123 116 120.5 116 117.5 116 C 114.5 116 112 116 112 116 L 112 116 C 112 116 110 116 106 116 L 102 116 C 98 116 96 116 96 116 L 96 116 C 96 116 92 116 86 116 L 76 116 C 71 116 68 116 68 116 L 68 116 C 68 116 66 116 62 116 L 61.5 116 C 57.5 116 56 116 56 116 L 56 116 C 56 116 54.5 116 53 116 C 51.5 116 50 116 50 116 L 50 116 C 50 116 48 116 44 116 L 46 116 C 39 116 35 113 35 106 L 35 104 C 35 100 32 96 27 92.5 Z" />
+        <g class="cat-head-pose" transform="translate(1 22)"><animateTransform attributeName="transform" type="rotate" values="0 44 70;-5 44 70" dur="0.6s" fill="freeze" additive="sum" calcMode="spline" keyTimes="0;1" keySplines="0.25 0.1 0.25 1" />
+          <g class="cat-head">
+            <path class="cat-fill cat-ear cat-ear-left" d="M19 35 L 22.9 20.1 Q 24 16 27.3 18.6 L 40 29 Z" />
+            <path class="cat-fill cat-ear cat-ear-right" d="M44 29.5 L 54.4 16.8 Q 57 13.5 58 17.6 L 63 38.5 Z" />
+            <path class="cat-fill" d="M10 51 C 10 36, 22 26.5, 38 26.5 C 55 26.5, 68 36, 68 50 C 68 64, 56 72.5, 38 72.5 C 20 72.5, 10 65, 10 51 Z" />
+            <g class="cat-eyes cat-eyes-open">
+              <ellipse cx="17.5" cy="52" rx="2.3" ry="2.6" />
+              <ellipse cx="30" cy="53" rx="2.3" ry="2.6" />
+            </g>
+            <g class="cat-eyes cat-eyes-happy">
+              <path d="M14.8 53 Q17.5 49.2 20.2 53" />
+              <path d="M27.3 54 Q30 50.2 32.7 54" />
+            </g>
+            <g class="cat-eyes cat-eyes-flat">
+              <path d="M15 52.5 H20" />
+              <path d="M27.5 53.5 H32.5" />
+            </g>
+            <g class="cat-eyes cat-eyes-sleep">
+              <path d="M15 52 Q17.5 54.6 20 52" />
+              <path d="M27.5 53 Q30 55.6 32.5 53" />
+            </g>
+            <path class="cat-mouth" d="M20.3 57 Q22 59.4 23.7 57 Q25.4 59.4 27.1 57" />
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="cat-zzz">
+      <path d="M46 40 h5 l-5 5 h5" />
+      <path d="M46 40 h5 l-5 5 h5" />
+      <path d="M46 40 h5 l-5 5 h5" />
+    </g>
+    </g>
+  </svg>
+</svg>

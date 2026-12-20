@@ -210,7 +210,8 @@ type Menu = { topic: null } | { topic: Topic; asked?: string };
 
 /** 동그란 냐키 얼굴 — 전신 그림에서 얼굴만 오려 보인다. */
 function NyakiFace({ className }: { className?: string }) {
-  const nyaki = useNyakiImage();
+  // 얼굴만 오려 보이므로 고양이가 웅크려 고개가 내려가면 안 된다.
+  const nyaki = useNyakiImage({ idle: false });
   // 고양이는 얼굴이 그림 왼쪽 가운데쯤이라, 냐키(위 가운데)와 자르는 자리가 다르다.
   const cat = useNyakiSkin() === "cat";
   return (

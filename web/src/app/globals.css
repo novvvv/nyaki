@@ -334,6 +334,13 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   color: inherit;
 }
 
+/* 냐키 스킨이 고양이면 사람 냐키 그림을 숨긴다 — 서버는 고른 스킨을 몰라 사람 냐키로 그리고,
+   리액트가 뜨면 고양이로 바뀐다. 그 사이에 번쩍이지 않게. <html data-nyaki-skin>은
+   lib/nyaki-skin.ts가 단다. 상점처럼 일부러 보여 주는 그림은 data-nyaki-keep. */
+:root[data-nyaki-skin="cat"] img[src^="/nyaki/default/"]:not([data-nyaki-keep]) {
+  visibility: hidden;
+}
+
 /* ==========================================================================
    화면 스킨: 미니멀(기본) — 잡지 · 공부 노트 같은 다른 사이트.
    따뜻한 종이색 바탕에 먹색 명조, 각진 모서리, 가는 선. 냐키 그림은 냐키 스킨과 같은 자리에 둔다.

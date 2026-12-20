@@ -1,2 +1,4 @@
 node_modules/
 native/bin/
+# 웹 냐키와 같은 Firebase 웹 API 키 등 — config.js 참고
+config.local.json

@@ -967,3 +967,21 @@ export async function fetchPackImports(token: string): Promise<PackImport[]> {
 export async function deleteAccount(token: string): Promise<void> {
   await request<void>("/v1/account", token, { method: "DELETE" });
 }
+
+// =============== 맥 냐키 앱 로그인 =============== //
+
+/**
+ * 맥 냐키 앱으로 로그인을 넘길 일회용 code(2분 · 한 번). challenge는 앱이 만든
+ * verifier의 SHA-256(base64url) — verifier를 가진 앱만 이 code를 쓸 수 있다.
+ */
+export async function createDesktopLoginCode(
+  token: string,
+  challenge: string,
+): Promise<string> {
+  const body = await request<{ code: string; expires_in: number }>(
+    "/v1/desktop-login/codes",
+    token,
+    { method: "POST", body: JSON.stringify({ challenge }) },
+  );
+  return body.code;
+}

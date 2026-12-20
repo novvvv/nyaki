@@ -18,7 +18,8 @@ contextBridge.exposeInMainWorld("nyaki", {
     ipcRenderer.send("nyaki:open-translator", service, text, source),
   /** 냐키를 숨긴다 — 메뉴 막대의 고양이 아이콘이나 단축키로 다시 나온다. */
   hide: () => ipcRenderer.send("nyaki:hide"),
-  /** main이 보내는 상태(hint · capturing · reading · result · translation · empty · permission · error · idle). */
+  /** main이 보내는 상태(hint · capturing · reading · result · translation · empty · permission · error ·
+   *  login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {
     ipcRenderer.on("nyaki:state", (_event, state) => callback(state));
   },

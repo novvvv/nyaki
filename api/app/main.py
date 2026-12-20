@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .account.routes import desktop_login_router
 from .account.routes import router as account_router
 from .content.routes import router as content_router
 from .core.auth import initialize_firebase
@@ -38,6 +39,7 @@ app.include_router(content_router)
 app.include_router(gamification_router)
 app.include_router(attendance_router)
 app.include_router(account_router)
+app.include_router(desktop_login_router)
 
 
 @app.get("/health", tags=["health"])

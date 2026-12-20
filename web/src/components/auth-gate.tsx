@@ -69,8 +69,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <LandingScreen>
         {/* 팝업을 바로 띄우지 않는다 — 로그인 화면에 이메일 가입도 있다. */}
+        {/* 주소의 ?뒤도 같이 넘긴다 — 맥 앱 로그인(/desktop-login?port=…)처럼 그 값이
+            있어야 하는 화면이 있다. 이 갈래는 로그인 확인이 끝난 뒤(브라우저)에만 그린다. */}
         <Link
-          href={`/login?next=${encodeURIComponent(pathname)}`}
+          href={`/login?next=${encodeURIComponent(pathname + window.location.search)}`}
           className="text-sm text-ink/40 transition hover:text-ink/70"
         >
           로그인

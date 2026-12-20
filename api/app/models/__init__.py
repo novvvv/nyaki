@@ -14,12 +14,14 @@ default vs server_default
   content.py  — nyaki-web 블로그 콘텐츠 (ArtistModel, PostModel, FishModel)
   fishing.py  — nyaki-web 터주 사용자 기록 (CaughtFishModel, FavoriteFishModel)
   guestbook.py — nyaki-web 방명록 (GuestbookEntryModel)
+  desktop_login.py — 맥 냐키 앱 로그인 일회용 코드 (DesktopLoginCodeModel)
 
 기존 코드는 `from .models import WordBookModel` 형태로 이 패키지를 그대로 쓴다 —
 아래 재수출 덕분에 import 구문을 안 고쳐도 된다.
 """
 
 from .content import ArtistModel, FishModel, PostModel
+from .desktop_login import DesktopLoginCodeModel
 from .fishing import CaughtFishModel, FavoriteFishModel
 from .guestbook import GuestbookEntryModel
 from .gamification import AttendanceLogModel, QuestStateModel, UserProgressModel
@@ -52,4 +54,5 @@ __all__ = [
     "CaughtFishModel",
     "FavoriteFishModel",
     "GuestbookEntryModel",
+    "DesktopLoginCodeModel",
 ]

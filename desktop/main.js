@@ -9,6 +9,8 @@
 //       보였다 — 그래서 고르는 화면을 직접 그린다.
 // 번역: 읽은 글자를 먼저 말풍선에 띄우고, 이어서 native/bin/nyaki-translate(Apple 번역,
 //       맥 안에서만)로 한국어로 옮겨 그 아래에 채운다. 언어 데이터가 없으면 받으라고 알린다.
+// 로그인: 메뉴 막대 → "웹 냐키 계정으로 로그인…" — 브라우저(nyaki.kr)에서 로그인한 계정을
+//       넘겨받는다(auth.js). 로그인은 맥 키체인으로 암호화해 사용자 데이터 폴더에 둔다.
 
 const {
   app,
@@ -19,6 +21,7 @@ const {
   globalShortcut,
   ipcMain,
   nativeImage,
+  safeStorage,
   screen,
   shell,
   systemPreferences,
@@ -27,6 +30,9 @@ const { execFile } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+
+const { LoginCancelled, createAuth } = require("./auth");
+const { loadConfig } = require("./config");
 
 /** 화면 글자 읽기 단축키 — 맥 스크린샷(⌘⇧3 · 4 · 5) 옆이라 외우기 쉽다. */
 const SHORTCUT = "CommandOrControl+Shift+2";
@@ -88,6 +94,8 @@ const CHARACTERS = [
   ["cat", "하얀 고양이"],
 ];
 let character = "nyaki";
+/** 웹 냐키 계정 로그인(auth.js) — app이 준비된 뒤 만든다(키체인을 쓰므로). */
+let auth = null;
 /** 끌어서 옮기는 중 — 커서를 따라 창을 움직인다. */
 let drag = null;
 
@@ -189,6 +197,83 @@ function createWindow() {
   });
 }
 
+// ── 로그인 — 웹 냐키 계정(auth.js) ──────────────────────────
+// 저장하는 것은 refresh token과 이메일 · 이름뿐이다. 맥 키체인의 키로 암호화한
+// session.bin으로 둔다. 암호화를 못 쓰면 저장하지 않는다(켜 있는 동안만 로그인).
+
+function sessionFile() {
+  return path.join(app.getPath("userData"), "session.bin");
+}
+
+const sessionStore = {
+  load() {
+    try {
+      // 로그인한 적이 없으면 키체인을 건드리지 않는다.
+      if (!fs.existsSync(sessionFile())) return null;
+      if (!safeStorage.isEncryptionAvailable()) return null;
+      return JSON.parse(safeStorage.decryptString(fs.readFileSync(sessionFile())));
+    } catch {
+      return null;
+    }
+  },
+  save(session) {
+    if (!safeStorage.isEncryptionAvailable()) {
+      console.warn("키체인 암호화를 쓸 수 없어서 로그인을 저장하지 않아요. 다시 켜면 다시 로그인해야 해요.");
+      return;
+    }
+    try {
+      fs.mkdirSync(path.dirname(sessionFile()), { recursive: true });
+      fs.writeFileSync(sessionFile(), safeStorage.encryptString(JSON.stringify(session)), { mode: 0o600 });
+    } catch (error) {
+      console.warn("로그인을 저장하지 못했어요.", error);
+    }
+  },
+  clear() {
+    fs.rmSync(sessionFile(), { force: true });
+  },
+};
+
+async function startLogin() {
+  if (!auth) return;
+  const done = auth.login();
+  send({ kind: "login-waiting" });
+  updateTrayMenu();
+  try {
+    const account = await done;
+    send({ kind: "login-done", email: account.email || account.name });
+  } catch (error) {
+    if (error instanceof LoginCancelled) send({ kind: "login-cancelled" });
+    else send({ kind: "login-error", message: error.message });
+  } finally {
+    updateTrayMenu();
+  }
+}
+
+function logout() {
+  if (!auth) return;
+  auth.logout();
+  send({ kind: "logged-out" });
+  updateTrayMenu();
+}
+
+/** 메뉴 막대 메뉴의 계정 줄 — 로그인됨 · 기다리는 중 · 로그인 전. */
+function accountMenu() {
+  const account = auth?.account();
+  if (account) {
+    return [
+      { label: `${account.email || account.name || "웹 냐키 계정"} 로그인됨`, enabled: false },
+      { label: "로그아웃", click: logout },
+    ];
+  }
+  if (auth?.isWaiting()) {
+    return [
+      { label: "브라우저에서 로그인 기다리는 중…", enabled: false },
+      { label: "로그인 취소", click: () => auth.cancel() },
+    ];
+  }
+  return [{ label: "웹 냐키 계정으로 로그인…", click: () => void startLogin() }];
+}
+
 function toggleWindow() {
   if (!win) return;
   if (win.isVisible()) win.hide();
@@ -226,6 +311,8 @@ function updateTrayMenu() {
           win.setPosition(x, y);
         },
       },
+      { type: "separator" },
+      ...accountMenu(),
       { type: "separator" },
       { label: "화면 녹화 권한 설정 열기", click: () => shell.openExternal(SCREEN_SETTINGS) },
       { type: "separator" },
@@ -522,6 +609,11 @@ if (!app.requestSingleInstanceLock()) {
     // Dock에 아이콘을 두지 않는다 — 메뉴 막대와 냐키만.
     app.dock?.hide();
     loadSettings();
+    auth = createAuth({
+      config: loadConfig(),
+      store: sessionStore,
+      openExternal: (url) => shell.openExternal(url),
+    });
     createWindow();
     createTray();
     registerShortcut();
@@ -536,5 +628,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
+    // 브라우저 로그인을 기다리던 127.0.0.1 주소를 닫는다.
+    auth?.cancel();
   });
 }

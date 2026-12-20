@@ -47,6 +47,19 @@
 | GET | `/v1/me/features` | 이 계정이 쓸 수 있는 유료 기능 (`card_photos`) |
 | DELETE | `/v1/account` | 회원 탈퇴. 내 데이터 전부를 실제로 지우고 Firebase 계정까지 삭제. 되돌릴 수 없음 |
 
+### 맥 냐키 앱 로그인
+
+Google은 앱 안의 창에서 하는 로그인을 막는다. 그래서 웹(nyaki.kr)에서 로그인한 상태를 맥 앱으로 넘긴다.
+앱이 verifier(비밀)를 만들고, 그 SHA-256을 base64url(`=` 없이, 43자)로 쓴 값이 challenge다.
+
+| Method | Path | 설명 |
+|---|---|---|
+| POST | `/v1/desktop-login/codes` | 웹이 부른다(로그인 필요). `{challenge}` → 201 `{code, expires_in}`. 2분 · 한 번만 쓰는 code. 새로 받으면 예전 code는 사라진다 |
+| POST | `/v1/desktop-login/exchange` | 앱이 부른다(**인증 없음**). `{code, verifier}` → `{custom_token}`(Firebase custom token). code가 없거나 · 썼거나 · 2분이 지났거나 · verifier가 틀리면 400이고, 그때도 code는 사라진다 |
+
+서버는 code를 저장하지 않고 SHA-256만 둔다(`desktop_login_codes`). 회원 탈퇴 시 함께 지운다.
+custom token을 만들려면 서버에 서비스 계정(`GOOGLE_APPLICATION_CREDENTIALS`)이 있어야 한다.
+
 ### 폴더
 
 | Method | Path | 설명 |

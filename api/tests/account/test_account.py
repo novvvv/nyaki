@@ -93,6 +93,8 @@ def _fill(client: TestClient) -> None:
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(uid=uid, name="탈퇴 확인")
     assert client.post("/v1/content/guestbook", json={"body": "탈퇴 확인용 글"}).status_code == 201
     del app.dependency_overrides[get_current_user]
+    # 맥 앱 로그인 일회용 코드 — challenge는 43자 base64url이면 된다
+    assert client.post("/v1/desktop-login/codes", json={"challenge": "c" * 43}).status_code == 201
 
 
 def _counts(user: str) -> dict[str, int]:

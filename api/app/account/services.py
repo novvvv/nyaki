@@ -18,6 +18,7 @@ from ..models import (
     CardModel,
     CaughtFishModel,
     ClozeNoteModel,
+    DesktopLoginCodeModel,
     FavoriteFishModel,
     FolderModel,
     GuestbookEntryModel,
@@ -47,6 +48,7 @@ USER_TABLES = (
     CaughtFishModel,
     FavoriteFishModel,
     GuestbookEntryModel,
+    DesktopLoginCodeModel,
 )
 
 

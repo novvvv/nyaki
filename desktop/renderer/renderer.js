@@ -321,6 +321,33 @@ function render(state) {
       setMood("angry");
       say(`읽다가 문제가 생겼어요.\n${state.message}`, { style: "muted", actions: [again, close] });
       break;
+    // ── 웹 냐키 계정 로그인(main.js startLogin) ──
+    case "login-waiting":
+      setMood("normal");
+      say("브라우저에서 로그인을 마쳐 주세요.\n웹 냐키에 로그인돼 있으면\n'냐키 앱에서 계속하기'만 누르면 돼요.", {
+        style: "muted",
+        actions: [close],
+      });
+      break;
+    case "login-done":
+      setMood("happy");
+      say(`${state.email}\n계정으로 로그인했어요.`, { actions: [close] });
+      hintTimer = setTimeout(hideBubble, HINT_MS);
+      break;
+    case "login-cancelled":
+      setMood("normal");
+      say("로그인을 취소했어요.", { style: "muted", actions: [close] });
+      hintTimer = setTimeout(hideBubble, HINT_MS);
+      break;
+    case "login-error":
+      setMood("angry");
+      say(`로그인하지 못했어요.\n${state.message}`, { style: "muted", actions: [close] });
+      break;
+    case "logged-out":
+      setMood("normal");
+      say("로그아웃했어요.", { style: "muted", actions: [close] });
+      hintTimer = setTimeout(hideBubble, HINT_MS);
+      break;
     default:
       hideBubble();
   }

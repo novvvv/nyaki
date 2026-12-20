@@ -548,71 +548,536 @@ body {
   text-decoration-color: var(--ink);
 }
 
-/* 말풍선 메뉴 — 캐릭터를 누르면. 줄마다 글자만, 올리면 옅은 분홍 바탕.
-   줄이 양옆으로 8px씩 넓어서(분홍 바탕이 글자보다 넓게) 메뉴일 때는 잘라내지 않는다
-   (잘라내면 바탕이 잘리고, 스크롤로 두면 가로 스크롤 막대가 보인다). 메뉴는 짧아서 스크롤이 필요 없다. */
-.bubble[data-mode="menu"] .bubble-body {
-  overflow: visible;
-}
-
-.menu-title {
-  margin: 0 0 4px;
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
-.menu {
+/* 채팅 — 캐릭터를 누르면. 웹 냐키 채팅처럼 검은 머리말 · 얼굴 동그라미 · 흰 말풍선.
+   자리(right · top · bottom)와 높이는 renderer.js placeChat이 캐릭터를 따라 정한다. */
+.chat {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--figure-height) + 18px);
   display: flex;
   flex-direction: column;
-  min-width: 200px;
-  margin: 0 -8px;
-  padding: 0;
-  list-style: none;
-  white-space: normal;
+  box-sizing: border-box;
+  width: 340px;
+  height: 460px;
+  overflow: hidden;
+  background: #f6f6f4;
+  border-radius: 22px;
+  box-shadow:
+    0 12px 32px rgba(29, 28, 26, 0.22),
+    0 0 0 1px rgba(29, 28, 26, 0.08);
+  animation: pop 160ms ease-out;
 }
 
-.menu button {
+.chat[hidden] {
+  display: none;
+}
+
+.chat-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-  padding: 6px 8px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 12px 14px;
+  background: var(--ink);
+  color: #fff;
+}
+
+/* 얼굴 동그라미 — 냐키는 그림 위 가운데, 고양이는 왼쪽 가운데를 자른다(웹 NyakiFace와 같은 자리). */
+.face {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f1efe9;
+}
+
+.face img {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 220%;
+  max-width: none;
+  transform: translate(-50%, -9%);
+}
+
+body.character-cat .face img {
+  top: 50%;
+  width: 230%;
+  transform: translate(-22%, -47.5%);
+}
+
+.chat-face {
+  width: 34px;
+  height: 34px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.chat-sub {
+  margin: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
+  color: rgba(255, 255, 255, 0.7);
   cursor: pointer;
 }
 
-.menu button:hover:not(:disabled) {
+.chat-icon:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+/* 기록 지우기 — 한 번 누르면 붉게, 한 번 더 누르면 지운다. */
+.chat-icon.armed {
+  background: #c2412d;
+  color: #fff;
+}
+
+.chat-icon svg,
+.chat-read svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 안내 — 기록을 불러오지 못함. 머리말 바로 아래 한 줄. */
+.chat-notice {
+  padding: 8px 14px;
   background: var(--blush-soft);
+  border-bottom: 1px solid rgba(29, 28, 26, 0.06);
+  color: rgba(29, 28, 26, 0.75);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
-.menu button:disabled {
-  color: rgba(29, 28, 26, 0.3);
-  cursor: default;
+.chat-notice[hidden] {
+  display: none;
 }
 
-.menu button.primary {
+.chat-notice .msg-actions {
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+
+.chat-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+}
+
+.row.me {
+  justify-content: flex-end;
+}
+
+.row.bot {
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.msg-face {
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+}
+
+.msg {
+  min-width: 0;
+  max-width: 84%;
+  padding: 9px 12px;
+  background: var(--paper);
+  border-radius: 6px 18px 18px 18px;
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.06);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.msg-say {
+  margin-bottom: 2px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.msg.typing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot 1.2s ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* 내가 고른 화면 — 오른쪽 사진. */
+.photo {
+  display: block;
+  max-width: 220px;
+  max-height: 180px;
+  border-radius: 16px 16px 6px 16px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.1);
+  object-fit: cover;
+}
+
+.photo-gone {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(29, 28, 26, 0.06);
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.day {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(29, 28, 26, 0.06);
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  margin-top: 8px;
+  white-space: normal;
+}
+
+.msg-actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.msg-actions button:hover {
+  color: var(--ink);
+}
+
+.msg-actions button.primary {
+  color: var(--ink);
   font-weight: 600;
 }
 
-.menu kbd {
+.msg-note {
+  margin-top: 6px;
+  color: #a8482a;
+  font-size: 11px;
+}
+
+/* 클라우드에 저장함 — 저장한 냐키 답 아래 한 줄 */
+.msg-saved {
+  margin-top: 6px;
   color: var(--ink-soft);
-  font-family: inherit;
+  font-size: 11px;
+}
+
+.msg-saved::before {
+  content: "☁︎ ";
+}
+
+/* 저장 화면 — 채팅 전체를 덮는다(머리말 · 고를 것 · 버튼 줄). */
+.save-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f6f6f4;
+  animation: sheet-in 160ms ease-out;
+}
+
+.save-sheet[hidden] {
+  display: none;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px 12px 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sheet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.sheet-preview {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.08);
+}
+
+.sheet-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 96px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.1);
+  object-fit: cover;
+  transition: opacity 120ms ease-out;
+}
+
+/* 사진을 빼기로 하면 흐리게 — 무엇이 빠지는지 보이게 */
+.sheet-photo.off {
+  opacity: 0.3;
+}
+
+.sheet-original,
+.sheet-translation {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.sheet-translation {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(29, 28, 26, 0.08);
+  -webkit-line-clamp: 3;
+}
+
+.sheet-translation.muted,
+.sheet-text {
+  color: var(--ink-soft);
+}
+
+.sheet-text {
+  margin: 0;
   font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.sheet-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sheet-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.sheet-notice {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--blush-soft);
+}
+
+.sheet-notice-text {
+  margin: 0;
+  color: rgba(29, 28, 26, 0.75);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.sheet-notice .msg-actions {
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+.sheet-error {
+  margin: 0;
+  padding: 8px 14px;
+  background: var(--paper);
+  border-top: 1px solid rgba(29, 28, 26, 0.06);
+  color: #a8482a;
+  font-size: 12px;
+}
+
+.sheet-foot {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border-top: 1px solid rgba(29, 28, 26, 0.06);
+}
+
+.sheet-foot button {
+  flex: 1;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(29, 28, 26, 0.07);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sheet-foot button:hover {
+  background: rgba(29, 28, 26, 0.12);
+}
+
+.sheet-foot button.primary {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sheet-foot button.primary:hover {
+  background: #3a3834;
+}
+
+.sheet-foot button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chat-foot {
+  padding: 10px 12px;
+  background: var(--paper);
+  border-top: 1px solid rgba(29, 28, 26, 0.06);
+}
+
+.chat-read {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-read:hover {
+  background: #3a3834;
+}
+
+.chat-read kbd {
+  color: rgba(255, 255, 255, 0.6);
+  font-family: inherit;
+  font-size: 11px;
   font-weight: 400;
 }
 
 /* 스크롤 막대 — 얇게 */
-.bubble-body::-webkit-scrollbar {
+.bubble-body::-webkit-scrollbar,
+.chat-list::-webkit-scrollbar,
+.sheet-body::-webkit-scrollbar {
   width: 6px;
 }
 
-.bubble-body::-webkit-scrollbar-thumb {
+.bubble-body::-webkit-scrollbar-thumb,
+.chat-list::-webkit-scrollbar-thumb,
+.sheet-body::-webkit-scrollbar-thumb {
   background: var(--line);
   border-radius: 3px;
 }

@@ -19,6 +19,7 @@ from ..models import (
     CaughtFishModel,
     ClozeNoteModel,
     DesktopLoginCodeModel,
+    DesktopReadModel,
     FavoriteFishModel,
     FolderModel,
     GuestbookEntryModel,
@@ -49,6 +50,7 @@ USER_TABLES = (
     FavoriteFishModel,
     GuestbookEntryModel,
     DesktopLoginCodeModel,
+    DesktopReadModel,
 )
 
 

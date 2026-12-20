@@ -95,6 +95,8 @@ def _fill(client: TestClient) -> None:
     del app.dependency_overrides[get_current_user]
     # 맥 앱 로그인 일회용 코드 — challenge는 43자 base64url이면 된다
     assert client.post("/v1/desktop-login/codes", json={"challenge": "c" * 43}).status_code == 201
+    # 맥 앱 채팅 기록(사진 없이)
+    assert client.put("/v1/desktop/reads/read-0001", json={"text": "今日"}).status_code == 200
 
 
 def _counts(user: str) -> dict[str, int]:

@@ -60,6 +60,22 @@ Google은 앱 안의 창에서 하는 로그인을 막는다. 그래서 웹(nyak
 서버는 code를 저장하지 않고 SHA-256만 둔다(`desktop_login_codes`). 회원 탈퇴 시 함께 지운다.
 custom token을 만들려면 서버에 서비스 계정(`GOOGLE_APPLICATION_CREDENTIALS`)이 있어야 한다.
 
+### 맥 냐키 앱 채팅 기록
+
+맥 앱은 읽은 것을 모두 맥에만 두고, 사용자가 채팅에서 "저장"을 눌러 고른 줄만 여기에 올린다 — 읽은 글자 · 번역과(고르면) 화면 사진.
+사진 흐름은 카드 사진과 같다(R2 `tmp/`에 올리고 저장할 때 키를 보내면 서버가 크기를 재고 옮긴다). 유료가 아니어도 쓴다.
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/v1/desktop/reads?limit=` | 최근 것부터(기본 100, 최대 200). `{items: [{id, created_at, text, translation, source_lang, photo_url, photo_removed}], photo_limit}`. `photo_limit` 0이면 사진 저장소가 꺼진 서버 |
+| POST | `/v1/desktop/reads/upload-url` | `{content_type, size}` → `{upload_url, key, content_type}` (5분). 저장소가 꺼졌으면 503 — 앱은 글자만 올린다 |
+| PUT | `/v1/desktop/reads/{id}` | `{text, translation?, source_lang?, photo_key?}`. id는 앱이 정한다(`^[A-Za-z0-9_-]{8,80}$`). 같은 id면 덮어쓴다 — 번역이 늦게 오면 다시 보낸다. 사진은 아직 없는 줄에 한 번만 붙는다. 남의 · 모양이 다른 · 안 올라온 키는 400, 큰 사진은 413 |
+| DELETE | `/v1/desktop/reads/{id}` | 한 줄 지우기(사진 파일도) → 204 |
+| DELETE | `/v1/desktop/reads` | 전부 지우기 → 204 |
+
+남기는 양 — 사람마다 최근 200줄. 사진은 무료 최근 10장 · 프리미엄(`PREMIUM_UIDS`) 최근 100장이고, 넘친 오래된 사진은
+지우고 그 줄에 `photo_removed: true`를 단다(글자는 남는다). 저장할 때마다 정리한다. 회원 탈퇴 시 함께 지운다.
+
 ### 폴더
 
 | Method | Path | 설명 |

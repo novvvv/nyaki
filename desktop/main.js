@@ -1,10 +1,11 @@
 // 냐키 데스크탑(프로토타입) — 화면 오른쪽 아래에 냐키를 띄워 두고,
-// 냐키를 누르면 말풍선 메뉴, 메뉴의 "화면 글자 읽기"나 단축키로 고른 영역의 글자를 읽어
-// 말풍선에 보여 준다.
+// 냐키를 누르면 채팅 창이 열린다. 채팅의 "화면 읽기"나 단축키로 고른 영역을 사진으로 보내면
+// 냐키가 읽은 글자와 번역을 답으로 보내 준다.
 //
 // 흐름: 읽을 곳 고르기(모니터마다 어두운 선택 창 — renderer/select.*) → 고른 사각형만
-//       screencapture -R로 임시 PNG → native/bin/nyaki-ocr(Apple Vision) → 글자 → 말풍선.
-//       임시 PNG는 바로 지운다.
+//       screencapture -R로 임시 PNG → 줄인 JPEG(채팅 사진) · native/bin/nyaki-ocr(Apple
+//       Vision) → 글자 → 채팅. 임시 PNG는 바로 지운다.
+// 기록: 읽은 것은 모두 이 맥에 남기고, 채팅에서 "저장"을 고른 것만 냐키 서버(클라우드)에 올린다(history.js).
 //       맥 기본 고르기(screencapture -i)는 커서만 십자로 바뀌어서 아무것도 안 뜬 것처럼
 //       보였다 — 그래서 고르는 화면을 직접 그린다.
 // 번역: 읽은 글자를 먼저 말풍선에 띄우고, 이어서 native/bin/nyaki-translate(Apple 번역,
@@ -21,26 +22,34 @@ const {
   globalShortcut,
   ipcMain,
   nativeImage,
+  net,
+  protocol,
   safeStorage,
   screen,
   shell,
   systemPreferences,
 } = require("electron");
 const { execFile } = require("node:child_process");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const { LoginCancelled, createAuth } = require("./auth");
 const { loadConfig } = require("./config");
+const { createHistory } = require("./history");
 
 /** 화면 글자 읽기 단축키 — 맥 스크린샷(⌘⇧3 · 4 · 5) 옆이라 외우기 쉽다. */
 const SHORTCUT = "CommandOrControl+Shift+2";
 const SHORTCUT_LABEL = "⌘⇧2";
 
-/** 창 크기 — 냐키(오른쪽 아래)와 그 위 말풍선이 들어갈 만큼. 투명한 자리는 클릭이 뒤로 간다. */
+/** 창 크기 — 냐키(오른쪽 아래)와 그 위 채팅 창이 들어갈 만큼. 투명한 자리는 클릭이 뒤로 간다. */
 const WIN_WIDTH = 380;
-const WIN_HEIGHT = 520;
+const WIN_HEIGHT = 680;
+/** 채팅 사진 — 긴 쪽을 이만큼으로 줄여 JPEG로. 서버 한도(2MB)보다 넉넉히 작게. */
+const PHOTO_MAX_SIDE = 1600;
+const PHOTO_MAX_BYTES = 1_500_000;
 /** 화면 오른쪽 끝에서 띄우는 거리 */
 const MARGIN = 16;
 
@@ -85,22 +94,24 @@ let win = null;
 /** @type {Tray | null} */
 let tray = null;
 let busy = false;
-/** 읽을 때마다 하나씩 — 늦게 끝난 번역이 새 결과에 붙지 않게. */
-let resultId = 0;
 
-/** 오른쪽 아래 캐릭터 — 냐키(그림) · 하얀 고양이(코드로 그림). 고른 건 settings.json에 둔다. */
+/** 오른쪽 아래 캐릭터 — 냥키(사람 그림) · 냐키(하얀 고양이, 코드로 그림). 고른 건 settings.json에 둔다.
+ *  키(nyaki · cat)는 저장된 설정과 맞추려고 그대로 둔다. */
 const CHARACTERS = [
-  ["nyaki", "냐키"],
-  ["cat", "하얀 고양이"],
+  ["nyaki", "냥키"],
+  ["cat", "냐키"],
 ];
 let character = "nyaki";
 /** 웹 냐키 계정 로그인(auth.js) — app이 준비된 뒤 만든다(키체인을 쓰므로). */
 let auth = null;
+/** 채팅 기록(history.js) — 이 맥에 남기고, 고른 것만 클라우드에. */
+let history = null;
+let config = null;
 /** 끌어서 옮기는 중 — 커서를 따라 창을 움직인다. */
 let drag = null;
 
 // ── 자리 ─────────────────────────────────────────────────
-// 창은 투명한 380×520이고 캐릭터는 그 오른쪽 아래 구석에 있다(나머지는 말풍선 자리).
+// 창은 투명한 380×680이고 캐릭터는 그 오른쪽 아래 구석에 있다(나머지는 말풍선 · 채팅 자리).
 // 창이 화면 끝에 닿으면 창은 거기 두고, 창 안에서 캐릭터를 더 민다(shift — 오른쪽 · 아래에서
 // 더 떨어뜨리는 px). 그래서 캐릭터가 화면 네 귀퉁이 끝까지 간다. 말풍선은 화면 쪽이
 // 캐릭터를 따라 놓는다(renderer.js placeBubble).
@@ -328,6 +339,7 @@ async function startLogin() {
   try {
     const account = await done;
     send({ kind: "login-done", email: account.email || account.name });
+    send({ kind: "history-changed" });
   } catch (error) {
     if (error instanceof LoginCancelled) send({ kind: "login-cancelled" });
     else send({ kind: "login-error", message: error.message });
@@ -340,6 +352,7 @@ function logout() {
   if (!auth) return;
   auth.logout();
   send({ kind: "logged-out" });
+  send({ kind: "history-changed" });
   updateTrayMenu();
 }
 
@@ -531,7 +544,7 @@ function pickRegion() {
           overlay.focus();
         }
       });
-      overlay.loadFile(path.join(__dirname, "renderer", "select.html"));
+      overlay.loadFile(path.join(__dirname, "renderer", "select.html"), { query: { character } });
     }
   });
 }
@@ -553,6 +566,21 @@ async function translate(id, text) {
     translation = { status: "error", message: error instanceof Error ? error.message : String(error) };
   }
   send({ kind: "translation", id, translation });
+  void history?.updateTranslation(id, text, translation);
+}
+
+/** 찍은 PNG를 채팅 사진(JPEG)으로 — 긴 쪽을 PHOTO_MAX_SIDE로 줄인다. 못 읽으면 null. */
+function photoFrom(file) {
+  let image = nativeImage.createFromPath(file);
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(width, height));
+  if (scale < 1) {
+    image = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: "best" });
+  }
+  let jpeg = image.toJPEG(82);
+  if (jpeg.length > PHOTO_MAX_BYTES) jpeg = image.toJPEG(60);
+  return jpeg.length > PHOTO_MAX_BYTES ? null : jpeg;
 }
 
 /** 영역을 골라 글자를 읽는다. 한 번에 하나만. */
@@ -576,8 +604,10 @@ async function readScreen() {
     updateTrayMenu();
   }
   const file = path.join(os.tmpdir(), `nyaki-capture-${process.pid}-${Date.now()}.png`);
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
   try {
-    // 고르는 동안 말풍선을 치운다(골라 놓은 영역에 말풍선이 찍히지 않게).
+    // 고르는 동안 말풍선 · 채팅을 치운다(골라 놓은 영역에 찍히지 않게).
     send({ kind: "capturing" });
     const region = await pickRegion();
     if (!region) {
@@ -591,21 +621,31 @@ async function readScreen() {
     await run("/usr/sbin/screencapture", ["-x", `-R${x},${y},${width},${height}`, file]);
     if (!fs.existsSync(file)) throw new Error("화면을 찍지 못했어요.");
 
-    send({ kind: "reading" });
+    // 내가 보낸 사진 — 채팅에 바로 띄운다(냐키는 "읽는 중").
+    const photo = photoFrom(file);
+    send({
+      kind: "capture",
+      id,
+      createdAt,
+      photo: photo ? `data:image/jpeg;base64,${photo.toString("base64")}` : null,
+    });
     const result = JSON.parse(await run(OCR_BIN, [file]));
     const text = String(result.text ?? "").trim();
     if (text) {
-      const id = ++resultId;
       const canTranslate = fs.existsSync(TRANSLATE_BIN);
       send({ kind: "result", id, text, translation: canTranslate ? { status: "pending" } : null });
-      // 번역은 기다리지 않는다 — 그동안에도 다시 고를 수 있게.
+      // 저장 · 번역은 기다리지 않는다 — 그동안에도 다시 고를 수 있게.
+      void history
+        ?.add({ id, createdAt, text, translation: null, source: null, image: photo })
+        .then((saved) => send({ kind: "saved", id, ...saved }))
+        .catch(() => send({ kind: "saved", id, note: "기록을 저장하지 못했어요." }));
       if (canTranslate) void translate(id, text);
     }
     // 권한이 없으면 배경 화면만 찍혀서 글자가 안 나온다.
-    else if (screenAccess() !== "granted") send({ kind: "permission" });
-    else send({ kind: "empty" });
+    else if (screenAccess() !== "granted") send({ kind: "permission", id });
+    else send({ kind: "empty", id });
   } catch (error) {
-    send({ kind: "error", message: error instanceof Error ? error.message : String(error) });
+    send({ kind: "error", id, message: error instanceof Error ? error.message : String(error) });
   } finally {
     fs.rm(file, { force: true }, () => {});
     busy = false;
@@ -675,12 +715,70 @@ ipcMain.on("nyaki:open-translator", (_event, service, text, source) => {
   void shell.openExternal(TRANSLATORS[service](text, source));
 });
 
+// 채팅 기록 — 열 때 불러온다. 클라우드를 못 부르면 cloudError(맥 기록은 그대로),
+// 맥 기록까지 못 읽으면 error를 담아 빈 목록.
+ipcMain.handle("nyaki:history", async () => {
+  const loggedIn = Boolean(auth?.account());
+  if (!history) return { loggedIn, photoLimit: null, items: [] };
+  try {
+    return await history.list();
+  } catch (error) {
+    return { loggedIn, photoLimit: null, items: [], error: error.message };
+  }
+});
+
+// 고른 한 줄을 클라우드에 저장 — 채팅의 저장 화면에서. withPhoto면 고른 화면 사진도.
+ipcMain.handle("nyaki:save-read", async (_event, id, withPhoto) => {
+  if (typeof id !== "string" || !history) return { ok: false, error: "저장할 수 없어요." };
+  try {
+    const { item, note } = await history.save(id, { withPhoto: withPhoto === true });
+    return { ok: true, item, note };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+// 저장 화면에서 로그인 — 메뉴 막대의 로그인과 같다.
+ipcMain.on("nyaki:login", () => {
+  if (!auth?.account() && !auth?.isWaiting()) void startLogin();
+});
+
+ipcMain.handle("nyaki:delete-read", async (_event, id) => {
+  if (typeof id !== "string") return false;
+  try {
+    await history?.remove(id);
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle("nyaki:clear-history", async () => {
+  try {
+    await history?.clear();
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+// 요금제 — 무료는 클라우드 사진을 최근 10장만 남긴다는 안내에서.
+ipcMain.on("nyaki:open-pricing", () => {
+  void shell.openExternal(`${config?.webBase ?? "https://nyaki.kr"}/pricing`);
+});
+
 ipcMain.on("nyaki:hide", () => {
   win?.hide();
   updateTrayMenu();
 });
 
 // ── 앱 ────────────────────────────────────────────────────
+
+// 채팅 사진 중 이 맥에 있는 것 — nyaki-image://local/{id} · nyaki-image://cloud/{id}.
+// 화면은 파일 경로를 모르고, 여기서 history.js가 아는 폴더의 파일로만 이어 준다.
+protocol.registerSchemesAsPrivileged([
+  { scheme: "nyaki-image", privileges: { standard: true, secure: true } },
+]);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -689,10 +787,18 @@ if (!app.requestSingleInstanceLock()) {
     // Dock에 아이콘을 두지 않는다 — 메뉴 막대와 냐키만.
     app.dock?.hide();
     loadSettings();
+    config = loadConfig();
     auth = createAuth({
-      config: loadConfig(),
+      config,
       store: sessionStore,
       openExternal: (url) => shell.openExternal(url),
+    });
+    history = createHistory({ dir: path.join(app.getPath("userData"), "history"), apiBase: config.apiBase, auth });
+    protocol.handle("nyaki-image", (request) => {
+      const url = new URL(request.url);
+      const file = history.imageFile(url.hostname, url.pathname.slice(1));
+      if (!file) return new Response(null, { status: 404 });
+      return net.fetch(pathToFileURL(file).toString());
     });
     createWindow();
     createTray();

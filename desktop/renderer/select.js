@@ -6,6 +6,11 @@ const selection = document.getElementById("selection");
 const sizeLabel = document.getElementById("size");
 const cancelButton = document.getElementById("cancel");
 
+// 냐키(하얀 고양이)일 때는 냥체로(main이 고른 캐릭터를 주소에 실어 준다).
+if (new URLSearchParams(location.search).get("character") === "cat") {
+  document.getElementById("guide-text").textContent = "읽을 곳을 드래그해 달라냥";
+}
+
 /** 이보다 작으면 고른 것으로 보지 않는다(px) */
 const MIN_SIZE = 6;
 

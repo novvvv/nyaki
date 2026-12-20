@@ -34,6 +34,14 @@ export default function PrivacyPage() {
             프리미엄 이용자가 단어에 넣은 사진. 본인 계정에서만 볼 수 있습니다.
           </li>
           <li>
+            <strong className="font-medium text-ink">맥 냐키 앱 기록</strong> —
+            로그인한 이용자가 맥 앱에서 &lsquo;저장&rsquo;을 눌러 고른 기록(읽은 글자 ·
+            번역, 고른 경우 화면 사진). 사진은 무료 계정은 최근 10장,
+            프리미엄은 최근 100장까지 두고 오래된 것부터 지웁니다. 본인
+            계정에서만 볼 수 있습니다. 저장을 고르지 않은 기록은 그 맥에만
+            남고 서버로 보내지 않습니다.
+          </li>
+          <li>
             <strong className="font-medium text-ink">자동으로 남는 정보</strong>{" "}
             — 서버와 호스팅 업체가 보안과 장애 대응을 위해 접속 IP, 접속 시각,
             브라우저 정보를 기록할 수 있습니다.
@@ -60,6 +68,8 @@ export default function PrivacyPage() {
           정보는 회원 탈퇴 전까지 보관합니다. 마이페이지에서 탈퇴하면 서버에
           저장된 단어장과 학습 기록을 지체 없이 삭제합니다. 카드 사진은 단어 ·
           단어장을 지우거나 사진을 빼면 바로 삭제되고, 탈퇴하면 모두 삭제됩니다.
+          맥 냐키 앱 기록은 앱에서 지우면 바로 삭제되고, 탈퇴하면 모두
+          삭제됩니다.
           법령에 따라 보관해야 하는 정보가 생기면 그 기간 동안만 따로
           보관합니다.
         </p>
@@ -77,8 +87,8 @@ export default function PrivacyPage() {
         <ul>
           <li>Google LLC (Firebase Authentication) — 로그인 인증</li>
           <li>
-            Cloudflare, Inc. — 웹사이트 호스팅과 전송, 카드 사진 보관
-            (Cloudflare R2)
+            Cloudflare, Inc. — 웹사이트 호스팅과 전송, 카드 사진 · 맥 냐키 앱
+            사진 보관 (Cloudflare R2)
           </li>
           <li>Amazon Web Services, Inc. — 서버와 데이터베이스 운영</li>
         </ul>

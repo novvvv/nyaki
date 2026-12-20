@@ -18,8 +18,19 @@ contextBridge.exposeInMainWorld("nyaki", {
     ipcRenderer.send("nyaki:open-translator", service, text, source),
   /** 냐키를 숨긴다 — 메뉴 막대의 고양이 아이콘이나 단축키로 다시 나온다. */
   hide: () => ipcRenderer.send("nyaki:hide"),
-  /** main이 보내는 상태(hint · capturing · reading · result · translation · empty · permission · error ·
-   *  login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
+  /** 채팅 기록 — { loggedIn, photoLimit, items, cloudError?, error? }. 오래된 것부터. */
+  loadHistory: () => ipcRenderer.invoke("nyaki:history"),
+  /** 고른 한 줄을 클라우드에 저장 — { ok, item?, note?, error? }. */
+  saveRead: (id, withPhoto) => ipcRenderer.invoke("nyaki:save-read", id, withPhoto),
+  /** 웹 냐키 계정으로 로그인(브라우저가 열린다). */
+  login: () => ipcRenderer.send("nyaki:login"),
+  /** 기록 한 줄 지우기 · 전부 지우기 — 됐으면 true. */
+  deleteRead: (id) => ipcRenderer.invoke("nyaki:delete-read", id),
+  clearHistory: () => ipcRenderer.invoke("nyaki:clear-history"),
+  /** nyaki.kr 요금제를 브라우저로 연다(저장 화면의 무료 사진 안내에서). */
+  openPricing: () => ipcRenderer.send("nyaki:open-pricing"),
+  /** main이 보내는 상태(hint · capturing · capture · result · translation · saved · empty · permission ·
+   *  error · history-changed · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {
     ipcRenderer.on("nyaki:state", (_event, state) => callback(state));
   },

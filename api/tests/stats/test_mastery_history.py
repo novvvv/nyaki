@@ -5,6 +5,7 @@
 - 외움 두 번(10분 단계 통과)이면 그날부터 OK
 - 복습일을 자기 간격만큼 넘기면 X로 내려간다(암기율과 같은 기준)
 - 오늘은 지금 카드 상태 — 암기율 막대와 같은 값
+- 지난날은 지금 상태에서 거꾸로 — 기록 없이 동기화된 복습도 오늘만 튀지 않는다
 """
 
 import uuid
@@ -97,6 +98,16 @@ def _set_now_state(user: str, word_id: str, interval: int, due: datetime) -> Non
         session.commit()
 
 
+def _set_state(user: str, word_id: str, **values: object) -> None:
+    with SessionLocal() as session:
+        session.execute(
+            update(CardModel)
+            .where(CardModel.user_id == user, CardModel.word_id == word_id)
+            .values(**values)
+        )
+        session.commit()
+
+
 def _points(client: TestClient, days: int) -> list[tuple[int, int]]:
     rows = client.get(
         "/v1/stats/mastery-history", params={"days": days, "tz_offset": 0}
@@ -165,3 +176,47 @@ def test_long_term_counts_cards_a_month_or_more_apart() -> None:
     summaries = client.get("/v1/word-books/summaries").json()
     summary = next(row for row in summaries if row["word_book_id"] == BOOK)
     assert summary["stages"][5] == point["long"]
+
+
+def test_past_days_follow_the_current_state_backward() -> None:
+    """오늘 장기 기억인 카드가 지난날 내내 0이다가 오늘만 튀면 안 된다.
+
+    - synced: 앱이 기록 없이 동기화했다. 5일 전에 복습해 간격 40일(연속 5번).
+      그 앞은 외움 한 번 전 — 간격 16일(16 × 2.5 = 40)로 외운 카드였다.
+    - logged: 웹에서 2일 전에 외움 — 간격 20일 → 50일(연속 6번). 기록은 그 하나뿐.
+    """
+    client, user = _client()
+    for word_id in ("synced", "logged"):
+        _word(client, word_id)
+        _backdate(user, word_id, _noon(12))
+    _set_state(
+        user,
+        "synced",
+        srs_ease_factor=2.5,
+        srs_interval_days=40,
+        srs_repetitions=5,
+        srs_last_reviewed_at=_noon(5),
+        srs_due_at=_noon(5) + timedelta(days=40),
+        srs_learning_step=None,
+    )
+    _log(user, "logged", "good", _noon(2))
+    _set_state(
+        user,
+        "logged",
+        srs_ease_factor=2.5,
+        srs_interval_days=50,
+        srs_repetitions=6,
+        srs_last_reviewed_at=_noon(2),
+        srs_due_at=_noon(2) + timedelta(days=50),
+        srs_learning_step=None,
+    )
+
+    rows = client.get(
+        "/v1/stats/mastery-history", params={"days": 10, "tz_offset": 0}
+    ).json()
+    points = [
+        (p["ok"], p["cards"], p["long"])
+        for p in next(row for row in rows if row["word_book_id"] == BOOK)["points"]
+    ]
+    #          9~6일 전: 둘 다 외운 카드  5~3일 전: synced가 장기   2일 전~오늘: 둘 다 장기
+    assert points == [(2, 2, 0)] * 4 + [(2, 2, 1)] * 3 + [(2, 2, 2)] * 3

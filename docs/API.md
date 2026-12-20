@@ -177,7 +177,7 @@
 |---|---|---|
 | GET | `/v1/stats/daily-added?days=&tz_offset=` | 날짜별 추가 개수 |
 | GET | `/v1/stats/daily-reviewed?days=30&tz_offset=` | 날짜별 복습한 카드 수(`count`)와 넘긴 횟수(`reviews`). 같은 카드를 하루에 여러 번 채점해도 `count`는 1 |
-| GET | `/v1/stats/mastery-history?days=30&tz_offset=` | 단어장별 · 날짜별 암기 카드 수와 전체 카드 수. 지난날은 채점 기록을 다시 돌려 계산, 오늘은 지금 카드 상태 |
+| GET | `/v1/stats/mastery-history?days=30&tz_offset=` | 단어장별 · 날짜별 암기 카드 수와 전체 카드 수. 지난날은 지금 카드 상태에서 거꾸로 되짚고(닿지 않는 날은 채점 기록을 다시 돌려 계산), 오늘은 지금 카드 상태 |
 
 ### 복습
 

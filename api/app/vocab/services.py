@@ -1,4 +1,6 @@
 import re
+from bisect import bisect_left, bisect_right
+from dataclasses import replace
 from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -25,7 +27,14 @@ from .schemas import (
     WordBookPayload,
     WordPayload,
 )
-from .srs import DEFAULT_STEPS, Sm2State, StepConfig, grade
+from .srs import (
+    DEFAULT_STEPS,
+    MAX_INTERVAL_DAYS,
+    Sm2State,
+    StepConfig,
+    grade,
+    round_half_up,
+)
 
 
 def utc_now() -> datetime:
@@ -601,6 +610,103 @@ def book_summaries(session: Session, user_id: str) -> dict[str, dict]:
     return summaries
 
 
+# 카드의 마지막 복습 시각과 채점 기록 시각이 이만큼 안이면 같은 채점으로 본다.
+_SAME_REVIEW = timedelta(minutes=1)
+
+
+def _undo_ease(interval_after: int, ease: float) -> int:
+    """간격 × 쉬움 계수(반올림)로 interval_after가 된 앞 간격."""
+    guess = max(1, round(interval_after / ease))
+    for candidate in (guess, guess - 1, guess + 1):
+        if candidate >= 1 and min(
+            round_half_up(candidate * ease), MAX_INTERVAL_DAYS
+        ) == interval_after:
+            return candidate
+    return guess
+
+
+def _undo_good(state: Sm2State, config: StepConfig) -> Sm2State | None:
+    """"외움" 한 번 전의 상태. 시각(due_at · last_reviewed_at)은 부르는 쪽이 채운다.
+
+    외움은 쉬움 계수와 틀린 횟수를 바꾸지 않고 간격만 정해진 대로 늘린다
+    (1 또는 졸업 간격 → 3 → 간격 × 쉬움 계수, srs.grade_good). 그래서 연속으로
+    맞힌 횟수(repetitions)만큼 거꾸로 풀 수 있다. 학습 단계 중이거나 아직 한 번도
+    못 맞힌 카드는 None — 그 앞은 알 수 없다.
+    """
+    if state.learning_step is not None or state.repetitions < 1:
+        return None
+    repetitions = state.repetitions - 1
+    if repetitions == 0:
+        interval = 0
+    elif repetitions == 1:
+        steps = config.relearning_steps if state.lapses > 0 else config.learning_steps
+        interval = max(1, config.graduating_interval_days) if steps else 1
+    elif repetitions == 2:
+        interval = 3
+    else:
+        interval = _undo_ease(state.interval_days, state.ease_factor)
+    return Sm2State(
+        ease_factor=state.ease_factor,
+        interval_days=interval,
+        repetitions=repetitions,
+        lapses=state.lapses,
+        due_at=state.due_at,
+        learning_step=None,
+    )
+
+
+def _states_backward(
+    current: Sm2State,
+    created_at: datetime,
+    history: list[tuple[datetime, str]],
+    config: StepConfig,
+) -> list[tuple[datetime, Sm2State]]:
+    """지금 카드 상태에서 거꾸로 되짚은 상태들 — [(그 상태가 시작된 시각, 상태)], 오래된 것부터.
+
+    카드 상태는 채점할 때만 바뀐다. 그래서 마지막 복습 뒤로는 지금 상태 그대로고,
+    그 앞은 연속으로 맞힌 횟수만큼 "외움"을 하나씩 되돌린다. 되돌린 외움의 시각은
+    채점 기록에 있으면 그 시각, 없으면(앱이 기록 없이 동기화한 복습) 제때 복습했다고
+    보고 앞 간격만큼 앞으로 잡는다. 맨 앞 시각보다 이른 때는 모른다 — 부르는 쪽이
+    채점 기록을 처음부터 다시 돌린 값으로 채운다.
+    """
+    times = [at for at, _ in history]
+    start = max(_as_utc(current.last_reviewed_at or created_at), created_at)
+    if times and times[-1] > start + _SAME_REVIEW:
+        # 지금 상태가 마지막 채점보다 오래됐다 — 기록과 안 맞는다. 마지막 채점 뒤만 믿는다.
+        return [(times[-1], current)]
+
+    chain = [(start, current)]
+    state, at = current, start
+    # history[:i] — 지금 보는 상태를 만든 채점보다 앞선 기록
+    i = bisect_left(times, at - _SAME_REVIEW)
+    while (before := _undo_good(state, config)) is not None:
+        previous = history[i - 1] if i > 0 else None
+        if before.repetitions == 0:
+            # 이번 연속 성공 전 — 새 카드 · 학습 단계 · 막 틀린 카드라 외운 카드가 아니었다.
+            # 언제부터였는지는 바로 앞 기록(없으면 카드가 생긴 때)까지만 안다.
+            since = previous[0] if previous is not None else created_at
+            chain.append((max(since, created_at), before))
+            break
+        if previous is not None and previous[1] == "good":
+            since, i = previous[0], i - 1
+        else:
+            since = at - timedelta(days=before.interval_days)
+            if previous is not None and since <= previous[0]:
+                break  # 그 사이에 "모름"이 기록돼 있다 — 앞뒤가 안 맞으니 여기까지만.
+        before = replace(
+            before,
+            last_reviewed_at=since,
+            due_at=since + timedelta(days=before.interval_days),
+        )
+        if since <= created_at:
+            chain.append((created_at, before))
+            break
+        chain.append((since, before))
+        state, at = before, since
+    chain.reverse()
+    return chain
+
+
 def mastery_history(
     session: Session,
     user_id: str,
@@ -610,16 +716,22 @@ def mastery_history(
     """단어장별 날짜별 (OK 카드 수, 전체 카드 수, 장기 기억 카드 수).
     통계 화면의 암기율 곡선과 메인의 기억 곡선이 쓴다.
 
-    지난 암기율은 저장해 두지 않았다. 대신 review_logs에 채점이 전부 남아 있어서
-    카드마다 채점을 처음부터 다시 돌려(SM-2 재생) 그날 밤 카드 상태를 되살린다.
+    지난 암기율은 저장해 두지 않았다. 그날 밤 카드 상태를 이렇게 되살린다.
+    1. **지금 카드 상태에서 거꾸로**(_states_backward) — 마지막 복습 뒤로는 지금
+       상태 그대로, 그 앞은 연속으로 맞힌 횟수만큼 "외움"을 되돌린다. 앱이 채점
+       기록 없이 동기화한 카드도 지금 상태는 정확하니 그 앞을 이어서 되짚을 수 있다.
+    2. 거꾸로 닿지 않는 더 이른 날("모름" 앞 등)은 review_logs의 채점을 처음부터
+       다시 돌린 값(SM-2 재생)으로 채운다.
+    처음에는 2만 썼는데, 앱이 기록 없이 올린 복습이 빠져 간격이 짧게 나왔다 —
+    장기 기억이 지난날 내내 0 근처였다가 오늘만 튀었다.
     OK 기준은 book_summaries와 같다 — 간격 1일 이상이고 너무 밀리지 않은 카드.
     장기 기억은 그중 간격이 한 달(LONG_TERM_DAYS) 이상인 카드 — 암기 단계의 1달+ 칸.
 
     - 그날 끝(로컬 자정 직전)의 상태로 센다. **오늘은 지금 카드 상태**를 그대로
       써서 막대 · 단어장 화면의 암기율과 마지막 점이 반드시 같다.
     - 그날 아직 없던 카드(created_at 이후)는 분모에도 넣지 않는다.
-    - 재생에는 지금의 복습 흐름 설정을 쓴다. 설정을 바꾼 적이 있거나 앱에서
-      기록 없이 동기화된 카드는 지난날 값이 실제와 조금 다를 수 있다.
+    - 되짚기 · 재생에는 지금의 복습 흐름 설정을 쓴다. 설정을 바꾼 적이 있거나,
+      기록 없는 복습을 늦게 · 일찍 했으면 지난날 값이 실제와 조금 다를 수 있다.
 
     지워진 단어 · 노트 · 카드는 뺀다. 카드가 하나도 없던 날은 보내지 않는다.
     """
@@ -649,20 +761,48 @@ def mastery_history(
     ):
         book_of[f"n:{note_id}"] = book_id
 
-    cards: dict[str, tuple[str, datetime, int, datetime | None]] = {}
-    for card_id, word_id, note_id, created_at, interval, due_at in session.execute(
+    cards: dict[str, tuple[str, datetime, Sm2State, datetime | None]] = {}
+    for (
+        card_id,
+        word_id,
+        note_id,
+        created_at,
+        ease,
+        interval,
+        repetitions,
+        lapses,
+        due_at,
+        reviewed_at,
+        learning_step,
+    ) in session.execute(
         select(
             CardModel.id,
             CardModel.word_id,
             CardModel.note_id,
             CardModel.created_at,
+            CardModel.srs_ease_factor,
             CardModel.srs_interval_days,
+            CardModel.srs_repetitions,
+            CardModel.srs_lapses,
             CardModel.srs_due_at,
+            CardModel.srs_last_reviewed_at,
+            CardModel.srs_learning_step,
         ).where(CardModel.user_id == user_id, CardModel.is_deleted.is_(False))
     ):
         book_id = book_of.get(f"w:{word_id}") or book_of.get(f"n:{note_id}")
-        if book_id is not None:
-            cards[card_id] = (book_id, _as_utc(created_at), interval, due_at)
+        if book_id is None:
+            continue
+        created = _as_utc(created_at)
+        current = Sm2State(
+            ease_factor=ease,
+            interval_days=interval,
+            repetitions=repetitions,
+            lapses=lapses,
+            due_at=_as_utc(due_at) if due_at is not None else created,
+            last_reviewed_at=_as_utc(reviewed_at) if reviewed_at is not None else None,
+            learning_step=learning_step,
+        )
+        cards[card_id] = (book_id, created, current, due_at)
 
     # 카드별 채점 기록, 받은 순서대로. 카드 도입 전 기록은 recognition 카드다.
     grades: dict[str, list[tuple[datetime, str]]] = {}
@@ -685,11 +825,14 @@ def mastery_history(
     total = [dict[str, int]() for _ in dates]
     long_term = [dict[str, int]() for _ in dates]
 
-    for card_id, (book_id, created_at, interval_now, due_now) in cards.items():
+    for card_id, (book_id, created_at, current, due_now) in cards.items():
+        interval_now = current.interval_days
         state = Sm2State(
             ease_factor=2.5, interval_days=0, repetitions=0, lapses=0, due_at=created_at
         )
         history = grades.get(card_id, [])
+        backward = _states_backward(current, created_at, history, config)
+        backward_from = [since for since, _ in backward]
         step = 0
         for i, checkpoint in enumerate(checkpoints):
             if created_at > checkpoint:
@@ -698,12 +841,16 @@ def mastery_history(
                 reviewed_at, grade_value = history[step]
                 state = grade(state, grade_value, reviewed_at, config).state  # type: ignore[arg-type]
                 step += 1
+            at_checkpoint = state
+            known = bisect_right(backward_from, checkpoint)
+            if known > 0:
+                at_checkpoint = backward[known - 1][1]
             total[i][book_id] = total[i].get(book_id, 0) + 1
-            if state.interval_days >= 1 and not _is_stale(
-                state.interval_days, state.due_at, checkpoint
+            if at_checkpoint.interval_days >= 1 and not _is_stale(
+                at_checkpoint.interval_days, at_checkpoint.due_at, checkpoint
             ):
                 ok[i][book_id] = ok[i].get(book_id, 0) + 1
-                if state.interval_days >= LONG_TERM_DAYS:
+                if at_checkpoint.interval_days >= LONG_TERM_DAYS:
                     long_term[i][book_id] = long_term[i].get(book_id, 0) + 1
 
         # 오늘 — 지금 카드 상태

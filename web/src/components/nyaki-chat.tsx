@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useNyakiImage, useNyakiSkin } from "@/lib/nyaki-skin";
 import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 
@@ -211,6 +211,8 @@ type Menu = { topic: null } | { topic: Topic; asked?: string };
 /** 동그란 냐키 얼굴 — 전신 그림에서 얼굴만 오려 보인다. */
 function NyakiFace({ className }: { className?: string }) {
   const nyaki = useNyakiImage();
+  // 고양이는 얼굴이 그림 왼쪽 가운데쯤이라, 냐키(위 가운데)와 자르는 자리가 다르다.
+  const cat = useNyakiSkin() === "cat";
   return (
     <span
       aria-hidden
@@ -226,7 +228,12 @@ function NyakiFace({ className }: { className?: string }) {
         width={900}
         height={1206}
         draggable={false}
-        className="absolute left-1/2 top-0 w-[220%] max-w-none -translate-x-1/2 -translate-y-[9%] select-none"
+        className={cn(
+          "absolute left-1/2 max-w-none select-none",
+          cat
+            ? "top-1/2 w-[230%] -translate-x-[22%] -translate-y-[47.5%]"
+            : "top-0 w-[220%] -translate-x-1/2 -translate-y-[9%]",
+        )}
       />
     </span>
   );

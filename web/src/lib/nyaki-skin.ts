@@ -5,13 +5,14 @@ import { useCallback, useSyncExternalStore } from "react";
 /**
  * 냐키 옷(스킨) — 상점에서 고른다. 고른 값은 이 기기(localStorage)에만 둔다.
  * 그림은 public/nyaki/{스킨}/{표정}.webp — 스킨마다 표정 네 장이 같은 이름으로 있다.
+ * 하얀 고양이만 .svg — 데스크탑 냐키의 고양이를 같은 900×1206 틀에 넣고, 움직임을 SVG 안에 담았다.
  */
-export type NyakiSkin = "default" | "santa";
+export type NyakiSkin = "default" | "cat";
 export type NyakiMood = "normal" | "happy" | "angry" | "fighting";
 
 export const NYAKI_SKINS: readonly { id: NyakiSkin; name: string }[] = [
   { id: "default", name: "기본 냐키" },
-  { id: "santa", name: "산타 냐키" },
+  { id: "cat", name: "하얀 고양이" },
 ];
 
 const KEY = "nyaki.skin";
@@ -50,7 +51,7 @@ export function setNyakiSkin(skin: NyakiSkin) {
 }
 
 export function nyakiImage(skin: NyakiSkin, mood: NyakiMood): string {
-  return `/nyaki/${skin}/${mood}.webp`;
+  return `/nyaki/${skin}/${mood}.${skin === "cat" ? "svg" : "webp"}`;
 }
 
 /** 지금 고른 스킨. 서버에서 그릴 때는 기본이다. */

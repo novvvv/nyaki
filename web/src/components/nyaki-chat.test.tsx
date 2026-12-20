@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/nyaki-skin", () => ({
   useNyakiImage: () => (mood: string) => `/nyaki/default/${mood}.webp`,
+  useNyakiSkin: () => "default",
 }));
 vi.mock("@/lib/site-skin", () => ({
   useSiteSkin: () => "minimal",

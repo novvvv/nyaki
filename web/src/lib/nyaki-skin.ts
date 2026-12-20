@@ -5,7 +5,7 @@ import { useCallback, useSyncExternalStore } from "react";
 /**
  * 냐키 옷(스킨) — 상점에서 고른다. 고른 값은 이 기기(localStorage)에만 둔다.
  * 그림은 public/nyaki/{스킨}/{표정}.webp — 스킨마다 표정 네 장이 같은 이름으로 있다.
- * 하얀 고양이만 .svg — 데스크탑 냐키의 고양이를 같은 900×1206 틀에 넣고, 움직임을 SVG 안에 담았다.
+ * 냐키(하얀 고양이)만 .svg — 데스크탑 냐키의 고양이를 같은 900×1206 틀에 넣고, 움직임을 SVG 안에 담았다.
  *
  * 고양이는 가만히 두면 데스크탑처럼 웅크렸다가(loaf.svg) 잠들고(sleep.svg), 다시 움직이면
  * 일어선다(wake.svg). 평소 표정(normal)일 때만이고, 그림마다 바뀌는 순간의 움직임이 들어 있다.
@@ -20,8 +20,9 @@ export type NyakiMood = "normal" | "happy" | "angry" | "fighting";
 export type NyakiPose = "awake" | "loaf" | "sleep" | "wake";
 
 export const NYAKI_SKINS: readonly { id: NyakiSkin; name: string }[] = [
-  { id: "default", name: "기본 냐키" },
-  { id: "cat", name: "하얀 고양이" },
+  // 데스크탑 앱과 같은 이름 — 사람 모습은 냥키, 하얀 고양이는 냐키. id는 저장된 값과 맞추려고 그대로.
+  { id: "default", name: "냥키" },
+  { id: "cat", name: "냐키" },
 ];
 
 const KEY = "nyaki.skin";

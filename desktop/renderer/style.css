@@ -43,8 +43,9 @@ body {
 /* 냐키 — 창 오른쪽 아래. 아래를 흐리게 지워 화면 아래에서 올라온 것처럼. */
 .nyaki {
   position: fixed;
-  right: 8px;
-  bottom: 0;
+  /* 창이 화면 끝에 닿으면 main이 창 대신 캐릭터를 민다(--shift-*, renderer.js applyShift). */
+  right: calc(8px + var(--shift-right, 0px));
+  bottom: var(--shift-up, 0px);
   width: var(--nyaki-width);
   height: var(--nyaki-height);
   object-fit: cover;
@@ -67,8 +68,8 @@ body {
    흰 창 위에서도 보이게. 가만히 두면 웅크렸다가(data-pose="loaf") 잠든다(data-pose="sleep"). */
 .cat {
   position: fixed;
-  right: 8px;
-  bottom: 4px;
+  right: calc(8px + var(--shift-right, 0px));
+  bottom: calc(4px + var(--shift-up, 0px));
   width: 120px;
   height: 90px;
   cursor: pointer;
@@ -369,6 +370,8 @@ body {
 }
 
 /* 말풍선 — 캐릭터 머리 위, 오른쪽 맞춤. 꼬리는 캐릭터 머리 쪽으로. */
+/* 자리(right · top · bottom)와 꼬리 자리(--tail-right)는 renderer.js placeBubble이 캐릭터를
+   따라 정한다. 아래 값은 처음 그릴 때 쓰는 기본 자리. */
 .bubble {
   position: fixed;
   right: 16px;
@@ -392,7 +395,7 @@ body {
 .bubble::after {
   content: "";
   position: absolute;
-  right: var(--bubble-tail-right);
+  right: var(--tail-right, var(--bubble-tail-right));
   bottom: -7px;
   width: 12px;
   height: 12px;
@@ -400,6 +403,13 @@ body {
   border-right: 1px solid rgba(29, 28, 26, 0.8);
   border-bottom: 1px solid rgba(29, 28, 26, 0.8);
   transform: rotate(45deg);
+}
+
+/* 캐릭터 아래에 뜰 때(화면 위쪽) — 꼬리를 위로. */
+.bubble.below::after {
+  top: -7px;
+  bottom: auto;
+  transform: rotate(225deg);
 }
 
 @keyframes pop {

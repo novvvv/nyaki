@@ -50,6 +50,77 @@ function applyCharacter(name) {
   cat.hidden = !isCat;
   document.body.classList.toggle("character-cat", isCat);
   setMood(currentMood);
+  placeBubble();
+}
+
+// ── 말풍선 자리 ───────────────────────────────────────────
+// 창이 화면 끝에 닿으면 main이 캐릭터를 창 안에서 민다(shift). 말풍선도 캐릭터를 따라가서
+// 꼬리가 머리를 가리키고, 위에 자리가 모자라면 캐릭터 아래로 내린다. 그래도 모자라면
+// 글 칸을 줄여 스크롤하게 한다.
+
+/** 캐릭터 칸 오른쪽 끝에서 머리까지 · 말풍선 오른쪽 끝에서 꼬리까지(기본 자리) · 위아래 틈 */
+const BUBBLE_FIT = {
+  nyaki: { head: 76, tail: 62, above: 18, below: 12 },
+  cat: { head: 91, tail: 77, above: 10, below: 12 },
+};
+/** 창 가장자리 여백 — 위 · 아래(분홍 그림자 자리 포함), 옆 */
+const EDGE_Y = 10;
+const EDGE_X = 16;
+
+function clampNumber(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function applyShift({ right, up }) {
+  document.body.style.setProperty("--shift-right", `${right}px`);
+  document.body.style.setProperty("--shift-up", `${up}px`);
+  placeBubble();
+}
+
+function placeBubble() {
+  if (bubble.hidden) return;
+  const isCat = document.body.classList.contains("character-cat");
+  const fit = BUBBLE_FIT[isCat ? "cat" : "nyaki"];
+  const box = (isCat ? cat : figure).getBoundingClientRect();
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  // 자연 크기부터 잰다 — 지난번 자리와 줄인 글 칸을 되돌리고. 지난번 right가 남아 있으면
+  // 그만큼 좁은 폭으로 재서, 옮긴 뒤 말풍선이 창 끝에 붙는다.
+  bubble.style.right = "";
+  bubbleBody.style.maxHeight = "";
+  const bubbleWidth = bubble.offsetWidth;
+  const bubbleHeight = bubble.offsetHeight;
+
+  // 가로 — 꼬리가 머리를 가리키게 오른쪽 끝을 정하고, 창 안으로 넣는다.
+  const headX = box.right - fit.head;
+  const rightEdge = clampNumber(headX + fit.tail + 6, EDGE_X + bubbleWidth, width - EDGE_X);
+  bubble.style.right = `${width - rightEdge}px`;
+  bubble.style.setProperty("--tail-right", `${clampNumber(rightEdge - headX - 6, 14, bubbleWidth - 26)}px`);
+
+  // 세로 — 위가 기본, 모자라고 아래가 더 넓으면 아래.
+  const roomAbove = box.top - fit.above - EDGE_Y;
+  const roomBelow = height - (box.bottom + fit.below) - EDGE_Y;
+  const below = bubbleHeight > roomAbove && roomBelow > roomAbove;
+  bubble.classList.toggle("below", below);
+  if (below) {
+    bubble.style.top = `${box.bottom + fit.below}px`;
+    bubble.style.bottom = "auto";
+  } else {
+    bubble.style.top = "auto";
+    bubble.style.bottom = `${height - (box.top - fit.above)}px`;
+  }
+  const room = below ? roomBelow : roomAbove;
+  if (bubbleHeight > room) {
+    const body = bubbleBody.offsetHeight;
+    bubbleBody.style.maxHeight = `${Math.max(48, body - (bubbleHeight - room))}px`;
+  }
+}
+
+// 말풍선을 띄우는 곳이 여러 군데라, 뜨거나 내용이 바뀌는 것을 지켜보고 자리를 잡는다.
+new MutationObserver(placeBubble).observe(bubble, { attributes: true, attributeFilter: ["hidden"] });
+for (const part of [bubbleBody, bubbleActions]) {
+  new MutationObserver(placeBubble).observe(part, { childList: true, subtree: true, characterData: true });
 }
 
 /**
@@ -276,6 +347,11 @@ function render(state) {
     applyCharacter(state.character);
     return;
   }
+  // 자리만 바뀔 때도 말풍선 · 안내 타이머는 그대로.
+  if (state.kind === "shift") {
+    applyShift(state);
+    return;
+  }
   clearTimeout(hintTimer);
   switch (state.kind) {
     case "hint":
@@ -360,8 +436,11 @@ window.nyaki.onState(render);
 // 벗어나면 다시 통과시킨다. 통과 중에도 mousemove는 들어온다(forward: true).
 
 let clickThrough = true;
+/** 끄는 중 — 커서가 캐릭터 밖으로 나가도 클릭 통과를 바꾸지 않는다(놓는 순간까지 우리가 받게). */
+let dragging = false;
 
 function updateClickThrough(target) {
+  if (dragging) return;
   const next = !(target instanceof Element && target.closest(".hit"));
   if (next === clickThrough) return;
   clickThrough = next;
@@ -410,17 +489,20 @@ for (const character of [figure, cat]) {
   character.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     character.setPointerCapture(event.pointerId);
+    dragging = true;
     window.nyaki.dragStart();
   });
 
   character.addEventListener("pointerup", async (event) => {
     if (event.button !== 0) return;
+    dragging = false;
     const moved = await window.nyaki.dragEnd();
     if (!moved) toggleMenu();
   });
 
   // 포인터를 놓치면(창이 가려지는 등) 끌기만 멈춘다.
   character.addEventListener("lostpointercapture", () => {
+    dragging = false;
     void window.nyaki.dragEnd();
   });
 }

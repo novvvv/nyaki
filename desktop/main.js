@@ -99,6 +99,23 @@ let auth = null;
 /** 끌어서 옮기는 중 — 커서를 따라 창을 움직인다. */
 let drag = null;
 
+// ── 자리 ─────────────────────────────────────────────────
+// 창은 투명한 380×520이고 캐릭터는 그 오른쪽 아래 구석에 있다(나머지는 말풍선 자리).
+// 창이 화면 끝에 닿으면 창은 거기 두고, 창 안에서 캐릭터를 더 민다(shift — 오른쪽 · 아래에서
+// 더 떨어뜨리는 px). 그래서 캐릭터가 화면 네 귀퉁이 끝까지 간다. 말풍선은 화면 쪽이
+// 캐릭터를 따라 놓는다(renderer.js placeBubble).
+
+/** 캐릭터 칸 — style.css의 .nyaki · .cat(창 오른쪽 · 아래에서 떨어진 거리, 크기)과 맞춘다. */
+const CHARACTER_BOX = {
+  nyaki: { right: 8, bottom: 0, width: 150, height: 184 },
+  cat: { right: 8, bottom: 4, width: 120, height: 90 },
+};
+
+/** 마지막으로 놓은 창 자리 — 맥이 창을 옮기면 여기로 되돌린다. */
+let placed = null;
+/** 창 안에서 캐릭터를 민 만큼 */
+let shift = { right: 0, up: 0 };
+
 function send(state) {
   if (win && !win.isDestroyed()) win.webContents.send("nyaki:state", state);
 }
@@ -132,6 +149,8 @@ function setCharacter(next) {
   character = next;
   saveSettings();
   send({ kind: "character", character });
+  // 크기가 달라서 — 지금 자리에서 다시 놓아 몸이 화면 밖으로 나가지 않게.
+  placeAgain();
   updateTrayMenu();
 }
 
@@ -148,9 +167,50 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
+/** 창을 (x, y)에 놓고 캐릭터를 창 안에서 (right, up)만큼 민다. */
+function setPlacement(x, y, right, up) {
+  placed = { x, y };
+  win?.setPosition(x, y);
+  if (right !== shift.right || up !== shift.up) {
+    shift = { right, up };
+    send({ kind: "shift", ...shift });
+  }
+}
+
+/**
+ * 캐릭터가 늘 있는 자리(창 오른쪽 아래) 기준으로 창이 (anchorX, anchorY)에 있어야 할 때.
+ * 창은 그 화면의 작업 영역(메뉴 막대 · Dock 제외) 안에 두고, 모자란 만큼은 캐릭터를
+ * 창 안에서 민다. 캐릭터 몸은 늘 화면 안에 남는다.
+ */
+function placeAt(anchorX, anchorY, display) {
+  const { workArea } = display;
+  const box = CHARACTER_BOX[character];
+  const x = clamp(anchorX, workArea.x, workArea.x + workArea.width - WIN_WIDTH);
+  const y = clamp(anchorY, workArea.y, workArea.y + workArea.height - WIN_HEIGHT);
+  setPlacement(
+    x,
+    y,
+    clamp(x - anchorX, 0, WIN_WIDTH - box.right - box.width),
+    clamp(y - anchorY, 0, WIN_HEIGHT - box.bottom - box.height),
+  );
+}
+
+function goHome() {
+  const { x, y } = homePosition();
+  setPlacement(x, y, 0, 0);
+}
+
+/** 지금 캐릭터 자리 그대로 다시 놓는다 — 캐릭터를 바꾸면 크기가 달라서. */
+function placeAgain() {
+  if (!win) return;
+  const [x, y] = win.getPosition();
+  placeAt(x - shift.right, y - shift.up, screen.getDisplayMatching({ x, y, width: WIN_WIDTH, height: WIN_HEIGHT }));
+}
+
 function createWindow() {
+  placed = homePosition();
   win = new BrowserWindow({
-    ...homePosition(),
+    ...placed,
     width: WIN_WIDTH,
     height: WIN_HEIGHT,
     transparent: true,
@@ -161,6 +221,9 @@ function createWindow() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
+    // 맥이 이 창을 직접 옮기지 못하게. macOS 15의 창 타일링이 화면 귀퉁이로 끌어 놓은
+    // 창을 화면 4분의 1 칸 가운데로 옮겨 버렸다. 옮기는 건 우리(setPosition)만 한다.
+    movable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
     // 다른 앱을 쓰다가 냐키를 한 번 눌러도 바로 반응하게(기본은 첫 클릭이 창 활성화로 끝난다).
@@ -190,10 +253,34 @@ function createWindow() {
     // 메뉴 막대 메뉴는 창이 뜨기 전에 만들어져서 "냐키 보이기"로 남아 있다 — 뜬 뒤에 다시 만든다.
     updateTrayMenu();
     send({ kind: "character", character });
+    send({ kind: "shift", ...shift });
     send({ kind: "hint", shortcut: SHORTCUT_LABEL });
   });
   win.on("closed", () => {
     win = null;
+  });
+
+  // 그래도 맥이 창을 옮기면(타일링 · 화면 정리) 놓아 둔 자리로 한 번 되돌린다. 움직임이
+  // 멎은 뒤에 본다. 되돌리고 1초 안에 또 옮겨지면 맥이 그 자리를 고집하는 것 — 받아들인다.
+  let settleTimer = null;
+  let restoredAt = 0;
+  win.on("move", () => {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      if (!win || drag || !placed) return;
+      const bounds = win.getBounds();
+      const same =
+        bounds.x === placed.x &&
+        bounds.y === placed.y &&
+        bounds.width === WIN_WIDTH &&
+        bounds.height === WIN_HEIGHT;
+      if (same) return;
+      // 되돌린 지 1초 안에 또 옮겨지면 맥이 고집하는 것(화면 배치가 바뀐 때 등) — 그 자리를
+      // 받아들이되, 캐릭터가 화면 안에 남게 다시 맞춘다.
+      if (Date.now() - restoredAt < 1000) return void placeAgain();
+      restoredAt = Date.now();
+      win.setBounds({ x: placed.x, y: placed.y, width: WIN_WIDTH, height: WIN_HEIGHT });
+    }, 250);
   });
 }
 
@@ -305,11 +392,7 @@ function updateTrayMenu() {
       },
       {
         label: "오른쪽 아래로 돌려놓기",
-        click: () => {
-          if (!win) return;
-          const { x, y } = homePosition();
-          win.setPosition(x, y);
-        },
+        click: goHome,
       },
       { type: "separator" },
       ...accountMenu(),
@@ -549,9 +632,10 @@ ipcMain.on("nyaki:drag-start", () => {
   stopDrag();
   const cursor = screen.getCursorScreenPoint();
   const [x, y] = win.getPosition();
+  // 캐릭터를 창 안에서 밀어 둔 만큼 빼서, 캐릭터가 늘 있는 자리 기준으로 잰다.
   const state = {
-    offsetX: cursor.x - x,
-    offsetY: cursor.y - y,
+    offsetX: cursor.x - (x - shift.right),
+    offsetY: cursor.y - (y - shift.up),
     startX: cursor.x,
     startY: cursor.y,
     moved: false,
@@ -562,12 +646,8 @@ ipcMain.on("nyaki:drag-start", () => {
     const point = screen.getCursorScreenPoint();
     if (!state.moved && Math.hypot(point.x - state.startX, point.y - state.startY) < 4) return;
     state.moved = true;
-    // 커서가 있는 화면 안에 창이 다 들어오게.
-    const { workArea } = screen.getDisplayNearestPoint(point);
-    win.setPosition(
-      clamp(point.x - state.offsetX, workArea.x, workArea.x + workArea.width - WIN_WIDTH),
-      clamp(point.y - state.offsetY, workArea.y, workArea.y + workArea.height - WIN_HEIGHT),
-    );
+    // 커서가 있는 화면 안에서 — 끝에 닿으면 창 대신 캐릭터가 간다(placeAt).
+    placeAt(point.x - state.offsetX, point.y - state.offsetY, screen.getDisplayNearestPoint(point));
   }, 16);
   drag = state;
 });
@@ -619,11 +699,9 @@ if (!app.requestSingleInstanceLock()) {
     registerShortcut();
 
     // 냐키가 있던 모니터를 빼면 주 화면 오른쪽 아래로 돌아온다.
-    screen.on("display-removed", () => {
-      if (!win) return;
-      const { x, y } = homePosition();
-      win.setPosition(x, y);
-    });
+    screen.on("display-removed", goHome);
+    // 해상도 · Dock 크기가 바뀌면 쓸 수 있는 자리가 달라진다 — 캐릭터를 그 안으로.
+    screen.on("display-metrics-changed", () => placeAgain());
   });
 
   app.on("will-quit", () => {

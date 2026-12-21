@@ -8,7 +8,8 @@ import { useCallback, useSyncExternalStore } from "react";
  * 냐키(하얀 고양이)만 .svg — 데스크탑 냐키의 고양이를 같은 900×1206 틀에 넣고, 움직임을 SVG 안에 담았다.
  *
  * 고양이는 가만히 두면 데스크탑처럼 웅크렸다가(loaf.svg) 잠들고(sleep.svg), 다시 움직이면
- * 일어선다(wake.svg). 평소 표정(normal)일 때만이고, 그림마다 바뀌는 순간의 움직임이 들어 있다.
+ * 일어섰다가(wake.svg) 원래 표정으로 돌아간다. 표정과 상관없이 — 메인은 파이팅 · 웃음 얼굴이라서.
+ * 그림마다 바뀌는 순간의 움직임이 들어 있다.
  *
  * 서버는 고른 스킨을 몰라서 사람 냐키로 그린다. 고양이를 고른 사람은 리액트가 뜨기 전에 사람
  * 냐키가 번쩍이지 않게, 그리기 전에 <html data-nyaki-skin="cat">을 달고(NYAKI_SKIN_SCRIPT)
@@ -156,15 +157,16 @@ export function useNyakiPose(enabled: boolean): NyakiPose {
 }
 
 /**
- * 표정을 주면 지금 스킨의 그림 주소를 준다. 고양이의 평소 표정은 가만히 두면 웅크림 · 잠 그림으로
- * 바뀐다 — 얼굴만 오려 쓰는 곳처럼 자세가 바뀌면 안 되는 곳은 idle: false.
+ * 표정을 주면 지금 스킨의 그림 주소를 준다. 고양이는 가만히 두면 어떤 표정이든 웅크림 · 잠 그림으로
+ * 바뀐다 — 얼굴만 오려 쓰는 곳(채팅), 표정이 답에 따라 바뀌는 곳(테스트)처럼 자세가 바뀌면 안 되는
+ * 곳은 idle: false.
  */
 export function useNyakiImage({ idle = true }: { idle?: boolean } = {}): (mood: NyakiMood) => string {
   const skin = useNyakiSkin();
   const current = useNyakiPose(idle && skin === "cat");
   return useCallback(
     (mood: NyakiMood) =>
-      skin === "cat" && mood === "normal" && current !== "awake"
+      skin === "cat" && current !== "awake"
         ? `/nyaki/cat/${current}.svg`
         : nyakiImage(skin, mood),
     [skin, current],

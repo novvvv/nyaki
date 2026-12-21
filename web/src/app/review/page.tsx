@@ -563,7 +563,8 @@ function AppTestHeader({
   loading: boolean;
   dueCount: number;
 }) {
-  const nyaki = useNyakiImage();
+  // 테스트 화면의 냐키는 답에 따라 표정이 바뀐다 — 고민하는 사이에 웅크리지 않게.
+  const nyaki = useNyakiImage({ idle: false });
   return (
     <section className="relative w-full overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] text-left dark:bg-[#efd6d6]/15">
       <div className="relative z-10 flex min-h-[150px] flex-col justify-center p-5 pr-[44%]">
@@ -602,7 +603,8 @@ export default function ReviewPage() {
   // 미니멀 스킨이면 브라우저 시작 화면을 작은 글씨 · 좁은 간격으로(한 화면에 들어오게).
   // 배치는 냐키 스킨과 같다.
   const compact = useSiteSkin() === "minimal";
-  const nyaki = useNyakiImage();
+  // 테스트 화면의 냐키는 답에 따라 표정이 바뀐다 — 고민하는 사이에 웅크리지 않게.
+  const nyaki = useNyakiImage({ idle: false });
   // 출제 개수. null은 "아직 안 건드림" = 고를 수 있는 걸 전부 낸다는 뜻이다.
   // 예전에는 "20"으로 고정해둬서 단어장을 더 켜도 20에 머물러 있었다.
   const [countText, setCountText] = useState<string | null>(null);

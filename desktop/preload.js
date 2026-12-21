@@ -22,8 +22,10 @@ contextBridge.exposeInMainWorld("nyaki", {
   loadHistory: () => ipcRenderer.invoke("nyaki:history"),
   /** 단어장에 추가 화면 — { loggedIn, books: [{ id, title }], cardPhotos, lastBookId, limits, error? }. */
   loadWordForm: () => ipcRenderer.invoke("nyaki:word-form"),
-  /** 채팅 한 줄에서 단어장에 단어 넣기 — input: { bookId, bookTitle, fields, withPhoto }.
-   *  돌려주는 것 — { ok, added?, note?, error? }. */
+  /** 카드 사진 고르기(맥의 파일 고르기 창) — { token, preview } · { canceled } · { error }. */
+  pickPhoto: () => ipcRenderer.invoke("nyaki:pick-photo"),
+  /** 채팅 한 줄에서 단어장에 단어 넣기 — input: { bookId, bookTitle, fields,
+   *  photo: { kind: "capture" } | { kind: "picked", token } | null }. 돌려주는 것 — { ok, added?, note?, error? }. */
   addWord: (readId, input) => ipcRenderer.invoke("nyaki:add-word", readId, input),
   /** 웹 냐키 계정으로 로그인(브라우저가 열린다). */
   login: () => ipcRenderer.send("nyaki:login"),

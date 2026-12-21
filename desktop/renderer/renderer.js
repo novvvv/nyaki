@@ -637,8 +637,9 @@ chatClear.addEventListener("click", async () => {
 
 // ── 단어장에 추가 ─────────────────────────────────────────
 // 냐키 답의 "단어장에 추가" → 채팅을 덮는 폼. 웹 단어 추가 폼(web/src/components/word-form.tsx)과
-// 같은 칸 · 같은 검사이고, 원문은 단어, 번역은 의미에 미리 채운다(모두 고칠 수 있다). 고른 화면은
-// 카드 사진으로 넣을지 고른다 — 카드 사진은 프리미엄이라 잠긴 계정은 웹처럼 안내만 본다.
+// 같은 칸 · 같은 검사이고, 원문은 단어, 번역은 의미에 미리 채운다(모두 고칠 수 있다). 사진은 고른
+// 화면이 먼저 들어 있고, 웹처럼 바꾸기(맥에서 파일 고르기) · 빼기 · 넣기를 한다 — 카드 사진은
+// 프리미엄이라 잠긴 계정은 웹처럼 안내만 본다. 폼은 늘 어둡게 그린다(style.css .save-sheet).
 // 서식(굵게 · 형광 · 밑줄)은 아직 없다 — 웹에서 고칠 수 있다.
 // 로그인 전이면 로그인부터(로그인하면 기록을 다시 불러오면서 이 폼도 다시 그린다).
 
@@ -695,7 +696,11 @@ function openWordForm(entry) {
     },
     tags: "",
     isBookmarked: false,
-    withPhoto: Boolean(entry.photo),
+    /** 카드 사진 — { kind: "capture" | "picked", token?, preview } 또는 null(사진 없음) */
+    photo: entry.photo ? { kind: "capture", preview: entry.photo } : null,
+    /** 파일 고르기 창을 연 동안 */
+    picking: false,
+    photoError: null,
     /** 의미를 손댔는지 — 손대지 않았으면 늦게 온 번역으로 채운다. */
     meaningTouched: false,
     saving: false,
@@ -764,8 +769,8 @@ function textControl(multiline, value, placeholder, onInput) {
   return control;
 }
 
-/** 사진 칸 — 고른 화면을 카드 사진으로 넣을지. 잠긴 계정은 웹처럼 프리미엄 안내. */
-function photoField(entry, state) {
+/** 사진 칸 — 웹처럼 미리보기 · 바꾸기 · 빼기. 잠긴 계정은 웹처럼 프리미엄 안내. */
+function photoField(state) {
   const field = document.createElement("div");
   field.className = "form-field";
   const name = document.createElement("span");
@@ -791,25 +796,48 @@ function photoField(entry, state) {
     return field;
   }
 
-  const image = document.createElement("img");
-  image.className = "sheet-photo";
-  image.src = entry.photo;
-  image.alt = "고른 화면";
-  image.draggable = false;
-  image.classList.toggle("off", !state.withPhoto);
-  const check = document.createElement("label");
-  check.className = "sheet-check";
-  const box = document.createElement("input");
-  box.type = "checkbox";
-  box.checked = state.withPhoto;
-  box.disabled = state.saving;
-  box.addEventListener("change", () => {
-    state.withPhoto = box.checked;
-    image.classList.toggle("off", !box.checked);
-  });
-  check.append(box, document.createTextNode("고른 화면을 카드 사진으로"));
-  field.append(image, check, sheetText("카드 앞면과 뒷면에 함께 보여요.", "form-help"));
+  if (state.photo) {
+    const image = document.createElement("img");
+    image.className = "sheet-photo";
+    image.src = state.photo.preview;
+    image.alt = state.photo.kind === "capture" ? "고른 화면" : "고른 사진";
+    image.draggable = false;
+    field.append(image);
+  }
+  const buttons = document.createElement("div");
+  buttons.className = "form-photo-actions";
+  const pick = button(state.picking ? "여는 중…" : state.photo ? "사진 바꾸기" : "사진 넣기", () => void pickPhoto(state));
+  pick.disabled = state.picking || state.saving;
+  buttons.append(pick);
+  if (state.photo) {
+    const remove = button("사진 빼기", () => {
+      state.photo = null;
+      state.photoError = null;
+      renderWordForm();
+    });
+    remove.disabled = state.picking || state.saving;
+    buttons.append(remove);
+  }
+  field.append(
+    buttons,
+    state.photoError
+      ? sheetText(state.photoError, "form-error")
+      : sheetText("카드 앞면과 뒷면에 함께 보여요. JPG · PNG · WebP, 10MB 이하", "form-help"),
+  );
   return field;
+}
+
+async function pickPhoto(state) {
+  if (state.picking || state.saving) return;
+  state.picking = true;
+  state.photoError = null;
+  renderWordForm();
+  const result = await window.nyaki.pickPhoto().catch(() => ({ error: "사진을 열지 못했어요." }));
+  if (wordForm !== state) return;
+  state.picking = false;
+  if (result.token) state.photo = { kind: "picked", token: result.token, preview: result.preview };
+  else if (result.error) state.photoError = result.error;
+  renderWordForm();
 }
 
 function renderWordForm() {
@@ -881,7 +909,7 @@ function renderWordForm() {
       body.append(formField(label, control, state.errors[key]));
     }
 
-    if (entry.photo) body.append(photoField(entry, state));
+    body.append(photoField(state));
 
     const tags = textControl(false, state.tags, "N3, 조사 (쉼표로 구분)", (value) => {
       state.tags = value;
@@ -900,7 +928,7 @@ function renderWordForm() {
     bookmark.append(box, document.createTextNode("북마크"));
     body.append(bookmark);
 
-    const label = state.saving ? (state.withPhoto && state.data?.cardPhotos ? "올리는 중…" : "추가하는 중…") : "추가";
+    const label = state.saving ? (state.photo && state.data?.cardPhotos ? "올리는 중…" : "추가하는 중…") : "추가";
     const add = button(label, () => void submitWordForm(), true);
     add.disabled = state.saving;
     foot.append(cancel, add);
@@ -942,7 +970,7 @@ function validateWordForm(state) {
 
 async function submitWordForm() {
   const state = wordForm;
-  if (!state || state.saving || state.loading) return;
+  if (!state || state.saving || state.loading || state.picking) return;
   state.error = null;
   if (!validateWordForm(state)) {
     renderWordForm();
@@ -957,7 +985,12 @@ async function submitWordForm() {
       bookId: state.bookId,
       bookTitle: book?.title ?? "",
       fields: { ...state.fields, tags: splitTags(state.tags), isBookmarked: state.isBookmarked },
-      withPhoto: state.withPhoto && Boolean(state.data?.cardPhotos),
+      photo:
+        state.photo && state.data?.cardPhotos
+          ? state.photo.kind === "picked"
+            ? { kind: "picked", token: state.photo.token }
+            : { kind: "capture" }
+          : null,
     })
     .catch((error) => ({ ok: false, error: String(error) }));
   // 그동안 닫았거나 다른 줄을 열었으면 폼은 건드리지 않는다.

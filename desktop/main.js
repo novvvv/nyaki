@@ -20,6 +20,7 @@ const {
   Menu,
   Tray,
   clipboard,
+  dialog,
   globalShortcut,
   ipcMain,
   nativeImage,
@@ -54,6 +55,13 @@ const PHOTO_MAX_SIDE = 1600;
 const PHOTO_MAX_BYTES = 1_500_000;
 /** 카드 사진 — 웹(web/src/lib/photo.ts)처럼 긴 쪽 1000px로 줄여 올린다. */
 const CARD_PHOTO_MAX_SIDE = 1000;
+/** 폼에서 고를 수 있는 사진 — 웹(web/src/lib/photo.ts)과 같은 형식 · 원본 크기 */
+const PICK_TYPES = ["jpg", "jpeg", "png", "webp"];
+const PICK_MAX_BYTES = 10 * 1024 * 1024;
+const PICK_MESSAGES = {
+  type: "JPG, PNG, WebP 사진만 넣을 수 있어요.",
+  size: "10MB보다 큰 사진은 넣을 수 없어요.",
+};
 /** 화면 오른쪽 끝에서 띄우는 거리 */
 const MARGIN = 16;
 
@@ -114,6 +122,8 @@ let history = null;
 let vocab = null;
 /** 단어장에 추가할 때 마지막으로 고른 단어장 — 다음에 먼저 고른다(settings.json). */
 let lastBookId = null;
+/** 폼에서 고른 사진 — 열쇠 → 줄인 JPEG. 화면에는 열쇠와 미리보기만 준다. 마지막 하나만 둔다. */
+const pickedPhotos = new Map();
 let config = null;
 /** 끌어서 옮기는 중 — 커서를 따라 창을 움직인다. */
 let drag = null;
@@ -758,19 +768,65 @@ ipcMain.handle("nyaki:word-form", async () => {
   }
 });
 
-// 단어장에 단어 넣기 — 채팅 한 줄(readId)에서. withPhoto면 그 줄의 고른 화면을 카드 사진으로.
+// 카드 사진 고르기 — 맥의 파일 고르기 창. 웹처럼 JPG · PNG · WebP, 10MB 이하.
+// Electron은 WebP를 못 읽어서 맥의 sips로 JPEG로 바꾼 뒤 긴 쪽 1000px로 줄인다.
+// 돌려주는 것 — { token, preview(data: 주소) } · { canceled } · { error }.
+ipcMain.handle("nyaki:pick-photo", async () => {
+  // 메뉴 막대 앱이라 앞으로 나와야 고르기 창이 다른 창 뒤에 숨지 않는다.
+  app.focus({ steal: true });
+  const picked = await dialog.showOpenDialog({
+    title: "카드 사진 고르기",
+    properties: ["openFile"],
+    filters: [{ name: "사진 (JPG · PNG · WebP)", extensions: PICK_TYPES }],
+  });
+  const file = picked.filePaths?.[0];
+  if (picked.canceled || !file) return { canceled: true };
+  if (!PICK_TYPES.includes(path.extname(file).slice(1).toLowerCase())) return { error: PICK_MESSAGES.type };
+  try {
+    if (fs.statSync(file).size > PICK_MAX_BYTES) return { error: PICK_MESSAGES.size };
+  } catch {
+    return { error: PICK_MESSAGES.type };
+  }
+  const temp = path.join(app.getPath("temp"), `nyaki-pick-${crypto.randomUUID()}.jpg`);
+  try {
+    await run("/usr/bin/sips", ["-s", "format", "jpeg", file, "--out", temp]);
+    const jpeg = cardPhotoFrom(temp);
+    if (!jpeg) return { error: PICK_MESSAGES.type };
+    const token = crypto.randomUUID();
+    pickedPhotos.clear();
+    pickedPhotos.set(token, jpeg);
+    return { token, preview: `data:image/jpeg;base64,${jpeg.toString("base64")}` };
+  } catch {
+    return { error: PICK_MESSAGES.type };
+  } finally {
+    fs.rm(temp, { force: true }, () => {});
+  }
+});
+
+/** 폼이 고른 사진 → JPEG. { kind: "capture" }(그 줄의 고른 화면) · { kind: "picked", token } · 없음. */
+function formPhoto(readId, photo) {
+  if (photo?.kind === "capture") {
+    const file = history?.photoFile(readId);
+    return file ? cardPhotoFrom(file) : null;
+  }
+  if (photo?.kind === "picked" && typeof photo.token === "string") return pickedPhotos.get(photo.token) ?? null;
+  return null;
+}
+
+// 단어장에 단어 넣기 — 채팅 한 줄(readId)에서. photo는 카드 사진(formPhoto).
 // 돌려주는 것 — { ok, added?(그 줄의 추가 기록 전체), note?, error? }.
 ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
   if (!vocab || !auth?.account()) return { ok: false, error: "로그인해야 단어장에 넣을 수 있어요." };
   if (typeof readId !== "string" || !input || typeof input !== "object") return { ok: false, error: "추가할 수 없어요." };
-  const { bookId, bookTitle, fields, withPhoto } = input;
+  const { bookId, bookTitle, fields } = input;
   if (typeof bookId !== "string" || !bookId || !fields || typeof fields !== "object") {
     return { ok: false, error: "단어장을 골라 주세요." };
   }
   try {
-    const file = withPhoto === true ? history?.photoFile(readId) : null;
-    const photo = file ? cardPhotoFrom(file) : null;
+    const photo = formPhoto(readId, input.photo);
+    if (input.photo && !photo) return { ok: false, error: "사진을 찾지 못했어요. 사진을 다시 골라 주세요." };
     const result = await vocab.addWord({ bookId, fields, photo });
+    if (input.photo?.kind === "picked") pickedPhotos.delete(input.photo.token);
     lastBookId = bookId;
     saveSettings();
     const added = await history?.markAdded(readId, {

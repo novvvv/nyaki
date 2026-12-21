@@ -77,7 +77,7 @@ Google은 앱 안의 창(Electron)에서 하는 로그인을 막아서, 로그�
 | `select-preload.js` | 읽을 곳 고르기 화면과 main 사이 통로 |
 | `renderer/index.html` 등 | 냥키 그림 · 냐키(하얀 고양이, SVG) · 채팅 · 클라우드에 저장 화면 · 짧은 말풍선(처음 안내 · 로그인 소식) · 클릭 통과(투명한 자리는 뒤 창이 클릭을 받는다) |
 | `renderer/select.*` | 읽을 곳 고르기 — 모니터마다 어두운 막, 드래그한 곳만 밝게 |
-| `native/ocr.swift` | Apple Vision OCR → JSON. `native/bin/nyaki-ocr`로 컴파일된다 |
+| `native/ocr.swift` | Live Text(VisionKit) OCR → JSON. 가로 · 세로쓰기를 모두 읽고, 세로쓰기는 오른쪽 줄부터. Live Text를 못 쓰거나 못 읽으면 Apple Vision(가로쓰기만)으로. `native/bin/nyaki-ocr`로 컴파일된다 |
 | `native/translate.swift` | Apple 번역 → JSON. 원문 언어를 알아내 한국어로. `native/bin/nyaki-translate`로 컴파일된다 |
 | `assets/nyaki/` | 웹(`web/public/nyaki/default`)의 냥키(사람) 표정 네 장 복사본 |
 | `assets/cat/normal.svg` | 웹(`web/public/nyaki/cat`)의 냐키(하얀 고양이) — 채팅 얼굴 동그라미 |
@@ -91,4 +91,4 @@ Google은 앱 안의 창(Electron)에서 하는 로그인을 막아서, 로그�
 - 읽는 법 · 단어 뜻까지 알려 주는 AI 번역(Claude API 등 — 냐키 서버를 거치게)
 - 단어를 골라 냐키 단어장에 담기(로그인은 됨 — 기존 API에 붙이기)
 - 앱 패키징 · 서명 · 공증
-- 세로쓰기 · 장식 글꼴 OCR 보완
+- 장식 글꼴 · 두세 글자짜리 짧은 말풍선 OCR 보완

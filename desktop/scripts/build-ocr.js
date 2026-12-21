@@ -1,5 +1,5 @@
 // native의 Swift 도우미를 native/bin에 컴파일한다.
-//   ocr.swift       → nyaki-ocr        (Apple Vision으로 글자 읽기 — 없으면 앱이 못 돈다)
+//   ocr.swift       → nyaki-ocr        (Live Text · Apple Vision으로 글자 읽기 — 없으면 앱이 못 돈다)
 //   translate.swift → nyaki-translate  (Apple 번역 — 없으면 번역만 빠진다)
 // 바이너리가 소스보다 새것이면 건너뛴다(npm start마다 몇 초씩 기다리지 않게).
 // Xcode(또는 Command Line Tools)의 swiftc가 있어야 한다.

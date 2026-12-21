@@ -3,8 +3,8 @@
 // 냐키가 읽은 글자와 번역을 답으로 보내 준다.
 //
 // 흐름: 읽을 곳 고르기(모니터마다 어두운 선택 창 — renderer/select.*) → 고른 사각형만
-//       screencapture -R로 임시 PNG → 줄인 JPEG(채팅 사진) · native/bin/nyaki-ocr(Apple
-//       Vision) → 글자 → 채팅. 임시 PNG는 바로 지운다.
+//       screencapture -R로 임시 PNG → 줄인 JPEG(채팅 사진) · native/bin/nyaki-ocr(Live Text —
+//       가로 · 세로쓰기, 못 쓰면 Apple Vision) → 글자 → 채팅. 임시 PNG는 바로 지운다.
 // 기록: 읽은 것은 모두 이 맥에 남기고, 채팅에서 "저장"을 고른 것만 냐키 서버(클라우드)에 올린다(history.js).
 //       맥 기본 고르기(screencapture -i)는 커서만 십자로 바뀌어서 아무것도 안 뜬 것처럼
 //       보였다 — 그래서 고르는 화면을 직접 그린다.

@@ -850,10 +850,10 @@ body.character-cat .face img {
 }
 
 .msg-saved::before {
-  content: "☁︎ ";
+  content: "✓ ";
 }
 
-/* 저장 화면 — 채팅 전체를 덮는다(머리말 · 고를 것 · 버튼 줄). */
+/* 단어장에 추가 폼 — 채팅 전체를 덮는다(머리말 · 칸 · 버튼 줄). */
 .save-sheet {
   position: absolute;
   inset: 0;
@@ -899,15 +899,9 @@ body.character-cat .face img {
   overflow-y: auto;
 }
 
-.sheet-preview {
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.08);
-}
-
 .sheet-photo {
   display: block;
+  align-self: flex-start;
   max-width: 100%;
   max-height: 96px;
   margin-bottom: 10px;
@@ -922,32 +916,9 @@ body.character-cat .face img {
   opacity: 0.3;
 }
 
-.sheet-original,
-.sheet-translation {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.sheet-translation {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(29, 28, 26, 0.08);
-  -webkit-line-clamp: 3;
-}
-
-.sheet-translation.muted,
 .sheet-text {
+  margin: 0;
   color: var(--ink-soft);
-}
-
-.sheet-text {
-  margin: 0;
   font-size: 12px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -968,20 +939,99 @@ body.character-cat .face img {
   accent-color: var(--ink);
 }
 
-.sheet-notice {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--blush-soft);
-}
-
-.sheet-notice-text {
+/* 칸 — 이름 위, 입력 아래(웹 단어 추가 폼처럼) */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   margin: 0;
-  color: rgba(29, 28, 26, 0.75);
-  font-size: 11.5px;
-  line-height: 1.55;
 }
 
-.sheet-notice .msg-actions {
+.form-label {
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.form-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(29, 28, 26, 0.14);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.form-input:focus {
+  border-color: var(--ink);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(29, 28, 26, 0.08);
+}
+
+.form-input::placeholder {
+  color: rgba(29, 28, 26, 0.3);
+}
+
+.form-input:disabled {
+  opacity: 0.6;
+}
+
+select.form-input {
+  padding-right: 30px;
+  background: var(--paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1c1a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 10px center / 14px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.form-error {
+  margin: 0;
+  color: #a8482a;
+  font-size: 11.5px;
+}
+
+.form-help {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* 카드 사진이 잠긴 계정 — 웹처럼 점선 상자 · 프리미엄 표시 */
+.form-locked {
+  padding: 10px 12px;
+  border: 1px dashed rgba(29, 28, 26, 0.22);
+  border-radius: 12px;
+}
+
+.form-locked-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.form-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--blush);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.form-locked-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.form-locked .msg-actions {
   justify-content: flex-start;
   margin-top: 6px;
 }

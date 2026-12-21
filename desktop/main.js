@@ -5,7 +5,8 @@
 // 흐름: 읽을 곳 고르기(모니터마다 어두운 선택 창 — renderer/select.*) → 고른 사각형만
 //       screencapture -R로 임시 PNG → 줄인 JPEG(채팅 사진) · native/bin/nyaki-ocr(Live Text —
 //       가로 · 세로쓰기, 못 쓰면 Apple Vision) → 글자 → 채팅. 임시 PNG는 바로 지운다.
-// 기록: 읽은 것은 모두 이 맥에 남기고, 채팅에서 "저장"을 고른 것만 냐키 서버(클라우드)에 올린다(history.js).
+// 기록: 읽은 것은 이 맥에만 남긴다(history.js). 채팅의 "단어장에 추가"(웹 단어 추가 폼과 같은 칸)로
+//       만든 단어만 냐키 단어장(nyaki.kr과 같은 서버)에 넣는다(vocab.js).
 //       맥 기본 고르기(screencapture -i)는 커서만 십자로 바뀌어서 아무것도 안 뜬 것처럼
 //       보였다 — 그래서 고르는 화면을 직접 그린다.
 // 번역: 읽은 글자를 먼저 말풍선에 띄우고, 이어서 native/bin/nyaki-translate(Apple 번역,
@@ -39,6 +40,7 @@ const { pathToFileURL } = require("node:url");
 const { LoginCancelled, createAuth } = require("./auth");
 const { loadConfig } = require("./config");
 const { createHistory } = require("./history");
+const { WORD_LIMITS, createVocab } = require("./vocab");
 
 /** 화면 글자 읽기 단축키 — 맥 스크린샷(⌘⇧3 · 4 · 5) 옆이라 외우기 쉽다. */
 const SHORTCUT = "CommandOrControl+Shift+2";
@@ -50,6 +52,8 @@ const WIN_HEIGHT = 680;
 /** 채팅 사진 — 긴 쪽을 이만큼으로 줄여 JPEG로. 서버 한도(2MB)보다 넉넉히 작게. */
 const PHOTO_MAX_SIDE = 1600;
 const PHOTO_MAX_BYTES = 1_500_000;
+/** 카드 사진 — 웹(web/src/lib/photo.ts)처럼 긴 쪽 1000px로 줄여 올린다. */
+const CARD_PHOTO_MAX_SIDE = 1000;
 /** 화면 오른쪽 끝에서 띄우는 거리 */
 const MARGIN = 16;
 
@@ -104,8 +108,12 @@ const CHARACTERS = [
 let character = "nyaki";
 /** 웹 냐키 계정 로그인(auth.js) — app이 준비된 뒤 만든다(키체인을 쓰므로). */
 let auth = null;
-/** 채팅 기록(history.js) — 이 맥에 남기고, 고른 것만 클라우드에. */
+/** 채팅 기록(history.js) — 이 맥에만. */
 let history = null;
+/** 냐키 단어장에 단어 넣기(vocab.js) */
+let vocab = null;
+/** 단어장에 추가할 때 마지막으로 고른 단어장 — 다음에 먼저 고른다(settings.json). */
+let lastBookId = null;
 let config = null;
 /** 끌어서 옮기는 중 — 커서를 따라 창을 움직인다. */
 let drag = null;
@@ -141,6 +149,7 @@ function loadSettings() {
   try {
     const saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
     if (CHARACTERS.some(([id]) => id === saved.character)) character = saved.character;
+    if (typeof saved.lastBookId === "string") lastBookId = saved.lastBookId;
   } catch {
     // 처음 켤 때는 파일이 없다 — 기본값(냐키).
   }
@@ -149,7 +158,7 @@ function loadSettings() {
 function saveSettings() {
   try {
     fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-    fs.writeFileSync(settingsFile(), JSON.stringify({ character }, null, 2));
+    fs.writeFileSync(settingsFile(), JSON.stringify({ character, lastBookId }, null, 2));
   } catch (error) {
     console.warn("설정을 저장하지 못했어요.", error);
   }
@@ -566,7 +575,7 @@ async function translate(id, text) {
     translation = { status: "error", message: error instanceof Error ? error.message : String(error) };
   }
   send({ kind: "translation", id, translation });
-  void history?.updateTranslation(id, text, translation);
+  void history?.updateTranslation(id, translation);
 }
 
 /** 찍은 PNG를 채팅 사진(JPEG)으로 — 긴 쪽을 PHOTO_MAX_SIDE로 줄인다. 못 읽으면 null. */
@@ -581,6 +590,18 @@ function photoFrom(file) {
   let jpeg = image.toJPEG(82);
   if (jpeg.length > PHOTO_MAX_BYTES) jpeg = image.toJPEG(60);
   return jpeg.length > PHOTO_MAX_BYTES ? null : jpeg;
+}
+
+/** 맥에 남은 채팅 사진 → 카드 사진(JPEG, 긴 쪽 CARD_PHOTO_MAX_SIDE). 못 읽으면 null. */
+function cardPhotoFrom(file) {
+  let image = nativeImage.createFromPath(file);
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, CARD_PHOTO_MAX_SIDE / Math.max(width, height));
+  if (scale < 1) {
+    image = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: "best" });
+  }
+  return image.toJPEG(82);
 }
 
 /** 영역을 골라 글자를 읽는다. 한 번에 하나만. */
@@ -715,30 +736,58 @@ ipcMain.on("nyaki:open-translator", (_event, service, text, source) => {
   void shell.openExternal(TRANSLATORS[service](text, source));
 });
 
-// 채팅 기록 — 열 때 불러온다. 클라우드를 못 부르면 cloudError(맥 기록은 그대로),
-// 맥 기록까지 못 읽으면 error를 담아 빈 목록.
+// 채팅 기록 — 열 때 불러온다. 못 읽으면 error를 담아 빈 목록.
 ipcMain.handle("nyaki:history", async () => {
   const loggedIn = Boolean(auth?.account());
-  if (!history) return { loggedIn, photoLimit: null, items: [] };
+  if (!history) return { loggedIn, items: [] };
   try {
-    return await history.list();
+    return { loggedIn, items: await history.list() };
   } catch (error) {
-    return { loggedIn, photoLimit: null, items: [], error: error.message };
+    return { loggedIn, items: [], error: error.message };
   }
 });
 
-// 고른 한 줄을 클라우드에 저장 — 채팅의 저장 화면에서. withPhoto면 고른 화면 사진도.
-ipcMain.handle("nyaki:save-read", async (_event, id, withPhoto) => {
-  if (typeof id !== "string" || !history) return { ok: false, error: "저장할 수 없어요." };
+// 단어장에 추가 화면을 열 때 — { loggedIn, books, cardPhotos, lastBookId, limits, error? }.
+ipcMain.handle("nyaki:word-form", async () => {
+  const base = { loggedIn: Boolean(auth?.account()), books: [], cardPhotos: false, lastBookId, limits: WORD_LIMITS };
+  if (!base.loggedIn || !vocab) return base;
   try {
-    const { item, note } = await history.save(id, { withPhoto: withPhoto === true });
-    return { ok: true, item, note };
+    return { ...base, ...(await vocab.formData()) };
+  } catch (error) {
+    return { ...base, error: error instanceof Error ? error.message : String(error) };
+  }
+});
+
+// 단어장에 단어 넣기 — 채팅 한 줄(readId)에서. withPhoto면 그 줄의 고른 화면을 카드 사진으로.
+// 돌려주는 것 — { ok, added?(그 줄의 추가 기록 전체), note?, error? }.
+ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
+  if (!vocab || !auth?.account()) return { ok: false, error: "로그인해야 단어장에 넣을 수 있어요." };
+  if (typeof readId !== "string" || !input || typeof input !== "object") return { ok: false, error: "추가할 수 없어요." };
+  const { bookId, bookTitle, fields, withPhoto } = input;
+  if (typeof bookId !== "string" || !bookId || !fields || typeof fields !== "object") {
+    return { ok: false, error: "단어장을 골라 주세요." };
+  }
+  try {
+    const file = withPhoto === true ? history?.photoFile(readId) : null;
+    const photo = file ? cardPhotoFrom(file) : null;
+    const result = await vocab.addWord({ bookId, fields, photo });
+    lastBookId = bookId;
+    saveSettings();
+    const added = await history?.markAdded(readId, {
+      bookId,
+      bookTitle: typeof bookTitle === "string" ? bookTitle : "",
+      wordId: result.wordId,
+      term: String(fields.term ?? "").trim(),
+      photo: result.photoSaved,
+      at: new Date().toISOString(),
+    });
+    return { ok: true, added: added ?? null, note: result.note ?? null };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
 });
 
-// 저장 화면에서 로그인 — 메뉴 막대의 로그인과 같다.
+// 단어장에 추가 화면에서 로그인 — 메뉴 막대의 로그인과 같다.
 ipcMain.on("nyaki:login", () => {
   if (!auth?.account() && !auth?.isWaiting()) void startLogin();
 });
@@ -762,7 +811,12 @@ ipcMain.handle("nyaki:clear-history", async () => {
   }
 });
 
-// 요금제 — 무료는 클라우드 사진을 최근 10장만 남긴다는 안내에서.
+// 단어장 목록 — 단어장에 추가하려는데 단어장이 하나도 없을 때.
+ipcMain.on("nyaki:open-word-books", () => {
+  void shell.openExternal(`${config?.webBase ?? "https://nyaki.kr"}/word-books`);
+});
+
+// 요금제 — 단어장에 추가 화면의 "카드 사진은 프리미엄" 안내에서.
 ipcMain.on("nyaki:open-pricing", () => {
   void shell.openExternal(`${config?.webBase ?? "https://nyaki.kr"}/pricing`);
 });
@@ -774,7 +828,7 @@ ipcMain.on("nyaki:hide", () => {
 
 // ── 앱 ────────────────────────────────────────────────────
 
-// 채팅 사진 중 이 맥에 있는 것 — nyaki-image://local/{id} · nyaki-image://cloud/{id}.
+// 채팅 사진(이 맥에 있는 것) — nyaki-image://local/{id}.
 // 화면은 파일 경로를 모르고, 여기서 history.js가 아는 폴더의 파일로만 이어 준다.
 protocol.registerSchemesAsPrivileged([
   { scheme: "nyaki-image", privileges: { standard: true, secure: true } },
@@ -793,7 +847,8 @@ if (!app.requestSingleInstanceLock()) {
       store: sessionStore,
       openExternal: (url) => shell.openExternal(url),
     });
-    history = createHistory({ dir: path.join(app.getPath("userData"), "history"), apiBase: config.apiBase, auth });
+    history = createHistory({ dir: path.join(app.getPath("userData"), "history") });
+    vocab = createVocab({ apiBase: config.apiBase, auth });
     protocol.handle("nyaki-image", (request) => {
       const url = new URL(request.url);
       const file = history.imageFile(url.hostname, url.pathname.slice(1));

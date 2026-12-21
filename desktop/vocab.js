@@ -1,0 +1,132 @@
+// 냐키 단어장(nyaki.kr과 같은 서버)에 단어 넣기 — 채팅의 "단어장에 추가" 화면에서 쓴다.
+//
+// 웹 단어 추가 폼(web/src/components/word-form.tsx)과 같은 API · 같은 칸이다.
+// - 단어장 목록: GET /v1/word-books(지운 것 빼고, 사용자가 정한 순서)
+// - 카드 사진을 쓸 수 있는지: GET /v1/me/features(card_photos — 프리미엄)
+// - 단어 저장: PUT /v1/word-books/{단어장}/words/{단어}(id는 앱이 정한다 — word-<uuid>)
+// - 카드 사진: upload-url로 받은 주소(R2)에 바로 올리고 PUT /v1/words/{단어}/photo로 붙인다.
+//   단어가 생긴 뒤라야 붙일 수 있다. 사진만 실패하면 단어는 저장된 채로 알려 준다.
+//
+// 바깥(fetch · 로그인)은 받아서 쓴다 — 가짜로 바꿔 시험할 수 있게.
+
+const crypto = require("node:crypto");
+
+/** 칸 길이 한도 — 서버(api/app/vocab/schemas.py) · 웹(web/src/lib/word-limits.ts)과 같다. */
+const WORD_LIMITS = {
+  term: 500,
+  pronunciation: 500,
+  meaning: 2000,
+  example: 2000,
+  exampleMeaning: 2000,
+  description: 5000,
+  tags: 20,
+  tag: 50,
+};
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+function createVocab({ apiBase, auth, fetchImpl = fetch }) {
+  async function api(method, pathname, body) {
+    const token = await auth.getIdToken();
+    if (!token) throw new ApiError(401, "로그인이 끝났어요. 다시 로그인해 주세요.");
+    const response = await fetchImpl(`${apiBase}${pathname}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new ApiError(response.status, typeof data?.detail === "string" ? data.detail : `서버 오류 (${response.status})`);
+    }
+    return response.status === 204 ? null : response.json();
+  }
+
+  /**
+   * 폼을 그릴 것 — { books: [{ id, title }], cardPhotos }.
+   * 사진을 쓸 수 있는지 못 알아내면 잠근다(단어 추가는 그대로 된다).
+   */
+  async function formData() {
+    const [books, features] = await Promise.all([
+      api("GET", "/v1/word-books"),
+      api("GET", "/v1/me/features").catch(() => null),
+    ]);
+    return {
+      books: books.map((book) => ({ id: book.id, title: book.title })),
+      cardPhotos: features?.card_photos === true,
+    };
+  }
+
+  /** 사진을 R2에 올리고 단어에 붙인다. */
+  async function attachPhoto(wordId, photo) {
+    const ticket = await api("POST", `/v1/words/${wordId}/photo/upload-url`, {
+      content_type: "image/jpeg",
+      size: photo.length,
+    });
+    // Content-Type은 서명에 들어 있다 — 받은 값 그대로 보낸다.
+    const put = await fetchImpl(ticket.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": ticket.content_type },
+      body: photo,
+    });
+    if (!put.ok) throw new ApiError(put.status, "사진을 올리지 못했어요.");
+    await api("PUT", `/v1/words/${wordId}/photo`, { key: ticket.key });
+  }
+
+  /**
+   * 단어 하나를 넣는다. fields는 화면에서 고친 칸(검사는 화면과 여기 둘 다).
+   * photo(Buffer, JPEG)가 있으면 카드 사진으로 붙인다.
+   * 돌려주는 것 — { wordId, photoSaved, note? }(note: 사진만 못 붙였을 때 한마디).
+   */
+  async function addWord({ bookId, fields, photo }) {
+    const term = String(fields.term ?? "").trim();
+    const meaning = String(fields.meaning ?? "").trim();
+    if (!term) throw new ApiError(400, "단어를 입력해 주세요.");
+    if (!meaning) throw new ApiError(400, "의미를 입력해 주세요.");
+    const optional = (value) => String(value ?? "").trim() || null;
+    const tags = (Array.isArray(fields.tags) ? fields.tags : [])
+      .map((tag) => String(tag).trim())
+      .filter((tag) => tag.length > 0);
+
+    const id = `word-${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+    await api("PUT", `/v1/word-books/${encodeURIComponent(bookId)}/words/${id}`, {
+      id,
+      word_book_id: bookId,
+      term,
+      meaning,
+      pronunciation: optional(fields.pronunciation),
+      description: optional(fields.description),
+      example: optional(fields.example),
+      example_meaning: optional(fields.exampleMeaning),
+      image_path: null,
+      memorization_status: "unmemorized",
+      is_bookmarked: fields.isBookmarked === true,
+      tags,
+      created_at: now,
+      updated_at: now,
+      is_deleted: false,
+    });
+
+    if (!photo) return { wordId: id, photoSaved: false };
+    try {
+      await attachPhoto(id, photo);
+      return { wordId: id, photoSaved: true };
+    } catch (error) {
+      const reason = error instanceof ApiError && error.status === 403 ? ` ${error.message}` : "";
+      return { wordId: id, photoSaved: false, note: `사진은 붙이지 못했어요.${reason} 단어는 추가했어요.` };
+    }
+  }
+
+  return { formData, addWord };
+}
+
+module.exports = { createVocab, ApiError, WORD_LIMITS };

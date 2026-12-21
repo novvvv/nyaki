@@ -2,8 +2,9 @@
 // 캐릭터를 누르면 채팅 창이 열리고, 한 번 더 누르면 닫힌다. 채팅에서 "화면 읽기"(또는 ⌘⇧2)로
 // 고른 화면은 오른쪽에 사진으로, 냐키는 왼쪽에서 읽은 글자 · 번역을 답으로 보내 준다.
 // 번역 아래 파파고 · DeepL · 구글 아이콘은 원문을 넣은 채로 그 사이트를 연다.
-// 읽은 것은 이 맥에만 남는다. 냐키 답의 "저장"을 누르면 채팅을 덮는 저장 화면이 열리고,
-// 거기서 고르면(사진 넣기 · 무료 사진 장수 안내) 그 한 줄만 클라우드에 올린다(main.js · history.js).
+// 읽은 것은 이 맥에만 남는다. 냐키 답의 "단어장에 추가"를 누르면 채팅을 덮는 폼이 열린다 — 웹 단어
+// 추가 폼과 같은 칸(단어장 · 단어 · 의미 · 발음 · 설명 · 예문 · 예문 뜻 · 사진 · 태그 · 북마크)이고,
+// 원문은 단어, 번역은 의미에 미리 채운다. 넣으면 냐키 단어장(nyaki.kr)에 단어가 생긴다(main.js · vocab.js).
 // 끌면 옮기기. 투명한 자리는 클릭이 뒤 창으로 통과한다.
 // 캐릭터는 냥키(사람 그림, 키 nyaki) 또는 냐키(하얀 고양이, 키 cat, 코드로 그림) — 냐키는 냥체로 말한다. 냐키는
 // 아무것도 안 띄우고 가만히 두면 웅크렸다가 잠들고, 마우스를 올리면 일어선다.
@@ -38,8 +39,6 @@ const FACES = {
 
 /** 처음 안내 · 로그인 소식 말풍선이 저절로 닫히기까지 */
 const HINT_MS = 7000;
-/** 무료 계정이 클라우드에 남기는 사진 수(서버 app/desktop/reads.py FREE_PHOTOS) */
-const FREE_PHOTOS = 10;
 
 // ── 말 ──────────────────────────────────────────────────
 // 냥키(사람, 키 "nyaki")는 "~요", 냐키(하얀 고양이, 키 "cat")는 냥체 — 한다체 끝에 냥을 붙인다
@@ -286,26 +285,22 @@ function copyAction(text) {
 
 // ── 채팅 ─────────────────────────────────────────────────
 // entries — 화면에 그릴 순서(오래된 것부터).
-//   { type: "read", id, createdAt, photo, photoRemoved, status: "reading" | "done" | "failed",
+//   { type: "read", id, createdAt, photo, status: "reading" | "done" | "failed",
 //     text, translation, source, fail?: { kind, message }, note?,
-//     local(이 맥에 남김), saved(클라우드에 저장함), savedPhoto(사진도 클라우드에) }
+//     local(이 맥에 남김), added(단어장에 넣은 것 — [{ bookTitle, term, photo, ... }]) }
 //   { type: "say", text, createdAt } — 저장하지 않는 냐키 말(로그인 소식 등)
 
 /** @type {any[]} */
 let entries = [];
 const chatState = {
   loggedIn: false,
-  /** 클라우드에 남는 사진 수 — 로그인했을 때만(0이면 지금은 사진을 못 받음, null이면 모름) */
-  photoLimit: null,
   loaded: false,
   loading: false,
   /** 이 맥 기록을 못 읽음 */
   error: null,
-  /** 클라우드에 저장한 기록을 못 불러옴(이 맥 기록은 보인다) */
-  cloudError: null,
 };
-/** 저장 화면 — 열려 있으면 { id, withPhoto, saving, error } */
-let saveState = null;
+/** 단어장에 추가 폼 — 열려 있으면 상태(openWordForm 참고), 아니면 null */
+let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
 /** 기록 지우기 — 한 번 더 누르면 지운다. */
@@ -330,20 +325,20 @@ async function loadHistory() {
   chatState.loading = false;
   chatState.loaded = true;
   chatState.loggedIn = Boolean(data.loggedIn);
-  chatState.photoLimit = data.photoLimit ?? null;
   chatState.error = data.error ?? null;
-  chatState.cloudError = data.cloudError ?? null;
   const loaded = (data.items ?? []).map((item) => ({ type: "read", status: "done", ...item }));
   const ids = new Set(loaded.map((entry) => entry.id));
   entries = [...loaded, ...inFlight().filter((entry) => !ids.has(entry.id))];
   renderChat({ toBottom: true });
-  renderSaveSheet();
+  // 로그인 · 로그아웃하고 돌아왔으면 폼 자료(단어장)를 다시 받는다.
+  if (wordForm && !wordForm.loading && wordForm.data?.loggedIn !== chatState.loggedIn) void loadWordForm(wordForm);
+  else renderWordForm();
 }
 
 /** 아직 이 맥에 남기기 전인 것(읽는 중 · 방금 읽음) — 기록을 다시 불러와도 남긴다. */
 function inFlight() {
   return entries.filter(
-    (entry) => entry.type === "read" && (entry.status === "reading" || (entry.status === "done" && !entry.local && !entry.saved)),
+    (entry) => entry.type === "read" && (entry.status === "reading" || (entry.status === "done" && !entry.local)),
   );
 }
 
@@ -356,7 +351,7 @@ function openChat() {
 }
 
 function closeChat() {
-  closeSaveSheet();
+  closeWordForm();
   chat.hidden = true;
   reopenChat = false;
   setMood("normal");
@@ -451,9 +446,7 @@ function photoRow(entry) {
   } else {
     const note = document.createElement("p");
     note.className = "photo-gone";
-    note.textContent = entry.photoRemoved
-      ? `사진은 최근 ${chatState.photoLimit || FREE_PHOTOS}장만 남아요`
-      : "사진 없음";
+    note.textContent = "사진 없음";
     row.append(note);
   }
   return row;
@@ -486,7 +479,7 @@ function actionsRow(actions) {
 
 async function deleteEntry(entry, element) {
   element.disabled = true;
-  const ok = entry.local || entry.saved ? await window.nyaki.deleteRead(entry.id) : true;
+  const ok = entry.local ? await window.nyaki.deleteRead(entry.id) : true;
   if (ok) {
     entries = entries.filter((item) => item !== entry);
     renderChat();
@@ -540,12 +533,14 @@ function readRows(entry) {
       [line ? "원문 복사" : "복사", copyAction(entry.text), true],
       ...(status === "ok" ? [["번역 복사", copyAction(entry.translation.text ?? "")]] : []),
       ...(status === "needs-download" ? [["번역 언어 받기", () => window.nyaki.openTranslationSettings()]] : []),
-      ...(entry.local && !entry.saved ? [["저장", () => openSaveSheet(entry)]] : []),
+      ...(entry.local ? [["단어장에 추가", () => openWordForm(entry)]] : []),
       ["지우기", (element) => void deleteEntry(entry, element)],
     ]),
   );
-  if (entry.saved) {
-    body.push(textBlock(entry.savedPhoto ? "클라우드에 저장함 · 사진 포함" : "클라우드에 저장함", "msg-saved"));
+  for (const added of entry.added ?? []) {
+    const where = added.bookTitle ? `${added.bookTitle}에 추가함` : "단어장에 추가함";
+    const term = added.term ? ` · ${shorten(added.term, 24)}` : "";
+    body.push(textBlock(`${where}${term}${added.photo ? " · 사진 포함" : ""}`, "msg-saved"));
   }
   if (entry.note) body.push(textBlock(entry.note, "msg-note"));
   rows.push(nyakiRow(body));
@@ -571,9 +566,6 @@ function renderNotice() {
   if (chatState.error) {
     text = `기록을 불러오지 못했어요.\n${chatState.error}`;
     actions = [["다시 불러오기", () => void loadHistory(), true]];
-  } else if (chatState.cloudError) {
-    text = `클라우드에 저장한 기록을 불러오지 못했어요.\n${chatState.cloudError}`;
-    actions = [["다시 불러오기", () => void loadHistory(), true]];
   }
   chatNotice.hidden = text === null;
   if (text === null) return;
@@ -585,11 +577,9 @@ function renderHead() {
   chatName.textContent = character === "cat" ? "냐키" : "냥키";
   chatFace.src = FACES[character];
   if (Date.now() < clearArmedUntil) {
-    chatSub.textContent = chatState.loggedIn ? "한 번 더 누르면 저장한 기록까지 지워요" : "한 번 더 누르면 기록을 모두 지워요";
+    chatSub.textContent = "한 번 더 누르면 기록을 모두 지워요";
   } else if (chatState.loading) {
     chatSub.textContent = "기록을 불러오는 중…";
-  } else if (chatState.loggedIn) {
-    chatSub.textContent = "이 맥에 남아요 · 저장한 것만 클라우드에";
   } else {
     chatSub.textContent = "이 맥에만 남아요";
   }
@@ -636,7 +626,7 @@ chatClear.addEventListener("click", async () => {
     return;
   }
   clearArmedUntil = 0;
-  closeSaveSheet();
+  closeWordForm();
   chatClear.disabled = true;
   const ok = await window.nyaki.clearHistory();
   chatClear.disabled = false;
@@ -645,20 +635,100 @@ chatClear.addEventListener("click", async () => {
   renderChat({ toBottom: true });
 });
 
-// ── 저장 화면 ────────────────────────────────────────────
-// 냐키 답의 "저장" → 채팅을 덮는 화면. 무엇이 저장되는지 보여 주고, 사진을 넣을지 고르고,
-// 무료 계정이면 사진은 최근 FREE_PHOTOS장까지라는 것과 요금제를 알려 준다.
-// 로그인 전이면 로그인부터(로그인하면 기록을 다시 불러오면서 이 화면도 다시 그린다).
+// ── 단어장에 추가 ─────────────────────────────────────────
+// 냐키 답의 "단어장에 추가" → 채팅을 덮는 폼. 웹 단어 추가 폼(web/src/components/word-form.tsx)과
+// 같은 칸 · 같은 검사이고, 원문은 단어, 번역은 의미에 미리 채운다(모두 고칠 수 있다). 고른 화면은
+// 카드 사진으로 넣을지 고른다 — 카드 사진은 프리미엄이라 잠긴 계정은 웹처럼 안내만 본다.
+// 서식(굵게 · 형광 · 밑줄)은 아직 없다 — 웹에서 고칠 수 있다.
+// 로그인 전이면 로그인부터(로그인하면 기록을 다시 불러오면서 이 폼도 다시 그린다).
 
-function openSaveSheet(entry) {
-  const hasPhoto = Boolean(entry.photo) && entry.local;
-  saveState = { id: entry.id, withPhoto: hasPhoto && chatState.photoLimit !== 0, saving: false, error: null };
-  renderSaveSheet();
-  saveSheet.querySelector("button.primary")?.focus();
+/** 칸 — [키, 이름, 여러 줄인지, 자리 표시(웹과 같다)] */
+const WORD_FIELDS = [
+  ["term", "단어", true, "cat"],
+  ["meaning", "의미", true, "고양이"],
+  ["pronunciation", "발음", false, "/kæt/"],
+  ["description", "설명", true, "추가 메모"],
+  ["example", "예문", true, "I have a cat."],
+  ["exampleMeaning", "예문 뜻", true, "나는 고양이가 있다."],
+];
+
+/** 일본어 · 중국어 글자(가나 · 한자 · 전각 기호) — 세로쓰기는 줄마다 끊겨 온다. */
+const CJK = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+/** 여러 줄을 한 줄로 — 일본어 글자끼리는 붙이고, 나머지는 띄어 쓴다. */
+function joinLines(text) {
+  return String(text ?? "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .reduce((joined, line) => {
+      if (!joined) return line;
+      const glue = CJK.test(joined.at(-1)) && CJK.test(line[0]) ? "" : " ";
+      return joined + glue + line;
+    }, "");
 }
 
-function closeSaveSheet() {
-  saveState = null;
+function shorten(text, max) {
+  const flat = joinLines(text);
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+function translatedMeaning(entry) {
+  return entry.translation?.status === "ok" ? joinLines(entry.translation.text) : "";
+}
+
+function openWordForm(entry) {
+  wordForm = {
+    id: entry.id,
+    /** 폼 자료(단어장 · 사진 가능 여부 · 한도)를 받는 중 */
+    loading: true,
+    /** { loggedIn, books, cardPhotos, lastBookId, limits, error? } */
+    data: null,
+    bookId: null,
+    fields: {
+      term: joinLines(entry.text),
+      meaning: translatedMeaning(entry),
+      pronunciation: "",
+      description: "",
+      example: "",
+      exampleMeaning: "",
+    },
+    tags: "",
+    isBookmarked: false,
+    withPhoto: Boolean(entry.photo),
+    /** 의미를 손댔는지 — 손대지 않았으면 늦게 온 번역으로 채운다. */
+    meaningTouched: false,
+    saving: false,
+    /** 칸마다 오류 */
+    errors: {},
+    /** 폼 전체 오류(버튼 위) */
+    error: null,
+    /** 그린 칸 — 늦게 온 번역을 다시 그리지 않고 넣으려고 */
+    inputs: {},
+  };
+  renderWordForm();
+  void loadWordForm(wordForm);
+}
+
+async function loadWordForm(state) {
+  state.loading = true;
+  state.error = null;
+  renderWordForm();
+  const data = await window.nyaki
+    .loadWordForm()
+    .catch((error) => ({ loggedIn: chatState.loggedIn, books: [], cardPhotos: false, error: String(error) }));
+  if (wordForm !== state) return;
+  state.loading = false;
+  state.data = data;
+  const books = data.books ?? [];
+  if (!books.some((book) => book.id === state.bookId)) {
+    state.bookId = books.find((book) => book.id === data.lastBookId)?.id ?? books[0]?.id ?? null;
+  }
+  renderWordForm();
+}
+
+function closeWordForm() {
+  wordForm = null;
   saveSheet.hidden = true;
   saveSheet.replaceChildren();
 }
@@ -670,13 +740,88 @@ function sheetText(text, className) {
   return element;
 }
 
-function renderSaveSheet() {
-  if (!saveState) return;
-  const entry = findRead(saveState.id);
-  if (!entry || entry.saved || !entry.local) {
-    closeSaveSheet();
+/** 칸 하나 — 이름 · 입력 · 오류 */
+function formField(label, control, error) {
+  const field = document.createElement("label");
+  field.className = "form-field";
+  const name = document.createElement("span");
+  name.className = "form-label";
+  name.textContent = label;
+  field.append(name, control);
+  if (error) field.append(sheetText(error, "form-error"));
+  return field;
+}
+
+function textControl(multiline, value, placeholder, onInput) {
+  const control = document.createElement(multiline ? "textarea" : "input");
+  control.className = "form-input";
+  if (multiline) control.rows = 2;
+  else control.type = "text";
+  control.value = value;
+  control.placeholder = placeholder;
+  control.disabled = Boolean(wordForm?.saving);
+  control.addEventListener("input", () => onInput(control.value));
+  return control;
+}
+
+/** 사진 칸 — 고른 화면을 카드 사진으로 넣을지. 잠긴 계정은 웹처럼 프리미엄 안내. */
+function photoField(entry, state) {
+  const field = document.createElement("div");
+  field.className = "form-field";
+  const name = document.createElement("span");
+  name.className = "form-label";
+  name.textContent = "사진";
+  field.append(name);
+
+  if (!state.data?.cardPhotos) {
+    const locked = document.createElement("div");
+    locked.className = "form-locked";
+    const top = document.createElement("div");
+    top.className = "form-locked-top";
+    const badge = document.createElement("span");
+    badge.className = "form-badge";
+    badge.textContent = "프리미엄";
+    top.append(badge, sheetText("카드에 사진 넣기", "form-locked-title"));
+    locked.append(
+      top,
+      sheetText("단어마다 사진을 붙여 그림으로 외워요. 곧 프리미엄으로 열려요.", "form-help"),
+      actionsRow([["요금제 보기", () => window.nyaki.openPricing()]]),
+    );
+    field.append(locked);
+    return field;
+  }
+
+  const image = document.createElement("img");
+  image.className = "sheet-photo";
+  image.src = entry.photo;
+  image.alt = "고른 화면";
+  image.draggable = false;
+  image.classList.toggle("off", !state.withPhoto);
+  const check = document.createElement("label");
+  check.className = "sheet-check";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = state.withPhoto;
+  box.disabled = state.saving;
+  box.addEventListener("change", () => {
+    state.withPhoto = box.checked;
+    image.classList.toggle("off", !box.checked);
+  });
+  check.append(box, document.createTextNode("고른 화면을 카드 사진으로"));
+  field.append(image, check, sheetText("카드 앞면과 뒷면에 함께 보여요.", "form-help"));
+  return field;
+}
+
+function renderWordForm() {
+  const state = wordForm;
+  if (!state) return;
+  const entry = findRead(state.id);
+  if (!entry || !entry.local) {
+    closeWordForm();
     return;
   }
+  // 다시 그려도 보던 자리 그대로
+  const scrollTop = saveSheet.querySelector(".sheet-body")?.scrollTop ?? 0;
 
   const head = document.createElement("header");
   head.className = "sheet-head";
@@ -686,116 +831,164 @@ function renderSaveSheet() {
   back.title = "돌아가기";
   back.setAttribute("aria-label", "돌아가기");
   back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>';
-  back.addEventListener("click", closeSaveSheet);
-  const title = sheetText("클라우드에 저장", "sheet-title");
+  back.addEventListener("click", closeWordForm);
+  const title = sheetText("단어장에 추가", "sheet-title");
   title.id = "save-title";
   head.append(back, title);
-
-  // 무엇이 저장되는지 — 사진 · 원문 · 번역
-  const preview = document.createElement("div");
-  preview.className = "sheet-preview";
-  const hasPhoto = Boolean(entry.photo);
-  if (hasPhoto) {
-    const image = document.createElement("img");
-    image.className = "sheet-photo";
-    image.src = entry.photo;
-    image.alt = "고른 화면";
-    image.draggable = false;
-    image.classList.toggle("off", !saveState.withPhoto);
-    preview.append(image);
-  }
-  preview.append(sheetText(entry.text, "sheet-original"));
-  const translation = entry.translation?.status === "ok" ? entry.translation.text : null;
-  if (translation) preview.append(sheetText(translation, "sheet-translation"));
-  else if (entry.translation?.status === "pending") {
-    preview.append(sheetText("번역이 끝나면 같이 저장돼요.", "sheet-translation muted"));
-  }
 
   const body = document.createElement("div");
   body.className = "sheet-body";
   const foot = document.createElement("footer");
   foot.className = "sheet-foot";
-  const cancel = button("취소", closeSaveSheet);
+  const cancel = button("취소", closeWordForm);
+  state.inputs = {};
+  const books = state.data?.books ?? [];
 
-  if (!chatState.loggedIn) {
-    body.append(
-      preview,
-      sheetText("클라우드에 저장하려면 웹 냐키 계정으로 로그인해 주세요.\n저장한 기록은 로그인한 다른 맥에서도 볼 수 있어요.", "sheet-text"),
-    );
+  if (state.loading || !state.data) {
+    body.append(sheetText("단어장을 불러오는 중…", "sheet-text"));
+    foot.append(cancel);
+  } else if (!state.data.loggedIn) {
+    body.append(sheetText("단어장에 추가하려면 웹 냐키 계정으로 로그인해 주세요.", "sheet-text"));
     foot.append(cancel, button("로그인", () => window.nyaki.login(), true));
+  } else if (state.data.error) {
+    body.append(sheetText(`단어장을 불러오지 못했어요.\n${state.data.error}`, "sheet-text"));
+    foot.append(cancel, button("다시 불러오기", () => void loadWordForm(state), true));
+  } else if (books.length === 0) {
+    body.append(sheetText("단어장이 없어요.\nnyaki.kr에서 단어장을 먼저 만들어 주세요.", "sheet-text"));
+    foot.append(cancel, button("nyaki.kr 열기", () => window.nyaki.openWordBooks(), true));
   } else {
-    body.append(preview);
-    if (hasPhoto && chatState.photoLimit !== 0) {
-      const check = document.createElement("label");
-      check.className = "sheet-check";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = saveState.withPhoto;
-      box.disabled = saveState.saving;
-      box.addEventListener("change", () => {
-        saveState.withPhoto = box.checked;
-        renderSaveSheet();
+    const select = document.createElement("select");
+    select.className = "form-input";
+    select.disabled = state.saving;
+    for (const book of books) {
+      const option = document.createElement("option");
+      option.value = book.id;
+      option.textContent = book.title;
+      option.selected = book.id === state.bookId;
+      select.append(option);
+    }
+    select.addEventListener("change", () => {
+      state.bookId = select.value;
+    });
+    body.append(formField("단어장", select, state.errors.book));
+
+    for (const [key, label, multiline, placeholder] of WORD_FIELDS) {
+      const control = textControl(multiline, state.fields[key], placeholder, (value) => {
+        state.fields[key] = value;
+        if (key === "meaning") state.meaningTouched = true;
       });
-      check.append(box, document.createTextNode("고른 화면 사진도 저장"));
-      body.append(check);
+      state.inputs[key] = control;
+      body.append(formField(label, control, state.errors[key]));
     }
-    if (chatState.photoLimit === 0) {
-      body.append(sheetText("지금은 사진을 저장할 수 없어서 글자와 번역만 저장돼요.", "sheet-text"));
-    } else if (chatState.photoLimit !== null && chatState.photoLimit <= FREE_PHOTOS) {
-      const notice = document.createElement("div");
-      notice.className = "sheet-notice";
-      notice.append(
-        sheetText(
-          `무료 계정은 사진을 최근 ${chatState.photoLimit}장까지 클라우드에 남겨요. 그보다 오래된 사진은 지워지고, 읽은 글자와 번역은 그대로 남아요.`,
-          "sheet-notice-text",
-        ),
-        actionsRow([["요금제 보기", () => window.nyaki.openPricing(), true]]),
-      );
-      body.append(notice);
-    } else if (chatState.photoLimit !== null) {
-      body.append(sheetText(`사진은 최근 ${chatState.photoLimit}장까지 클라우드에 남아요.`, "sheet-text"));
-    }
-    const save = button(saveState.saving ? "저장하는 중…" : "저장", () => void submitSave(), true);
-    save.disabled = saveState.saving;
-    foot.append(cancel, save);
+
+    if (entry.photo) body.append(photoField(entry, state));
+
+    const tags = textControl(false, state.tags, "N3, 조사 (쉼표로 구분)", (value) => {
+      state.tags = value;
+    });
+    body.append(formField("태그", tags, state.errors.tags));
+
+    const bookmark = document.createElement("label");
+    bookmark.className = "sheet-check";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = state.isBookmarked;
+    box.disabled = state.saving;
+    box.addEventListener("change", () => {
+      state.isBookmarked = box.checked;
+    });
+    bookmark.append(box, document.createTextNode("북마크"));
+    body.append(bookmark);
+
+    const label = state.saving ? (state.withPhoto && state.data?.cardPhotos ? "올리는 중…" : "추가하는 중…") : "추가";
+    const add = button(label, () => void submitWordForm(), true);
+    add.disabled = state.saving;
+    foot.append(cancel, add);
   }
 
-  // 오류는 버튼 바로 위 — 고를 것이 길어 스크롤돼도 보이게.
-  const error = saveState.error ? [sheetText(saveState.error, "sheet-error")] : [];
+  // 오류는 버튼 바로 위 — 칸이 길어 스크롤돼도 보이게.
+  const error = state.error ? [sheetText(state.error, "sheet-error")] : [];
   saveSheet.replaceChildren(head, body, ...error, foot);
   saveSheet.hidden = false;
+  body.scrollTop = scrollTop;
 }
 
-async function submitSave() {
-  if (!saveState || saveState.saving) return;
-  const state = saveState;
-  state.saving = true;
+function splitTags(text) {
+  return text
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0);
+}
+
+/** 웹 폼과 같은 검사 — 단어 · 의미는 꼭, 칸마다 길이 한도, 태그 수 · 길이. */
+function validateWordForm(state) {
+  const limits = state.data?.limits ?? {};
+  const errors = {};
+  if (!state.bookId) errors.book = "단어장을 골라 주세요";
+  if (!state.fields.term.trim()) errors.term = "단어를 입력해 주세요";
+  if (!state.fields.meaning.trim()) errors.meaning = "의미를 입력해 주세요";
+  for (const [key] of WORD_FIELDS) {
+    const limit = limits[key];
+    if (!errors[key] && limit && state.fields[key].trim().length > limit) {
+      errors[key] = `${limit}자까지 넣을 수 있어요`;
+    }
+  }
+  const tags = splitTags(state.tags);
+  if (limits.tags && tags.length > limits.tags) errors.tags = `태그는 ${limits.tags}개까지 넣을 수 있어요`;
+  else if (limits.tag && tags.some((tag) => tag.length > limits.tag)) errors.tags = `태그 하나는 ${limits.tag}자까지예요`;
+  state.errors = errors;
+  return Object.keys(errors).length === 0;
+}
+
+async function submitWordForm() {
+  const state = wordForm;
+  if (!state || state.saving || state.loading) return;
   state.error = null;
-  renderSaveSheet();
+  if (!validateWordForm(state)) {
+    renderWordForm();
+    saveSheet.querySelector(".form-error")?.closest(".form-field")?.scrollIntoView({ block: "center" });
+    return;
+  }
+  state.saving = true;
+  renderWordForm();
+  const book = (state.data?.books ?? []).find((item) => item.id === state.bookId);
   const result = await window.nyaki
-    .saveRead(state.id, state.withPhoto)
+    .addWord(state.id, {
+      bookId: state.bookId,
+      bookTitle: book?.title ?? "",
+      fields: { ...state.fields, tags: splitTags(state.tags), isBookmarked: state.isBookmarked },
+      withPhoto: state.withPhoto && Boolean(state.data?.cardPhotos),
+    })
     .catch((error) => ({ ok: false, error: String(error) }));
-  // 그동안 닫았거나 다른 줄을 열었으면 화면은 건드리지 않는다.
+  // 그동안 닫았거나 다른 줄을 열었으면 폼은 건드리지 않는다.
   const entry = findRead(state.id);
   if (result.ok && entry) {
-    entry.saved = true;
-    entry.savedPhoto = Boolean(result.item?.savedPhoto);
-    entry.photoRemoved = false;
+    entry.added = result.added ?? [...(entry.added ?? []), { bookTitle: book?.title ?? "", term: state.fields.term }];
     entry.note = result.note ?? null;
   }
-  if (saveState !== state) {
+  if (wordForm !== state) {
     if (result.ok) renderChat();
     return;
   }
   if (result.ok) {
-    closeSaveSheet();
+    closeWordForm();
     setMood("happy");
     renderChat();
     return;
   }
   state.saving = false;
-  state.error = result.error || "저장하지 못했어요. 잠시 뒤에 다시 해 주세요.";
-  renderSaveSheet();
+  state.error = result.error || "단어를 추가하지 못했어요. 잠시 뒤에 다시 해 주세요.";
+  renderWordForm();
+}
+
+/** 폼을 연 뒤에 번역이 오면 — 의미를 손대지 않았고 비어 있으면 채운다. */
+function fillMeaningFromTranslation(entry) {
+  const state = wordForm;
+  if (!state || state.id !== entry.id || state.meaningTouched || state.fields.meaning.trim()) return;
+  const meaning = translatedMeaning(entry);
+  if (!meaning) return;
+  state.fields.meaning = meaning;
+  if (state.inputs.meaning) state.inputs.meaning.value = meaning;
 }
 
 // ── main이 보내는 상태 ─────────────────────────────────────
@@ -822,7 +1015,7 @@ function render(state) {
       // 고르는 동안 치운다(골라 놓은 영역에 찍히지 않게). 끝나면 다시 연다.
       setMood("fighting");
       hideBubble();
-      closeSaveSheet();
+      closeWordForm();
       reopenChat = reopenChat || !chat.hidden;
       chat.hidden = true;
       break;
@@ -840,11 +1033,9 @@ function render(state) {
         id: state.id,
         createdAt: state.createdAt,
         photo: state.photo,
-        photoRemoved: false,
         status: "reading",
         local: false,
-        saved: false,
-        savedPhoto: false,
+        added: [],
       });
       if (chat.hidden) openChat();
       else renderChat({ toBottom: true });
@@ -862,6 +1053,7 @@ function render(state) {
       if (!entry) break;
       entry.translation = state.translation;
       entry.source = state.translation?.source ?? entry.source ?? null;
+      fillMeaningFromTranslation(entry);
       if (!chat.hidden) renderChat();
       break;
     }
@@ -896,15 +1088,14 @@ function render(state) {
       break;
     }
     case "history-changed":
-      // 로그인 · 로그아웃 — 저장 화면이 열려 있으면 다시 불러온 뒤 다시 그린다.
+      // 로그인 · 로그아웃 — 단어장에 추가 폼이 열려 있으면 다시 불러온 뒤 다시 그린다.
       chatState.loaded = false;
       chatState.loggedIn = false;
-      chatState.photoLimit = null;
       chatState.error = null;
-      chatState.cloudError = null;
       entries = inFlight();
+      if (wordForm) wordForm.data = null;
       if (!chat.hidden) void loadHistory();
-      else closeSaveSheet();
+      else closeWordForm();
       break;
     // ── 웹 냐키 계정 로그인(main.js startLogin) ──
     case "login-waiting":
@@ -1013,7 +1204,7 @@ for (const character_ of [figure, cat]) {
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (saveState) closeSaveSheet();
+  if (wordForm) closeWordForm();
   else if (!chat.hidden) closeChat();
   else hideBubble();
 });

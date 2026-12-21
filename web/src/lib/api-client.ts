@@ -85,6 +85,17 @@ function toWord(value: ApiWord): Word {
   };
 }
 
+/** 서버가 실패로 답한 요청. status로 다시 보내도 될지 가른다(채점 보내기). */
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function request<T>(
   path: string,
   token: string,
@@ -107,7 +118,7 @@ async function request<T>(
         : response.status === 422
           ? "입력한 내용이 너무 길거나 형식이 맞지 않아요."
           : null;
-    throw new Error(detail ?? "서버 요청에 실패했습니다.");
+    throw new ApiError(detail ?? "서버 요청에 실패했습니다.", response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

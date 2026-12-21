@@ -12,14 +12,11 @@ import { PrimaryButton, SubtleButton } from "@/components/ui";
 import {
   fetchDueCounts,
   fetchDueWords,
-  pushGrades,
-  pushGradesBeacon,
   setClozeNoteBookmark,
   type ClozeSegment,
   type DueCard,
   type DueCounts,
   type ReviewGrade,
-  type ReviewGradeItem,
 } from "@/lib/api-client";
 import {
   BLANK_FILL,
@@ -28,6 +25,7 @@ import {
   type TableRow,
 } from "@/lib/cloze";
 import { useAppMode } from "@/lib/app-mode";
+import { recordGrade, sendGrades } from "@/lib/grade-outbox";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { formatDelay, loadShowDelays, loadSkin, shuffled } from "@/lib/review";
 import { useSiteSkin } from "@/lib/site-skin";
@@ -541,7 +539,7 @@ function saveKey(card: DueCard): string {
 
 /**
  * 단축키 표시 — 마우스 · 트랙패드가 있는 화면에서만 보인다. 이미 있는 단축키
- * (스페이스 · 엔터로 뒤집기, ← 모름, → 외움)를 알려 줄 뿐이다. 읽기 프로그램에는
+ * (스페이스 · 엔터로 뒤집기)를 알려 줄 뿐이다. 읽기 프로그램에는
  * 버튼 이름만 읽히게 숨긴다.
  */
 function Keycap({ children }: { children: React.ReactNode }) {
@@ -594,7 +592,9 @@ function AppTestHeader({
 }
 
 export default function ReviewPage() {
-  const { getToken } = useAuth();
+  const { getToken, user } = useAuth();
+  // 채점은 계정마다 따로 적어 둔다(grade-outbox).
+  const owner = user?.uid;
   const { wordBooks, folders, updateWord } = useVocab();
 
   const [phase, setPhase] = useState<Phase>("setup");
@@ -641,12 +641,6 @@ export default function ReviewPage() {
   const [selectedBookIds, setSelectedBookIds] = useState<string[] | undefined>(
     () => loadSelection() ?? undefined,
   );
-
-  // 채점 결과는 세션이 끝날 때 한 번에 보낸다. 카드마다 보내면 30장에 30요청이
-  // 되고, 매번 단어 전체를 재전송하게 된다. docs/ARCHITECTURE.md §4.5.
-  // 화면을 다시 그리게 할 값이 아니라서 ref에 둔다.
-  const pending = useRef<ReviewGradeItem[]>([]);
-  const sent = useRef(false);
 
   const current = queue[index];
   // 고양이 표정 — 외움이면 happy, 모름이면 angry, 잠깐 뒤 normal로 돌아온다.
@@ -717,30 +711,26 @@ export default function ReviewPage() {
   const countValue =
     countText !== null && Number.isNaN(parsed) ? countText : String(size);
 
-  const flush = useCallback(async () => {
-    if (sent.current || pending.current.length === 0) return;
-    sent.current = true;
-    try {
-      const token = await getToken();
-      if (token) await pushGrades(token, pending.current);
-    } catch {
-      // 실패해도 세션 요약은 보여준다. 다음 세션에서 다시 보낼 방법은 아직 없다.
-      sent.current = false;
-    }
-  }, [getToken]);
+  // 지난번에 못 보낸 채점이 있으면 테스트 화면을 열 때 보낸다.
+  useEffect(() => {
+    if (owner) void sendGrades(owner, getToken);
+  }, [owner, getToken]);
 
   const grade = useCallback(
     (value: ReviewGrade) => {
       const card = queue[index];
       if (!card) return;
 
-      pending.current.push({
-        id: crypto.randomUUID(),
-        wordId: card.word?.id ?? card.cloze?.noteId ?? card.id,
-        cardId: card.id,
-        grade: value,
-        reviewedAt: new Date().toISOString(),
-      });
+      // 1장마다 바로 보낸다 — 먼저 브라우저에 적어 두고 보내서, 도중에 다른 화면으로 가거나
+      // 보내다 실패해도 채점이 사라지지 않는다. docs/ARCHITECTURE.md §4.5.
+      if (owner)
+        void recordGrade(owner, getToken, {
+          id: crypto.randomUUID(),
+          wordId: card.word?.id ?? card.cloze?.noteId ?? card.id,
+          cardId: card.id,
+          grade: value,
+          reviewedAt: new Date().toISOString(),
+        });
 
       setResult((prev) => ({ ...prev, [value]: prev[value] + 1 }));
       setFlipped(false);
@@ -757,48 +747,27 @@ export default function ReviewPage() {
       const next = index + 1;
       if (next >= queue.length) {
         setPhase("done");
-        void flush();
       } else {
         setIndex(next);
       }
     },
-    [flush, index, queue],
+    [getToken, index, owner, queue],
   );
 
   useEffect(() => {
     if (phase !== "session") return;
 
     function onKeyDown(event: KeyboardEvent) {
+      // 채점은 버튼으로만 한다 — 방향키로 넘기던 것은 뺐다.
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
         setFlipped((prev) => !prev);
-      } else if (event.key === "ArrowLeft") {
-        grade("again");
-      } else if (event.key === "ArrowRight") {
-        grade("good");
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, grade]);
-
-  // 세션 도중 탭을 닫으면 메모리에 쌓인 채점이 통째로 날아간다.
-  // keepalive로 마지막에 한 번 더 보낸다 — 중복은 서버가 id로 걸러낸다.
-  useEffect(() => {
-    if (phase !== "session") return;
-
-    function onHide() {
-      if (document.visibilityState !== "hidden") return;
-      if (sent.current || pending.current.length === 0) return;
-      void getToken().then((token) => {
-        if (token) pushGradesBeacon(token, pending.current);
-      });
-    }
-
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [phase, getToken]);
+  }, [phase]);
 
   // 시작 화면에 들어올 때마다 due 목록을 받는다. 세션을 마치고 "다시 하기"로
   // 돌아오면 방금 채점한 결과가 반영된 목록을 다시 받게 된다.
@@ -885,8 +854,6 @@ export default function ReviewPage() {
   function start() {
     if (!due || size < 1 || loading) return;
 
-    pending.current = [];
-    sent.current = false;
     // 무엇을 낼지는 항상 오래 밀린 순으로 고른다 — 섞는 것은 그 안의 순서뿐이다.
     const chosen = picked.slice(0, size);
     setQueue(shuffle ? shuffled(chosen) : chosen);
@@ -900,7 +867,6 @@ export default function ReviewPage() {
 
   function stop() {
     setPhase("done");
-    void flush();
   }
 
   function isSaved(card: DueCard): boolean {
@@ -1145,7 +1111,6 @@ export default function ReviewPage() {
                   className="inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-lg border border-ink text-base font-medium text-ink transition-colors hover:bg-subtle"
                 >
                   모름
-                  <Keycap>←</Keycap>
                 </button>
                 <button
                   type="button"
@@ -1154,7 +1119,6 @@ export default function ReviewPage() {
                 >
                   <CatEarsMark />
                   외움
-                  <Keycap>→</Keycap>
                 </button>
               </div>
             </div>

@@ -32,7 +32,7 @@ vi.mock("@/lib/api-client", () => ({
 }));
 
 vi.mock("@/components/auth-provider", () => ({
-  useAuth: () => ({ getToken: async () => "test-token" }),
+  useAuth: () => ({ getToken: async () => "test-token", user: { uid: "u1" } }),
 }));
 
 // 폴더 묶음 테스트가 바꿔 끼운다. 기본은 폴더 없이 단어장 둘.
@@ -142,22 +142,63 @@ describe("복습 세션", () => {
     expect(await screen.findByText("테스트 완료")).toBeInTheDocument();
   });
 
-  it("채점 결과는 세션이 끝날 때 한 번에 보낸다", async () => {
+  it("채점은 1장마다 바로 보낸다 — 도중에 다른 화면으로 가도 푼 만큼은 남는다", async () => {
     const user = userEvent.setup();
     await startSession(user);
 
     await user.click(screen.getByRole("button", { name: "외움" }));
-    expect(pushGrades).not.toHaveBeenCalled(); // 카드마다 보내지 않는다
+    // 세션이 끝나기 전에 벌써 갔다.
+    await waitFor(() => expect(pushGrades).toHaveBeenCalledOnce());
+    expect(pushGrades.mock.calls[0][1].map((g: { grade: string }) => g.grade)).toEqual([
+      "good",
+    ]);
 
     await user.click(screen.getByRole("button", { name: "모름" }));
-
-    await waitFor(() => expect(pushGrades).toHaveBeenCalledOnce());
-    const [, grades] = pushGrades.mock.calls[0];
-    expect(grades).toHaveLength(2);
-    expect(grades.map((g: { grade: string }) => g.grade)).toEqual([
-      "good",
+    await waitFor(() => expect(pushGrades).toHaveBeenCalledTimes(2));
+    expect(pushGrades.mock.calls[1][1].map((g: { grade: string }) => g.grade)).toEqual([
       "again",
     ]);
+    // 서버가 받았으니 적어 둔 것은 지운다.
+    expect(window.localStorage.getItem("nyaki.pendingGrades.u1")).toBeNull();
+  });
+
+  it("보내지 못한 채점은 적어 두었다가 테스트 화면을 다시 열면 보낸다", async () => {
+    pushGrades.mockRejectedValueOnce(new Error("network"));
+    const user = userEvent.setup();
+    await startSession(user);
+
+    await user.click(screen.getByRole("button", { name: "외움" }));
+    await waitFor(() => expect(pushGrades).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(
+        JSON.parse(window.localStorage.getItem("nyaki.pendingGrades.u1") ?? "[]"),
+      ).toHaveLength(1),
+    );
+    const sentFirst = pushGrades.mock.calls[0][1][0].id;
+
+    // 다른 화면에 갔다가 테스트 화면으로 돌아온다.
+    cleanup();
+    const { default: ReviewPage } = await import("./page");
+    render(<ReviewPage />);
+
+    await waitFor(() => expect(pushGrades).toHaveBeenCalledTimes(2));
+    expect(pushGrades.mock.calls[1][1].map((g: { id: string }) => g.id)).toEqual([
+      sentFirst,
+    ]);
+    await waitFor(() =>
+      expect(window.localStorage.getItem("nyaki.pendingGrades.u1")).toBeNull(),
+    );
+  });
+
+  it("방향키로는 채점하지 않는다 — 버튼으로만", async () => {
+    const user = userEvent.setup();
+    await startSession(user);
+
+    await user.keyboard("{ArrowRight}");
+    await user.keyboard("{ArrowLeft}");
+
+    expect(screen.getByText("0 / 2")).toBeInTheDocument();
+    expect(pushGrades).not.toHaveBeenCalled();
   });
 
   it("예상 간격은 기본으로 감춘다 — 답 대신 간격을 보고 고르게 된다", async () => {
@@ -182,7 +223,6 @@ describe("복습 세션", () => {
     const user = userEvent.setup();
     await startSession(user);
 
-    await user.click(screen.getByRole("button", { name: "외움" }));
     await user.click(screen.getByRole("button", { name: "외움" }));
 
     await waitFor(() => expect(pushGrades).toHaveBeenCalledOnce());

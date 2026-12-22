@@ -17,7 +17,7 @@ const chatList = document.getElementById("chat-list");
 const chatNotice = document.getElementById("chat-notice");
 const chatName = document.getElementById("chat-name");
 const chatSub = document.getElementById("chat-sub");
-const chatPrompt = document.getElementById("chat-prompt");
+const chatLocked = document.getElementById("chat-locked");
 const chatFace = chat.querySelector(".chat-face img");
 const chatClear = document.getElementById("chat-clear");
 const saveSheet = document.getElementById("save-sheet");
@@ -51,7 +51,7 @@ const LINES = {
     hint: (key) => `저를 누르면 채팅이 열려요.\n${key}를 누르면 바로 화면 글자를 읽어 드릴게요.`,
     greetingTitle: "무엇을 읽어 드릴까요?",
     greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
-    prompt: "읽을 곳을 골라 주세요",
+    chatLocked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
     keptHere: "기록은 이 맥에만 남겨 둘게요",
     loadingHistory: "기록을 불러오는 중이에요…",
     clearArmed: "한 번 더 누르면 기록을 다 지울게요",
@@ -99,7 +99,7 @@ const LINES = {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
     greetingTitle: "뭘 읽어 줄까냥?",
     greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
-    prompt: "읽을 곳을 골라 달라냥",
+    chatLocked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
     keptHere: "기록은 이 맥에만 남는다냥",
     loadingHistory: "기록을 불러오는 중이다냥…",
     clearArmed: "한 번 더 누르면 기록을 다 지운다냥",
@@ -656,7 +656,7 @@ function renderHead() {
   } else {
     chatSub.textContent = say.keptHere;
   }
-  chatPrompt.textContent = say.prompt;
+  chatLocked.textContent = say.chatLocked;
   chatClear.classList.toggle("armed", Date.now() < clearArmedUntil);
 }
 

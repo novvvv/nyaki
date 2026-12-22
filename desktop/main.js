@@ -448,9 +448,10 @@ function updateTrayMenu() {
 }
 
 function createTray() {
-  // 메뉴 막대 아이콘 — 웃는 고양이 얼굴(assets/tray). 이름이 Template로 끝나는 검은 그림이라
-  // 맥이 막대 색(밝음 · 어두움)에 맞춰 칠한다. 레티나에서는 catTemplate@2x.png(눈 · 코 · 입),
-  // 1배 모니터에서는 catTemplate.png(작아서 입을 빼고 눈을 굵게)를 알아서 고른다.
+  // 메뉴 막대 아이콘 — 오른쪽 아래 고양이와 같은 모양으로 서 있는 옆모습(assets/tray, 원본 cat.svg).
+  // 이름이 Template로 끝나는 검은 그림이라 맥이 막대 색(밝음 · 어두움)에 맞춰 칠하고, 눈 · 입은
+  // 뚫어 둔다. 레티나에서는 catTemplate@2x.png(눈 · 입), 1배 모니터에서는 catTemplate.png
+  // (작아서 입을 빼고 눈을 키움)를 알아서 고른다.
   const icon = nativeImage.createFromPath(path.join(__dirname, "assets", "tray", "catTemplate.png"));
   icon.setTemplateImage(true);
   tray = new Tray(icon);

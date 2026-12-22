@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fbf1f1" /><stop offset="1" stop-color="#eccfd1" />
+  </linearGradient>
+  <linearGradient id="cat-shade" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="116">
+    <stop offset="0" stop-color="#fdfeff" /><stop offset="0.78" stop-color="#f9fafd" /><stop offset="1" stop-color="#e9edf4" />
+  </linearGradient>
+  <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+    <feDropShadow dx="0" dy="0" stdDeviation="0.35" flood-color="#262a3a" flood-opacity="0.55" />
+    <feDropShadow dx="0" dy="2.2" stdDeviation="2.4" flood-color="#5a3a44" flood-opacity="0.18" />
+  </filter>
+  <filter id="soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
+  <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185" /></clipPath>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" />
+<g clip-path="url(#tile)">
+  <ellipse cx="520" cy="792.2" rx="270" ry="22" fill="#8a5a66" opacity="0.22" filter="url(#soft)" />
+</g>
+<g transform="translate(154.2 257.8) scale(4.5)" filter="url(#lift)">
+  <path d="M116 56 C 133 55, 145 45, 142 28" fill="none" stroke="url(#cat-shade)" stroke-width="13" stroke-linecap="round" /><path d="M40 31 C 58 27, 66 36, 80 40 C 96 44, 112 41, 124 44.5 C 135 47.5, 140 57, 139 70 C 138.5 82, 136 90, 136 98 L 136 110 C 136 114, 134 116, 130 116 L 128.5 116 C 124.5 116, 123 114, 123 110 L 123 106 C 123 102.5, 120.5 101, 117.5 101 C 114.5 101, 112 102.5, 112 106 L 112 110 C 112 114, 110 116, 106 116 L 102 116 C 98 116, 96 114, 96 110 L 96 100 C 96 96, 92 94, 86 94 L 76 94 C 71 94, 68 96, 68 100 L 68 110 C 68 114, 66 116, 62 116 L 61.5 116 C 57.5 116, 56 114, 56 110 L 56 106 C 56 103, 54.5 102, 53 102 C 51.5 102, 50 103, 50 106 L 50 110 C 50 114, 48 116, 44 116 L 41.5 116 C 37.5 116, 36 114, 36 110 L 36 96 C 36 86, 33 77, 27 70.5 Z" fill="url(#cat-shade)" stroke="url(#cat-shade)" stroke-width="2" stroke-linejoin="round" /><path d="M19 35 L 22.9 20.1 Q 24 16 27.3 18.6 L 40 29 Z" fill="url(#cat-shade)" stroke="url(#cat-shade)" stroke-width="2" stroke-linejoin="round" /><path d="M44 29.5 L 54.4 16.8 Q 57 13.5 58 17.6 L 63 38.5 Z" fill="url(#cat-shade)" stroke="url(#cat-shade)" stroke-width="2" stroke-linejoin="round" /><path d="M10 51 C 10 36, 22 26.5, 38 26.5 C 55 26.5, 68 36, 68 50 C 68 64, 56 72.5, 38 72.5 C 20 72.5, 10 65, 10 51 Z" fill="url(#cat-shade)" stroke="url(#cat-shade)" stroke-width="2" stroke-linejoin="round" />
+  <ellipse cx="17.5" cy="52" rx="2.3" ry="2.6" fill="#2b2d3a" />
+  <ellipse cx="30" cy="53" rx="2.3" ry="2.6" fill="#2b2d3a" />
+  <path d="M20.3 57 Q22 59.4 23.7 57 Q25.4 59.4 27.1 57" fill="none" stroke="#2b2d3a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+</svg>

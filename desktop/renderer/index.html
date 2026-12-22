@@ -34,18 +34,22 @@
       </header>
       <div id="chat-notice" class="chat-notice" hidden></div>
       <ol id="chat-list" class="chat-list" aria-live="polite"></ol>
-      <!-- 아래 — 채팅 앱의 입력 칸 모양. 칸 전체가 버튼이고, 누르면 읽을 곳 고르기. 안내 문장은
-           캐릭터 말투로 renderer.js가 채운다. -->
+      <!-- 아래 — 채팅 앱의 입력 칸 모양. 위는 잠긴 채팅 칸(나중에 냐키와 대화 — Pro 플랜부터),
+           아래 줄 오른쪽 "캡처" 버튼을 누르면 읽을 곳 고르기. 문장은 캐릭터 말투로 renderer.js가 채운다. -->
       <footer class="chat-foot">
-        <button id="chat-read" class="composer" type="button" aria-label="화면 읽기">
-          <span id="chat-prompt" class="composer-text"></span>
-          <span class="composer-row">
+        <div class="composer">
+          <p class="composer-lock">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>
+            <span id="chat-locked"></span>
+          </p>
+          <div class="composer-row">
             <kbd id="chat-shortcut">⌘⇧2</kbd>
-            <span class="composer-go" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /></svg>
-            </span>
-          </span>
-        </button>
+            <button id="chat-read" class="composer-go" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /></svg>
+              <span>캡처</span>
+            </button>
+          </div>
+        </div>
       </footer>
       <!-- 단어장에 추가 — 냐키 답의 "단어장에 추가"를 누르면 채팅을 덮는 화면(웹 단어 추가 폼과 같은 칸).
            내용은 renderer.js가 채운다. -->

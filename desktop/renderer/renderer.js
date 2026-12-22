@@ -481,9 +481,12 @@ function translatorRow(entry) {
 }
 
 /** 내가 보낸 사진 — 오른쪽. 사진이 없으면 짧은 안내. */
+/** 내 메시지 — 오른쪽 회색 말풍선에 고른 화면과 "이 부분 읽어 줘"(채팅 앱의 내 말처럼). */
 function photoRow(entry) {
   const row = document.createElement("li");
   row.className = "row me";
+  const bubble = document.createElement("div");
+  bubble.className = "me-bubble";
   if (entry.photo) {
     const image = document.createElement("img");
     image.className = "photo";
@@ -494,13 +497,12 @@ function photoRow(entry) {
     image.addEventListener("load", () => {
       if (stickToBottom) chatList.scrollTop = chatList.scrollHeight;
     });
-    row.append(image);
+    bubble.append(image);
   } else {
-    const note = document.createElement("p");
-    note.className = "photo-gone";
-    note.textContent = "사진 없음";
-    row.append(note);
+    bubble.append(textBlock("사진 없음", "photo-gone"));
   }
+  bubble.append(textBlock("이 부분 읽어 줘", "me-text"));
+  row.append(bubble);
   return row;
 }
 

@@ -411,15 +411,24 @@ function toggleWindow() {
   updateTrayMenu();
 }
 
-// 단어 추가 — 캡처 없이 단어장에 추가 폼을 빈 칸으로 연다(채팅 아래 칸의 "단어"와 같다).
-// 숨겨 뒀으면 다시 띄우고, 바로 쓸 수 있게 앞으로 가져온다.
-function openAddWord() {
+// 메뉴 막대에서 채팅 화면을 열 때 — 숨겨 뒀으면 다시 띄우고, 바로 쓸 수 있게 앞으로 가져온다.
+function showForMenu(kind) {
   if (!win) return;
   if (!win.isVisible()) win.show();
   app.focus({ steal: true });
   win.focus();
   updateTrayMenu();
-  send({ kind: "add-word" });
+  send({ kind });
+}
+
+// 단어 추가 — 캡처 없이 단어장에 추가 폼을 빈 칸으로 연다(채팅 아래 칸의 "단어"와 같다).
+function openAddWord() {
+  showForMenu("add-word");
+}
+
+// 설정 — 채팅 머리말의 톱니와 같다.
+function openSettings() {
+  showForMenu("open-settings");
 }
 
 function updateTrayMenu() {
@@ -451,6 +460,10 @@ function updateTrayMenu() {
       {
         label: "오른쪽 아래로 돌려놓기",
         click: goHome,
+      },
+      {
+        label: "설정…",
+        click: openSettings,
       },
       { type: "separator" },
       ...accountMenu(),
@@ -933,9 +946,25 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
   }
 });
 
-// 단어장에 추가 화면에서 로그인 — 메뉴 막대의 로그인과 같다.
+// 단어장에 추가 · 설정 화면에서 로그인 — 메뉴 막대의 로그인과 같다.
 ipcMain.on("nyaki:login", () => {
   if (!auth?.account() && !auth?.isWaiting()) void startLogin();
+});
+
+// 설정 화면의 계정 — { status: "in" | "waiting" | "out", email? }.
+ipcMain.handle("nyaki:account", () => {
+  const account = auth?.account();
+  if (account) return { status: "in", email: account.email || account.name || "" };
+  if (auth?.isWaiting()) return { status: "waiting" };
+  return { status: "out" };
+});
+
+ipcMain.on("nyaki:logout", () => {
+  if (auth?.account()) logout();
+});
+
+ipcMain.on("nyaki:cancel-login", () => {
+  if (auth?.isWaiting()) auth.cancel();
 });
 
 ipcMain.handle("nyaki:delete-read", async (_event, id) => {

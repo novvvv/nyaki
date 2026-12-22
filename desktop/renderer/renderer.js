@@ -18,7 +18,7 @@ const chatNotice = document.getElementById("chat-notice");
 const chatName = document.getElementById("chat-name");
 const chatPlan = document.getElementById("chat-plan");
 const chatLocked = document.getElementById("chat-locked");
-const chatClear = document.getElementById("chat-clear");
+const settingsSheet = document.getElementById("settings-sheet");
 const saveSheet = document.getElementById("save-sheet");
 const figure = document.getElementById("nyaki");
 const cat = document.getElementById("cat");
@@ -52,6 +52,11 @@ const LINES = {
     greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
     chatLocked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
     clearArmed: "한 번 더 누르면 기록을 다 지울게요",
+    accountLoading: "계정을 확인하는 중이에요…",
+    accountIn: "웹 냐키 계정으로 로그인돼 있어요. 단어장에 넣은 단어는 이 계정에 들어가요.",
+    accountWaiting: "브라우저에서 로그인을 마쳐 주세요.",
+    accountOut: "로그인하면 고른 글자를 nyaki.kr 단어장에 바로 넣을 수 있어요.",
+    historyHere: "채팅 기록은 이 맥에만 남아요. 최근 100줄까지예요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
     clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -98,6 +103,11 @@ const LINES = {
     greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
     chatLocked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
     clearArmed: "한 번 더 누르면 기록을 다 지운다냥",
+    accountLoading: "계정을 확인하는 중이다냥…",
+    accountIn: "웹 냐키 계정으로 로그인돼 있다냥. 단어장에 넣은 단어는 이 계정에 들어간다냥.",
+    accountWaiting: "브라우저에서 로그인을 마쳐 달라냥.",
+    accountOut: "로그인하면 고른 글자를 nyaki.kr 단어장에 바로 넣을 수 있다냥.",
+    historyHere: "채팅 기록은 이 맥에만 남는다냥. 최근 100줄까지다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
     clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -291,7 +301,7 @@ for (const part of [bubbleBody, bubbleActions]) {
  */
 function say(text, { style, actions = [], autoHide = false } = {}) {
   clearTimeout(hintTimer);
-  if (!chat.hidden) {
+  if (chatShown()) {
     addEntry({ type: "say", text, createdAt: new Date().toISOString() });
     return;
   }
@@ -350,8 +360,10 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
-/** 기록 지우기 — 한 번 더 누르면 지운다. */
-let clearArmedUntil = 0;
+/** 닫는 중(사라지는 애니메이션) — 끝나면 숨긴다. */
+let closingTimer = null;
+/** 닫는 애니메이션 길이(style.css .chat.closing과 같다) */
+const CLOSE_MS = 160;
 
 async function loadHistory() {
   chatState.loading = true;
@@ -377,7 +389,20 @@ function inFlight() {
   );
 }
 
+/** 채팅이 떠 있는지 — 닫는 중이면 아니다. */
+function chatShown() {
+  return !chat.hidden && closingTimer === null;
+}
+
+function stopClosing() {
+  if (closingTimer === null) return;
+  clearTimeout(closingTimer);
+  closingTimer = null;
+  chat.classList.remove("closing");
+}
+
 function openChat() {
+  stopClosing();
   clearTimeout(hintTimer);
   hideBubble();
   chat.hidden = false;
@@ -385,16 +410,30 @@ function openChat() {
   else renderChat({ toBottom: true });
 }
 
+// 닫을 때도 열 때(pop)처럼 — 살짝 내려가며 흐려진 뒤 숨긴다. 그동안 폼 · 설정도 그대로 같이 사라진다.
 function closeChat() {
-  closeWordForm();
-  chat.hidden = true;
   reopenChat = false;
   setMood("normal");
+  if (!chatShown()) return;
+  chat.classList.add("closing");
+  closingTimer = setTimeout(() => {
+    closingTimer = null;
+    chat.classList.remove("closing");
+    closeWordForm();
+    closeSettings();
+    chat.hidden = true;
+  }, CLOSE_MS);
+}
+
+/** 애니메이션 없이 바로 숨긴다(읽을 곳을 고르는 동안 — 찍히지 않게). */
+function hideChatNow() {
+  stopClosing();
+  chat.hidden = true;
 }
 
 function toggleChat() {
-  if (chat.hidden) openChat();
-  else closeChat();
+  if (chatShown()) closeChat();
+  else openChat();
 }
 
 function addEntry(entry) {
@@ -633,21 +672,13 @@ function renderNotice() {
   chatNotice.replaceChildren(body, ...(actions.length ? [actionsRow(actions)] : []));
 }
 
-/** 머리말 — 가운데 이름과 그 아래 플랜. 기록 지우기를 한 번 누른 동안은 플랜 자리에 확인 말을 띄운다. */
+/** 머리말 — 가운데 이름과 그 아래 플랜. */
 function renderHead() {
   const say = lines();
   chatName.textContent = character === "cat" ? "냐키" : "냥키";
-  const armed = Date.now() < clearArmedUntil;
-  chatPlan.classList.toggle("armed", armed);
-  if (armed) {
-    chatPlan.replaceChildren(textSpan(say.clearArmed, "plan-armed"));
-    chatPlan.title = "";
-  } else {
-    chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
-    chatPlan.title = "nyaki.kr 요금제 보기";
-  }
+  chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
+  chatPlan.title = "nyaki.kr 요금제 보기";
   chatLocked.textContent = say.chatLocked;
-  chatClear.classList.toggle("armed", armed);
 }
 
 function textSpan(text, className) {
@@ -657,9 +688,7 @@ function textSpan(text, className) {
   return span;
 }
 
-chatPlan.addEventListener("click", () => {
-  if (!chatPlan.classList.contains("armed")) window.nyaki.openPricing();
-});
+chatPlan.addEventListener("click", () => window.nyaki.openPricing());
 
 /** 채팅 전체를 다시 그린다(많아야 백몇십 줄). */
 function renderChat({ toBottom = false } = {}) {
@@ -697,22 +726,130 @@ function renderChat({ toBottom = false } = {}) {
 document.getElementById("chat-close").addEventListener("click", closeChat);
 document.getElementById("chat-read").addEventListener("click", () => window.nyaki.readScreen());
 document.getElementById("chat-word").addEventListener("click", () => openWordForm(null));
-chatClear.addEventListener("click", async () => {
-  if (Date.now() >= clearArmedUntil) {
-    clearArmedUntil = Date.now() + 3000;
-    renderHead();
-    setTimeout(renderHead, 3100);
+document.getElementById("chat-settings").addEventListener("click", openSettings);
+
+// ── 설정 ─────────────────────────────────────────────────
+// 머리말 오른쪽 톱니(또는 메뉴 막대 "설정…") → 채팅을 덮는 밝은 화면(단어장에 추가 폼보다 위).
+// 계정 — 로그인한 이메일 · 로그아웃(로그인 전이면 로그인, 기다리는 중이면 취소). 기록 — 모두 지우기
+// (한 번 누르면 확인 말, 한 번 더 누르면 지운 뒤 채팅으로 돌아간다).
+
+/** 열려 있으면 { account: { status: "in" | "waiting" | "out", email? } | null(확인 중), clearArmedUntil, clearing } */
+let settings = null;
+
+function openSettings() {
+  if (settings) return;
+  settings = { account: null, clearArmedUntil: 0, clearing: false };
+  renderSettings();
+  void loadAccount();
+}
+
+function closeSettings() {
+  settings = null;
+  settingsSheet.hidden = true;
+  settingsSheet.replaceChildren();
+}
+
+async function loadAccount() {
+  const state = settings;
+  if (!state) return;
+  const account = await window.nyaki.getAccount().catch(() => ({ status: "out" }));
+  if (settings !== state) return;
+  state.account = account;
+  renderSettings();
+}
+
+/** 설정 묶음 — 작은 이름과 흰 카드(설명 · 단추 줄) */
+function settingsGroup(title, ...children) {
+  const group = document.createElement("section");
+  group.className = "settings-group";
+  const card = document.createElement("div");
+  card.className = "settings-card";
+  card.append(...children);
+  group.append(sheetText(title, "settings-label"), card);
+  return group;
+}
+
+function renderSettings() {
+  const state = settings;
+  if (!state) return;
+  const say = lines();
+
+  const head = document.createElement("header");
+  head.className = "sheet-head";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "chat-icon";
+  back.title = "돌아가기";
+  back.setAttribute("aria-label", "돌아가기");
+  back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>';
+  back.addEventListener("click", closeSettings);
+  const title = sheetText("설정", "sheet-title");
+  title.id = "settings-title";
+  head.append(back, title);
+
+  const body = document.createElement("div");
+  body.className = "sheet-body";
+
+  // 계정
+  const account = state.account;
+  const accountParts = [];
+  if (!account) {
+    accountParts.push(sheetText(say.accountLoading, "settings-text"));
+  } else if (account.status === "in") {
+    accountParts.push(
+      sheetText(account.email || "웹 냐키 계정", "settings-email"),
+      sheetText(say.accountIn, "settings-text"),
+      actionsRow([["로그아웃", () => window.nyaki.logout()]]),
+    );
+  } else if (account.status === "waiting") {
+    accountParts.push(
+      sheetText(say.accountWaiting, "settings-text"),
+      actionsRow([["로그인 취소", () => window.nyaki.cancelLogin()]]),
+    );
+  } else {
+    accountParts.push(
+      sheetText(say.accountOut, "settings-text"),
+      actionsRow([["웹 냐키 계정으로 로그인", () => window.nyaki.login(), true]]),
+    );
+  }
+  body.append(settingsGroup("계정", ...accountParts));
+
+  // 기록
+  const armed = Date.now() < state.clearArmedUntil;
+  const clear = button(armed ? "지우기" : "기록 모두 지우기", () => void clearAllHistory(state));
+  clear.className = armed ? "danger armed" : "danger";
+  clear.disabled = state.clearing;
+  const clearRow = document.createElement("div");
+  clearRow.className = "msg-actions";
+  clearRow.append(clear);
+  body.append(
+    settingsGroup("기록", sheetText(armed ? say.clearArmed : say.historyHere, `settings-text${armed ? " warn" : ""}`), clearRow),
+  );
+
+  settingsSheet.replaceChildren(head, body);
+  settingsSheet.hidden = false;
+}
+
+async function clearAllHistory(state) {
+  if (settings !== state || state.clearing) return;
+  if (Date.now() >= state.clearArmedUntil) {
+    state.clearArmedUntil = Date.now() + 3000;
+    renderSettings();
+    setTimeout(() => {
+      if (settings === state) renderSettings();
+    }, 3100);
     return;
   }
-  clearArmedUntil = 0;
+  state.clearArmedUntil = 0;
+  state.clearing = true;
+  renderSettings();
   closeWordForm();
-  chatClear.disabled = true;
   const ok = await window.nyaki.clearHistory();
-  chatClear.disabled = false;
   if (ok) entries = entries.filter((entry) => entry.type === "read" && entry.status === "reading");
   else entries.push({ type: "say", text: lines().clearError, createdAt: new Date().toISOString() });
+  if (settings === state) closeSettings();
   renderChat({ toBottom: true });
-});
+}
 
 // ── 단어장에 추가 ─────────────────────────────────────────
 // 냐키 답의 "단어장에 추가" → 채팅을 덮는 폼. 웹 단어 추가 폼(web/src/components/word-form.tsx)과
@@ -1186,8 +1323,9 @@ function render(state) {
       setMood("fighting");
       hideBubble();
       closeWordForm();
-      reopenChat = reopenChat || !chat.hidden;
-      chat.hidden = true;
+      closeSettings();
+      reopenChat = reopenChat || chatShown();
+      hideChatNow();
       break;
     case "idle":
       // 고르다 그만둠
@@ -1207,7 +1345,7 @@ function render(state) {
         local: false,
         added: [],
       });
-      if (chat.hidden) openChat();
+      if (!chatShown()) openChat();
       else renderChat({ toBottom: true });
       break;
     case "result": {
@@ -1247,10 +1385,10 @@ function render(state) {
         // 남기지 않는다 — 이번 실행에서만 보인다(기록을 다시 불러오면 사라진다).
         entry.status = "failed";
         entry.fail = { kind: state.kind, message: state.message };
-        if (chat.hidden) openChat();
+        if (!chatShown()) openChat();
         else renderChat({ toBottom: true });
       } else {
-        if (chat.hidden) openChat();
+        if (!chatShown()) openChat();
         const text =
           state.kind === "empty" ? say_.empty : state.kind === "permission" ? say_.permission : say_.error(state.message ?? "");
         addEntry({ type: "say", text, createdAt: new Date().toISOString() });
@@ -1260,8 +1398,15 @@ function render(state) {
     case "add-word":
       // 메뉴 막대의 "단어 추가" — 채팅을 열고 빈 폼을 띄운다(이미 폼이 열려 있으면 그대로 둔다).
       hideBubble();
-      if (chat.hidden) openChat();
+      if (!chatShown()) openChat();
+      closeSettings();
       if (!wordForm) openWordForm(null);
+      break;
+    case "open-settings":
+      // 메뉴 막대의 "설정…"
+      hideBubble();
+      if (!chatShown()) openChat();
+      openSettings();
       break;
     case "history-changed":
       // 로그인 · 로그아웃 — 단어장에 추가 폼이 열려 있으면 다시 불러온 뒤 다시 그린다.
@@ -1270,11 +1415,13 @@ function render(state) {
       chatState.error = null;
       entries = inFlight();
       if (wordForm) wordForm.data = null;
-      if (!chat.hidden) void loadHistory();
+      if (settings) void loadAccount();
+      if (chatShown()) void loadHistory();
       else closeWordForm();
       break;
     // ── 웹 냐키 계정 로그인(main.js startLogin) ──
     case "login-waiting":
+      if (settings) void loadAccount();
       setMood("normal");
       say(say_.loginWaiting, { style: "muted", actions: [["닫기", hideBubble]] });
       break;
@@ -1283,10 +1430,12 @@ function render(state) {
       say(say_.loginDone(state.email), { actions: [["닫기", hideBubble]], autoHide: true });
       break;
     case "login-cancelled":
+      if (settings) void loadAccount();
       setMood("normal");
       say(say_.loginCancelled, { style: "muted", actions: [["닫기", hideBubble]], autoHide: true });
       break;
     case "login-error":
+      if (settings) void loadAccount();
       setMood("angry");
       say(say_.loginError(state.message), { style: "muted", actions: [["닫기", hideBubble]] });
       break;
@@ -1380,7 +1529,8 @@ for (const character_ of [figure, cat]) {
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (wordForm) closeWordForm();
-  else if (!chat.hidden) closeChat();
+  if (settings) closeSettings();
+  else if (wordForm) closeWordForm();
+  else if (chatShown()) closeChat();
   else hideBubble();
 });

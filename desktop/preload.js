@@ -31,6 +31,11 @@ contextBridge.exposeInMainWorld("nyaki", {
   addWord: (readId, input) => ipcRenderer.invoke("nyaki:add-word", readId, input),
   /** 웹 냐키 계정으로 로그인(브라우저가 열린다). */
   login: () => ipcRenderer.send("nyaki:login"),
+  /** 설정 화면의 계정 — { status: "in" | "waiting" | "out", email? }. */
+  getAccount: () => ipcRenderer.invoke("nyaki:account"),
+  logout: () => ipcRenderer.send("nyaki:logout"),
+  /** 브라우저 로그인 기다리기를 그만둔다. */
+  cancelLogin: () => ipcRenderer.send("nyaki:cancel-login"),
   /** 기록 한 줄 지우기 · 전부 지우기 — 됐으면 true. */
   deleteRead: (id) => ipcRenderer.invoke("nyaki:delete-read", id),
   clearHistory: () => ipcRenderer.invoke("nyaki:clear-history"),
@@ -39,7 +44,7 @@ contextBridge.exposeInMainWorld("nyaki", {
   /** nyaki.kr 요금제를 브라우저로 연다(단어장에 추가 화면의 카드 사진 안내에서). */
   openPricing: () => ipcRenderer.send("nyaki:open-pricing"),
   /** main이 보내는 상태(hint · capturing · capture · result · translation · saved · empty · permission ·
-   *  error · history-changed · add-word · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
+   *  error · history-changed · add-word · open-settings · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {
     ipcRenderer.on("nyaki:state", (_event, state) => callback(state));
   },

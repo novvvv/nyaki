@@ -19,8 +19,7 @@
     <!-- 채팅 — 냐키를 누르면 열린다. 내가 고른 화면은 오른쪽 사진, 냐키는 왼쪽에서 읽은 글자 ·
          번역을 보내 준다. 자리는 renderer.js placePanel이 캐릭터를 따라 정한다. -->
     <section id="chat" class="chat hit" hidden aria-label="채팅">
-      <!-- 머리말 — 왼쪽 동그란 닫기, 가운데 이름과 플랜(누르면 nyaki.kr 요금제. 기록 지우기를 한 번
-           누르면 그 자리에 "한 번 더 누르면 지운다"), 오른쪽 동그란 기록 지우기. -->
+      <!-- 머리말 — 왼쪽 동그란 닫기, 가운데 이름과 플랜(누르면 nyaki.kr 요금제), 오른쪽 동그란 설정. -->
       <header class="chat-head">
         <button id="chat-close" class="chat-round" type="button" title="닫기" aria-label="닫기">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
@@ -29,8 +28,8 @@
           <p id="chat-name" class="chat-name">냐키</p>
           <button id="chat-plan" class="chat-plan" type="button"></button>
         </div>
-        <button id="chat-clear" class="chat-round" type="button" title="기록 지우기" aria-label="기록 지우기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" /></svg>
+        <button id="chat-settings" class="chat-round" type="button" title="설정" aria-label="설정">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
         </button>
       </header>
       <div id="chat-notice" class="chat-notice" hidden></div>
@@ -56,6 +55,8 @@
       <!-- 단어장에 추가 — 냐키 답의 "단어장에 추가"를 누르면 채팅을 덮는 화면(웹 단어 추가 폼과 같은 칸).
            내용은 renderer.js가 채운다. -->
       <div id="save-sheet" class="save-sheet" role="dialog" aria-modal="true" aria-labelledby="save-title" hidden></div>
+      <!-- 설정 — 머리말 톱니(또는 메뉴 막대 "설정…"). 계정 · 기록 지우기. 단어장에 추가 폼 위에 뜬다. -->
+      <div id="settings-sheet" class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden></div>
     </section>
 
     <!-- 냥키(사람 그림) — 누르면 채팅, 끌면 옮기기. id · class는 예전 이름 그대로. -->

@@ -15,6 +15,7 @@ const bubbleActions = document.getElementById("bubble-actions");
 const chat = document.getElementById("chat");
 const chatList = document.getElementById("chat-list");
 const chatNotice = document.getElementById("chat-notice");
+const chatName = document.getElementById("chat-name");
 const chatPlan = document.getElementById("chat-plan");
 const chatLocked = document.getElementById("chat-locked");
 const chatClear = document.getElementById("chat-clear");
@@ -30,8 +31,8 @@ const MOODS = {
   angry: "../assets/nyaki/angry.webp",
 };
 
-/** 채팅 머리말 · 냐키 말 옆의 얼굴 */
-const FACES = {
+/** 채팅 맨 위 큰 그림 — 냐키가 인사하는 자리 */
+const HEROES = {
   nyaki: "../assets/nyaki/normal.webp",
   cat: "../assets/cat/normal.svg",
 };
@@ -352,18 +353,6 @@ let reopenChat = false;
 /** 기록 지우기 — 한 번 더 누르면 지운다. */
 let clearArmedUntil = 0;
 
-function face(className = "") {
-  const span = document.createElement("span");
-  span.className = `face ${className}`.trim();
-  span.setAttribute("aria-hidden", "true");
-  const image = document.createElement("img");
-  image.src = FACES[character];
-  image.alt = "";
-  image.draggable = false;
-  span.append(image);
-  return span;
-}
-
 async function loadHistory() {
   chatState.loading = true;
   renderChat();
@@ -500,18 +489,20 @@ function photoRow(entry) {
   return row;
 }
 
-/** 냐키가 하는 말 — 말풍선 없이 글로. 첫 줄(body[0], 읽는 중이면 전부)은 작은 얼굴 옆에. */
-function nyakiRow(body, { typing = false } = {}) {
+/**
+ * 냐키가 보내는 말 — 왼쪽 흰 말풍선을 차례로(채팅 앱처럼). bubbles는 말풍선마다 [넣을 것들, 덧붙일 클래스],
+ * under는 말풍선 아래 작은 알약 줄(복사 · 단어장에 추가 · 다른 번역기 등).
+ */
+function nyakiRow(bubbles, under = []) {
   const row = document.createElement("li");
   row.className = "row bot";
-  const message = document.createElement("div");
-  message.className = `msg${typing ? " typing" : ""}`;
-  const [first, ...rest] = body;
-  const head = document.createElement("div");
-  head.className = "msg-head";
-  head.append(face("msg-face"), ...(typing ? body : [first]));
-  message.append(head, ...(typing ? [] : rest));
-  row.append(message);
+  for (const [body, extra] of bubbles) {
+    const message = document.createElement("div");
+    message.className = `msg${extra ? ` ${extra}` : ""}`;
+    message.append(...body);
+    row.append(message);
+  }
+  row.append(...under);
   return row;
 }
 
@@ -553,34 +544,27 @@ function readRows(entry) {
     const dots = document.createElement("span");
     dots.className = "dots";
     dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
-    rows.push(nyakiRow([label, dots], { typing: true }));
+    rows.push(nyakiRow([[[label, dots], "typing"]]));
     return rows;
   }
 
   if (entry.status === "failed") {
     const { kind, message } = entry.fail ?? {};
     const text = kind === "empty" ? say.empty : kind === "permission" ? say.permission : say.error(message ?? "");
-    const body = [textBlock(text, "msg-text")];
-    if (kind === "permission") {
-      body.push(actionsRow([["설정 열기", () => window.nyaki.openPermissionSettings(), true]]));
-    }
-    rows.push(nyakiRow(body));
+    const under = kind === "permission" ? [actionsRow([["설정 열기", () => window.nyaki.openPermissionSettings(), true]])] : [];
+    rows.push(nyakiRow([[[textBlock(text, "msg-text")]]], under));
     return rows;
   }
 
-  const body = [textBlock(say.read, "msg-say"), textBlock(entry.text, "original reading")];
+  // 말풍선 — "읽어 왔다냥!" · 원문 · 번역(이미 한국어면 없음). 그 아래 알약 줄 — 복사 · 단어장 등, 다른 번역기.
+  const bubbles = [[[textBlock(say.read, "msg-text")]], [[textBlock(entry.text, "reading")], "original"]];
   const line = translationLine(entry.translation);
   if (line) {
     const [text, muted] = line;
-    const part = document.createElement("div");
-    part.className = `translation${muted ? " muted" : ""}`;
-    part.append(textBlock(text, "translation-text"), translatorRow(entry));
-    body.push(part);
-  } else {
-    body.push(translatorRow(entry));
+    bubbles.push([[textBlock(text, "translation-text")], `translated${muted ? " muted" : ""}`]);
   }
   const status = entry.translation?.status;
-  body.push(
+  const under = [
     actionsRow([
       [line ? "원문 복사" : "복사", copyAction(entry.text), true],
       ...(status === "ok" ? [["번역 복사", copyAction(entry.translation.text ?? "")]] : []),
@@ -588,9 +572,10 @@ function readRows(entry) {
       ...(entry.local ? [["단어장에 추가", () => openWordForm(entry)]] : []),
       ["지우기", (element) => void deleteEntry(entry, element)],
     ]),
-  );
-  if (entry.note) body.push(textBlock(entry.note, "msg-note"));
-  rows.push(nyakiRow(body));
+    translatorRow(entry),
+  ];
+  if (entry.note) under.push(textBlock(entry.note, "msg-note"));
+  rows.push(nyakiRow(bubbles, under));
   for (const added of entry.added ?? []) rows.push(addedRow(entry, added));
   return rows;
 }
@@ -603,18 +588,23 @@ function addedRow(entry, added) {
   if (added.term) card.append(textBlock(shorten(added.term, 60), "added-term"));
   if (added.meaning) card.append(textBlock(shorten(added.meaning, 80), "added-meaning"));
   if (added.photo) card.append(textBlock(say.photoIncluded, "added-meta"));
-  const row = nyakiRow([textBlock(say.added(added.bookTitle), "msg-say"), card]);
+  const row = nyakiRow([[[textBlock(say.added(added.bookTitle), "msg-text")]], [[card]]]);
   row.dataset.addedFor = entry.id;
   return row;
 }
 
-/** 기록이 없을 때 — 가운데 얼굴과 인사 */
-function emptyRow() {
+/** 채팅 맨 위 — 큰 냐키 그림과 인사 말풍선(채팅 앱에서 캐릭터가 먼저 말을 거는 것처럼). 늘 맨 위에. */
+function introRows() {
   const say = lines();
-  const row = document.createElement("li");
-  row.className = "empty";
-  row.append(face("empty-face"), textBlock(say.greetingTitle, "empty-title"), textBlock(say.greeting, "empty-text"));
-  return row;
+  const hero = document.createElement("li");
+  hero.className = `hero hero-${character}`;
+  hero.setAttribute("aria-hidden", "true");
+  const image = document.createElement("img");
+  image.src = HEROES[character];
+  image.alt = "";
+  image.draggable = false;
+  hero.append(image);
+  return [hero, nyakiRow([[[textBlock(say.greetingTitle, "msg-text")]], [[textBlock(say.greeting, "msg-text")]]])];
 }
 
 function dayRow(date) {
@@ -643,9 +633,10 @@ function renderNotice() {
   chatNotice.replaceChildren(body, ...(actions.length ? [actionsRow(actions)] : []));
 }
 
-/** 머리말 — 가운데 플랜 알약. 기록 지우기를 한 번 누른 동안은 그 자리에 확인 말을 띄운다. */
+/** 머리말 — 가운데 이름과 그 아래 플랜. 기록 지우기를 한 번 누른 동안은 플랜 자리에 확인 말을 띄운다. */
 function renderHead() {
   const say = lines();
+  chatName.textContent = character === "cat" ? "냐키" : "냥키";
   const armed = Date.now() < clearArmedUntil;
   chatPlan.classList.toggle("armed", armed);
   if (armed) {
@@ -675,9 +666,7 @@ function renderChat({ toBottom = false } = {}) {
   renderHead();
   renderNotice();
   const rows = [];
-  if (!chatState.loading && entries.length === 0) {
-    rows.push(emptyRow());
-  }
+  if (!chatState.loading) rows.push(...introRows());
   let lastDay = null;
   for (const entry of entries) {
     const date = new Date(entry.createdAt);
@@ -687,7 +676,7 @@ function renderChat({ toBottom = false } = {}) {
       lastDay = day;
     }
     if (entry.type === "read") rows.push(...readRows(entry));
-    else rows.push(nyakiRow([textBlock(entry.text, "msg-text")]));
+    else rows.push(nyakiRow([[[textBlock(entry.text, "msg-text")]]]));
   }
   const keepBottom = toBottom || stickToBottom;
   const scrollTop = chatList.scrollTop;
@@ -1162,7 +1151,7 @@ function render(state) {
   switch (state.kind) {
     case "hint":
       shortcut = state.shortcut ?? shortcut;
-      document.getElementById("chat-shortcut").textContent = shortcut;
+      document.getElementById("chat-read").title = `화면을 캡처해서 읽기 (${shortcut})`;
       setMood("normal");
       say(say_.hint(shortcut), { actions: [["닫기", hideBubble]], autoHide: true });
       break;

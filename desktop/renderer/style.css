@@ -516,9 +516,10 @@ body {
   text-decoration-color: var(--ink);
 }
 
-/* 채팅 — 캐릭터를 누르면. 휴대폰 채팅 앱처럼 세로로 길고 무채색으로: 머리말 가운데 플랜 알약,
-   냐키 말은 말풍선 없이 글로(첫 줄만 작은 얼굴 옆에), 내 말은 오른쪽 회색 말풍선, 아래는 흰 입력 칸
-   (잠긴 채팅 칸 + 캡처 버튼). 자리(right · top · bottom)와 높이는 renderer.js placeChat이 정한다. */
+/* 채팅 — 캐릭터를 누르면. 휴대폰 채팅 앱처럼: 연한 회색 바탕, 맨 위는 동그란 닫기 · 이름과 플랜 ·
+   동그란 기록 지우기, 맨 처음엔 큰 냐키 그림과 인사, 냐키 말은 왼쪽 흰 말풍선(원문 · 번역을 따로)과 그
+   아래 작은 알약 줄, 내 말은 오른쪽 검은 말풍선, 아래는 흰 입력 칸(잠긴 채팅 칸 + 캡처).
+   자리(right · top · bottom)와 높이는 renderer.js placeChat이 캐릭터를 따라 정한다. */
 .chat {
   position: fixed;
   right: 16px;
@@ -529,12 +530,12 @@ body {
   width: 340px;
   height: 640px;
   overflow: hidden;
-  background: #f7f7f8;
-  border-radius: 26px;
+  background: #efeff2;
+  border-radius: 28px;
   box-shadow:
-    0 18px 44px rgba(28, 28, 30, 0.16),
-    0 2px 6px rgba(28, 28, 30, 0.05),
-    0 0 0 1px rgba(28, 28, 30, 0.08);
+    0 18px 44px rgba(0, 0, 0, 0.16),
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 0 0 1px rgba(0, 0, 0, 0.07);
   animation: pop 160ms ease-out;
 }
 
@@ -544,86 +545,94 @@ body {
 
 .chat-head {
   display: grid;
-  grid-template-columns: 30px 1fr 30px;
+  grid-template-columns: 32px 1fr 32px;
   align-items: center;
   gap: 8px;
-  padding: 12px 12px 8px;
+  padding: 12px 12px 6px;
 }
 
-/* 가운데 플랜 알약 — "무료 플랜 · 업그레이드"(업그레이드에 밑줄). 기록 지우기를 한 번 누르면 붉은 확인 말. */
-.plan-pill {
+/* 머리말 양쪽 동그란 단추 — 흰 동그라미에 회색 그림 */
+.chat-round {
   display: flex;
   align-items: center;
-  justify-self: center;
-  gap: 5px;
-  max-width: 100%;
-  height: 30px;
-  padding: 0 14px;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: var(--paper);
-  box-shadow: 0 0 0 1px rgba(28, 28, 30, 0.08);
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 12.5px;
-  white-space: nowrap;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 0 0 1px rgba(0, 0, 0, 0.04);
+  color: rgba(28, 28, 30, 0.6);
   cursor: pointer;
 }
 
-.plan-pill:hover {
-  box-shadow: 0 0 0 1px rgba(28, 28, 30, 0.16);
-}
-
-.plan-up {
+.chat-round:hover {
   color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: rgba(28, 28, 30, 0.3);
-  text-underline-offset: 3px;
 }
 
-.plan-pill:hover .plan-up {
+/* 기록 지우기 — 한 번 누르면 붉게, 한 번 더 누르면 지운다. */
+.chat-round.armed {
+  background: #e5484d;
+  box-shadow: none;
+  color: #fff;
+}
+
+.chat-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.chat-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* 이름 아래 플랜 — 작은 회색 글씨, 누르면 nyaki.kr 요금제 */
+.chat-plan {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(28, 28, 30, 0.45);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.chat-plan .plan-dot {
+  margin: 0 4px;
+}
+
+.chat-plan .plan-up {
+  color: rgba(28, 28, 30, 0.7);
+  text-decoration: underline;
+  text-decoration-color: rgba(28, 28, 30, 0.25);
+  text-underline-offset: 2px;
+}
+
+.chat-plan:hover .plan-up {
+  color: var(--ink);
   text-decoration-color: var(--ink);
 }
 
-.plan-pill.armed {
-  overflow: hidden;
-  background: #fbeeeb;
-  box-shadow: 0 0 0 1px rgba(194, 65, 45, 0.25);
-  color: #c2412d;
+.chat-plan.armed {
+  color: #e5484d;
   cursor: default;
 }
 
-.plan-armed {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 얼굴 동그라미 — 냐키는 그림 위 가운데, 고양이는 왼쪽 가운데를 자른다(웹 NyakiFace와 같은 자리). */
-.face {
-  position: relative;
-  display: block;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #f0f0f2;
-}
-
-.face img {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 220%;
-  max-width: none;
-  transform: translate(-50%, -9%);
-}
-
-body.character-cat .face img {
-  top: 50%;
-  width: 230%;
-  transform: translate(-22%, -47.5%);
-}
-
+/* 단어장에 추가 폼의 돌아가기 단추 */
 .chat-icon {
   display: flex;
   align-items: center;
@@ -643,12 +652,7 @@ body.character-cat .face img {
   color: var(--ink);
 }
 
-/* 기록 지우기 — 한 번 누르면 붉게, 한 번 더 누르면 지운다. */
-.chat-icon.armed {
-  background: #c2412d;
-  color: #fff;
-}
-
+.chat-round svg,
 .chat-icon svg,
 .composer-go svg {
   width: 16px;
@@ -664,8 +668,8 @@ body.character-cat .face img {
 .chat-notice {
   margin: 0 12px 4px;
   padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(28, 28, 30, 0.05);
+  border-radius: 14px;
+  background: var(--paper);
   color: rgba(28, 28, 30, 0.75);
   font-size: 11.5px;
   line-height: 1.5;
@@ -676,52 +680,39 @@ body.character-cat .face img {
   display: none;
 }
 
-.chat-notice .msg-actions {
-  justify-content: flex-start;
-  margin-top: 4px;
-}
-
 .chat-list {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   min-height: 0;
   margin: 0;
-  padding: 8px 16px 14px;
+  padding: 4px 14px 14px;
   overflow-y: auto;
   list-style: none;
 }
 
-/* 기록이 없을 때 — 가운데 얼굴과 인사 */
-.empty {
+/* 맨 위 큰 그림 — 냐키가 먼저 인사하는 자리(채팅과 함께 위로 올라간다) */
+.hero {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin: auto 0;
-  padding: 0 12px;
-  text-align: center;
+  padding: 10px 0 0 4px;
 }
 
-.empty-face {
-  width: 52px;
-  height: 52px;
-  margin-bottom: 4px;
-  box-shadow: 0 0 0 1px rgba(28, 28, 30, 0.08);
+.hero img {
+  display: block;
 }
 
-.empty-title {
-  font-family: "AppleMyungjo", "Nanum Myeongjo", serif;
-  font-size: 19px;
-  line-height: 1.4;
+.hero-cat img {
+  height: 86px;
 }
 
-.empty-text {
-  color: var(--ink-soft);
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: pre-wrap;
+.hero-nyaki img {
+  width: 84px;
+  height: 104px;
+  object-fit: cover;
+  object-position: 50% 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
 }
 
 .row {
@@ -732,46 +723,55 @@ body.character-cat .face img {
   justify-content: flex-end;
 }
 
-/* 냐키가 하는 말 — 말풍선 없이 글로, 폭 전체. 첫 줄(msg-head)만 작은 얼굴 옆에. */
+/* 냐키가 보내는 말 — 왼쪽 흰 말풍선을 차례로, 그 아래 알약 줄 */
+.row.bot {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 .msg {
-  flex: 1;
-  min-width: 0;
-  padding: 0 4px;
+  box-sizing: border-box;
+  max-width: 86%;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  font-size: 13px;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-.msg-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin-bottom: 4px;
+.msg.original {
+  padding: 9px 14px;
 }
 
-.msg-head > :not(.face) {
-  min-width: 0;
-  line-height: 20px;
+.chat .reading {
+  font-size: 15px;
+  line-height: 1.6;
 }
 
-.msg-face {
-  width: 20px;
-  height: 20px;
-  box-shadow: 0 0 0 1px rgba(28, 28, 30, 0.08);
+.chat .translation-text {
+  font-size: 13.5px;
+  line-height: 1.6;
 }
 
-.msg-say {
+/* 번역하는 중 · 언어 받기 안내 같은 말 — 흐리고 작게 */
+.msg.muted .translation-text {
   color: var(--ink-soft);
   font-size: 12px;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
 }
 
 .msg.typing {
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
-.msg.typing .msg-head {
+  display: flex;
   align-items: center;
-  margin-bottom: 0;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
 }
 
 .dots {
@@ -808,64 +808,70 @@ body.character-cat .face img {
   }
 }
 
-/* 내 메시지 — 오른쪽 회색 말풍선(채팅 앱의 내 말처럼). 고른 화면 아래에 "이 부분 읽어 줘". */
+/* 내 메시지 — 오른쪽 검은 말풍선. 고른 화면 아래에 "이 부분 읽어 줘". */
 .me-bubble {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   max-width: 78%;
-  padding: 5px 5px 7px;
+  padding: 4px 4px 7px;
   border-radius: 18px 18px 6px 18px;
-  background: #e9e9ec;
+  background: var(--ink);
+  color: #fff;
 }
 
 .photo {
   display: block;
   max-width: 100%;
   max-height: 160px;
-  border-radius: 13px;
+  border-radius: 14px;
   object-fit: cover;
 }
 
 .photo-gone {
   padding: 4px 8px 0;
-  color: var(--ink-soft);
+  color: rgba(255, 255, 255, 0.6);
   font-size: 11px;
 }
 
 .me-text {
-  padding: 5px 8px 0;
+  padding: 5px 9px 0;
   font-size: 13px;
   line-height: 1.4;
 }
 
 .day {
   align-self: center;
-  color: rgba(28, 28, 30, 0.45);
+  color: rgba(28, 28, 30, 0.42);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
 
+/* 말풍선 아래 작은 알약 — 복사 · 단어장에 추가 · 지우기 */
 .msg-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 4px 14px;
-  margin-top: 10px;
+  gap: 6px;
+  margin-top: 2px;
   white-space: normal;
 }
 
 .msg-actions button {
-  padding: 0;
+  padding: 4px 10px;
   border: 0;
-  background: none;
-  color: var(--ink-soft);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  color: rgba(28, 28, 30, 0.62);
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.4;
   cursor: pointer;
 }
 
 .msg-actions button:hover {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
   color: var(--ink);
 }
 
@@ -874,17 +880,23 @@ body.character-cat .face img {
   font-weight: 600;
 }
 
-.msg-note {
+.chat-notice .msg-actions {
   margin-top: 6px;
-  color: #a8482a;
+}
+
+/* 다른 번역기 — 알약 줄 아래 왼쪽 */
+.chat .translators {
+  justify-content: flex-start;
+  margin: 2px 0 0 4px;
+}
+
+.msg-note {
+  margin: 2px 0 0 4px;
+  color: #c2412d;
   font-size: 11px;
 }
 
-/* 단어장에 넣은 단어 — 냐키가 따로 보내는 말풍선(어느 단어장 · 단어 · 의미 · 사진) */
-.added-card {
-  margin-top: 2px;
-}
-
+/* 단어장에 넣은 단어 — 냐키가 따로 보내는 말풍선(단어 · 의미 · 사진) */
 .added-term {
   font-size: 15px;
   font-weight: 600;
@@ -942,7 +954,7 @@ body.character-cat .face img {
   color: #fff;
 }
 
-/* 돌아가기 — 채팅 머리말 단추(.chat-icon)와 같은 모양을 어두운 폼 색으로 */
+/* 돌아가기 단추(.chat-icon)를 어두운 폼 색으로 */
 .save-sheet .chat-icon {
   color: var(--sheet-soft);
 }
@@ -1180,31 +1192,39 @@ select.form-input {
   cursor: default;
 }
 
-/* 아래 — 입력 칸 모양. 위는 잠긴 채팅 칸(자물쇠 · Pro 플랜 안내), 아래 줄은 단축키와 캡처 버튼. */
+/* 아래 — 흰 입력 칸. 왼쪽은 잠긴 채팅 칸(자물쇠 · Pro 플랜 안내), 오른쪽은 캡처 버튼. */
 .chat-foot {
-  padding: 6px 12px 12px;
+  padding: 8px 12px 12px;
 }
 
 .composer {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  padding: 12px 10px 10px 14px;
-  border-radius: 20px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
   background: var(--paper);
   box-shadow:
-    0 1px 3px rgba(28, 28, 30, 0.05),
-    0 0 0 1px rgba(28, 28, 30, 0.1);
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
 .composer-lock {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   margin: 0;
-  color: rgba(28, 28, 30, 0.42);
-  font-size: 12.5px;
+  color: rgba(28, 28, 30, 0.4);
+  font-size: 11.5px;
+  white-space: nowrap;
   cursor: default;
+}
+
+.composer-lock span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .composer-lock svg {
@@ -1218,27 +1238,13 @@ select.form-input {
   stroke-linejoin: round;
 }
 
-.composer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.composer kbd {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(28, 28, 30, 0.05);
-  color: var(--ink-soft);
-  font-family: inherit;
-  font-size: 11px;
-}
-
 .composer-go {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 30px;
-  padding: 0 14px 0 11px;
+  padding: 0 13px 0 10px;
   border: 0;
   border-radius: 999px;
   background: var(--ink);

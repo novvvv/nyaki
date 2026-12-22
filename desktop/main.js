@@ -411,6 +411,17 @@ function toggleWindow() {
   updateTrayMenu();
 }
 
+// 단어 추가 — 캡처 없이 단어장에 추가 폼을 빈 칸으로 연다(채팅 아래 칸의 "단어"와 같다).
+// 숨겨 뒀으면 다시 띄우고, 바로 쓸 수 있게 앞으로 가져온다.
+function openAddWord() {
+  if (!win) return;
+  if (!win.isVisible()) win.show();
+  app.focus({ steal: true });
+  win.focus();
+  updateTrayMenu();
+  send({ kind: "add-word" });
+}
+
 function updateTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(
@@ -419,6 +430,10 @@ function updateTrayMenu() {
         label: "화면 글자 읽기",
         accelerator: SHORTCUT,
         click: () => void readScreen(),
+      },
+      {
+        label: "단어 추가",
+        click: openAddWord,
       },
       {
         label: win?.isVisible() ? "냐키 숨기기" : "냐키 보이기",
@@ -865,13 +880,14 @@ function formPhoto(readId, photo) {
   return null;
 }
 
-// 단어장에 단어 넣기 — 채팅 한 줄(readId)에서. photo는 카드 사진(formPhoto).
-// 돌려주는 것 — { ok, added?(그 줄의 추가 기록 전체), note?, error? }.
+// 단어장에 단어 넣기 — 채팅 한 줄(readId)에서, 또는 캡처 없이 직접(readId null — "단어 추가").
+// photo는 카드 사진(formPhoto). 돌려주는 것 — { ok, added?(그 줄의 추가 기록 전체),
+// word?(직접 넣었으면 새로 남긴 한 줄 { id, createdAt, added }), note?, error? }.
 ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
   if (!vocab || !auth?.account()) {
     return { ok: false, error: speak("로그인해야 단어장에 넣을 수 있어요.", "로그인해야 단어장에 넣을 수 있다냥.") };
   }
-  if (typeof readId !== "string" || !input || typeof input !== "object") {
+  if ((readId !== null && typeof readId !== "string") || !input || typeof input !== "object") {
     return { ok: false, error: speak("이건 넣을 수 없어요.", "이건 못 넣는다냥.") };
   }
   const { bookId, bookTitle, fields } = input;
@@ -887,7 +903,7 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
     if (input.photo?.kind === "picked") pickedPhotos.delete(input.photo.token);
     lastBookId = bookId;
     saveSettings();
-    const added = await history?.markAdded(readId, {
+    const record = {
       bookId,
       bookTitle: typeof bookTitle === "string" ? bookTitle : "",
       wordId: result.wordId,
@@ -895,14 +911,23 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
       meaning: String(fields.meaning ?? "").trim(),
       photo: result.photoSaved,
       at: new Date().toISOString(),
-    });
+    };
+    let added = null;
+    let word = null;
+    if (readId === null) {
+      // 단어는 이미 들어갔다 — 이 맥에 못 남겨도 넣은 것으로 알린다(이번 실행에서만 보인다).
+      word = { id: crypto.randomUUID(), createdAt: record.at, added: [record] };
+      await history?.addWord({ id: word.id, createdAt: word.createdAt, added: record }).catch(() => {});
+    } else {
+      added = await history?.markAdded(readId, record);
+    }
     const note = result.photoError === undefined
       ? null
       : speak(
           `사진은 붙이지 못했어요.${result.photoError ? ` ${result.photoError}` : ""} 단어는 넣어 뒀어요.`,
           `사진은 못 붙였다냥.${result.photoError ? ` ${result.photoError}` : ""} 단어는 넣어 뒀다냥.`,
         );
-    return { ok: true, added: added ?? null, note };
+    return { ok: true, added: added ?? null, word, note };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

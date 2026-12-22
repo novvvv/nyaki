@@ -361,7 +361,7 @@ async function loadHistory() {
   chatState.loaded = true;
   chatState.loggedIn = Boolean(data.loggedIn);
   chatState.error = data.error ?? null;
-  const loaded = (data.items ?? []).map((item) => ({ type: "read", status: "done", ...item }));
+  const loaded = (data.items ?? []).map((item) => ({ type: item.kind === "word" ? "word" : "read", status: "done", ...item }));
   const ids = new Set(loaded.map((entry) => entry.id));
   entries = [...loaded, ...inFlight().filter((entry) => !ids.has(entry.id))];
   renderChat({ toBottom: true });
@@ -676,6 +676,11 @@ function renderChat({ toBottom = false } = {}) {
       lastDay = day;
     }
     if (entry.type === "read") rows.push(...readRows(entry));
+    else if (entry.type === "word") {
+      rows.push(...(entry.added ?? []).map((added) => addedRow(entry, added)));
+      // 사진만 못 붙였을 때(이번 실행에서만)
+      if (entry.note) rows.push(nyakiRow([[[textBlock(entry.note, "msg-text")]]]));
+    }
     else rows.push(nyakiRow([[[textBlock(entry.text, "msg-text")]]]));
   }
   const keepBottom = toBottom || stickToBottom;
@@ -691,6 +696,7 @@ function renderChat({ toBottom = false } = {}) {
 
 document.getElementById("chat-close").addEventListener("click", closeChat);
 document.getElementById("chat-read").addEventListener("click", () => window.nyaki.readScreen());
+document.getElementById("chat-word").addEventListener("click", () => openWordForm(null));
 chatClear.addEventListener("click", async () => {
   if (Date.now() >= clearArmedUntil) {
     clearArmedUntil = Date.now() + 3000;
@@ -716,6 +722,8 @@ chatClear.addEventListener("click", async () => {
 // 프리미엄이라 잠긴 계정은 웹처럼 안내만 본다. 폼은 늘 어둡게 그린다(style.css .save-sheet).
 // 서식(굵게 · 형광 · 밑줄)은 아직 없다 — 웹에서 고칠 수 있다.
 // 로그인 전이면 로그인부터(로그인하면 기록을 다시 불러오면서 이 폼도 다시 그린다).
+// 캡처 없이 "단어 추가"(아래 칸의 단어 단추 · 메뉴 막대)로 열면 빈 칸에 사진 없이 시작하고, 넣으면
+// 냐키 알림 한 줄(entry.type "word")로 남는다.
 
 /** 칸 — [키, 이름, 여러 줄인지, 자리 표시(웹과 같다)] */
 const WORD_FIELDS = [
@@ -752,17 +760,21 @@ function translatedMeaning(entry) {
   return entry.translation?.status === "ok" ? joinLines(entry.translation.text) : "";
 }
 
+/** entry가 없으면(null) 캡처 없이 직접 — 빈 칸 · 사진 없음. */
 function openWordForm(entry) {
   wordForm = {
-    id: entry.id,
+    /** 채팅 한 줄 id — 직접 넣으면 null */
+    id: entry?.id ?? null,
+    /** 처음 그릴 때 단어 칸에 커서를 둔다(직접 넣을 때) */
+    focusTerm: !entry,
     /** 폼 자료(단어장 · 사진 가능 여부 · 한도)를 받는 중 */
     loading: true,
     /** { loggedIn, books, cardPhotos, lastBookId, limits, error? } */
     data: null,
     bookId: null,
     fields: {
-      term: joinLines(entry.text),
-      meaning: translatedMeaning(entry),
+      term: entry ? joinLines(entry.text) : "",
+      meaning: entry ? translatedMeaning(entry) : "",
       pronunciation: "",
       description: "",
       example: "",
@@ -771,7 +783,7 @@ function openWordForm(entry) {
     tags: "",
     isBookmarked: false,
     /** 카드 사진 — { kind: "capture" | "picked", token?, preview } 또는 null(사진 없음) */
-    photo: entry.photo ? { kind: "capture", preview: entry.photo } : null,
+    photo: entry?.photo ? { kind: "capture", preview: entry.photo } : null,
     /** 파일 고르기 창을 연 동안 */
     picking: false,
     /** "화면 캡처"로 찍는 중(그동안 채팅을 치운다) */
@@ -938,10 +950,12 @@ async function capturePhoto(state) {
 function renderWordForm() {
   const state = wordForm;
   if (!state) return;
-  const entry = findRead(state.id);
-  if (!entry || !entry.local) {
-    closeWordForm();
-    return;
+  if (state.id !== null) {
+    const entry = findRead(state.id);
+    if (!entry || !entry.local) {
+      closeWordForm();
+      return;
+    }
   }
   // 다시 그려도 보던 자리 그대로
   const scrollTop = saveSheet.querySelector(".sheet-body")?.scrollTop ?? 0;
@@ -1035,6 +1049,10 @@ function renderWordForm() {
   saveSheet.replaceChildren(head, body, ...error, foot);
   saveSheet.hidden = false;
   body.scrollTop = scrollTop;
+  if (state.focusTerm && state.inputs.term) {
+    state.focusTerm = false;
+    state.inputs.term.focus();
+  }
 }
 
 function splitTags(text) {
@@ -1090,8 +1108,12 @@ async function submitWordForm() {
           : null,
     })
     .catch((error) => ({ ok: false, error: String(error) }));
+  if (result.ok && result.word) {
+    // 직접 넣은 단어 — 냐키 알림 한 줄로 맨 아래에.
+    entries.push({ type: "word", status: "done", local: true, ...result.word, note: result.note ?? null });
+  }
   // 그동안 닫았거나 다른 줄을 열었으면 폼은 건드리지 않는다.
-  const entry = findRead(state.id);
+  const entry = state.id === null ? null : findRead(state.id);
   if (result.ok && entry) {
     entry.added = result.added ?? [
       ...(entry.added ?? []),
@@ -1100,12 +1122,16 @@ async function submitWordForm() {
     entry.note = result.note ?? null;
   }
   if (wordForm !== state) {
-    if (result.ok) renderChat();
+    if (result.ok) renderChat({ toBottom: state.id === null });
     return;
   }
   if (result.ok) {
     closeWordForm();
     setMood("happy");
+    if (state.id === null) {
+      renderChat({ toBottom: true });
+      return;
+    }
     renderChat();
     // 냐키가 알려 주는 메시지(addedRow)가 보이게 — 예전 줄에서 넣었으면 목록 가운데라서.
     // scrollIntoView는 창 전체(overflow: hidden)까지 밀 수 있어서 목록만 직접 움직인다.
@@ -1231,6 +1257,12 @@ function render(state) {
       }
       break;
     }
+    case "add-word":
+      // 메뉴 막대의 "단어 추가" — 채팅을 열고 빈 폼을 띄운다(이미 폼이 열려 있으면 그대로 둔다).
+      hideBubble();
+      if (chat.hidden) openChat();
+      if (!wordForm) openWordForm(null);
+      break;
     case "history-changed":
       // 로그인 · 로그아웃 — 단어장에 추가 폼이 열려 있으면 다시 불러온 뒤 다시 그린다.
       chatState.loaded = false;

@@ -26,8 +26,8 @@ contextBridge.exposeInMainWorld("nyaki", {
   pickPhoto: () => ipcRenderer.invoke("nyaki:pick-photo"),
   /** 카드 사진을 화면에서 찍기(글자 읽기와 같은 선택 화면) — { token, preview } · { canceled } · { error }. */
   capturePhoto: () => ipcRenderer.invoke("nyaki:capture-photo"),
-  /** 채팅 한 줄에서 단어장에 단어 넣기 — input: { bookId, bookTitle, fields,
-   *  photo: { kind: "capture" } | { kind: "picked", token } | null }. 돌려주는 것 — { ok, added?, note?, error? }. */
+  /** 단어장에 단어 넣기 — 채팅 한 줄(readId)에서, 또는 캡처 없이 직접(readId null). input: { bookId, bookTitle,
+   *  fields, photo: { kind: "capture" } | { kind: "picked", token } | null }. 돌려주는 것 — { ok, added?, word?, note?, error? }. */
   addWord: (readId, input) => ipcRenderer.invoke("nyaki:add-word", readId, input),
   /** 웹 냐키 계정으로 로그인(브라우저가 열린다). */
   login: () => ipcRenderer.send("nyaki:login"),
@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld("nyaki", {
   /** nyaki.kr 요금제를 브라우저로 연다(단어장에 추가 화면의 카드 사진 안내에서). */
   openPricing: () => ipcRenderer.send("nyaki:open-pricing"),
   /** main이 보내는 상태(hint · capturing · capture · result · translation · saved · empty · permission ·
-   *  error · history-changed · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
+   *  error · history-changed · add-word · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {
     ipcRenderer.on("nyaki:state", (_event, state) => callback(state));
   },

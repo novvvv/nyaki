@@ -1,4 +1,5 @@
-// 채팅 기록 — 화면을 읽을 때마다 한 줄(고른 화면 사진 · 읽은 글자 · 번역).
+// 채팅 기록 — 화면을 읽을 때마다 한 줄(고른 화면 사진 · 읽은 글자 · 번역). 캡처 없이 "단어 추가"로
+// 직접 넣은 단어도 한 줄(kind "word" — 냐키 알림만 그린다).
 //
 // 이 맥(사용자 데이터 폴더/history/local)에만 남는다: index.json(최근 것부터) + images/{id}.jpg.
 // 최근 LOCAL_LIMIT줄만. 서버에 올리는 건 사용자가 "단어장에 추가"로 만든 단어뿐이다(vocab.js) —
@@ -56,6 +57,7 @@ function createHistory({ dir }) {
   function localItem(item) {
     return {
       id: item.id,
+      kind: item.kind === "word" ? "word" : "read",
       createdAt: item.createdAt,
       text: item.text,
       translation: item.translation ?? null,
@@ -105,6 +107,18 @@ function createHistory({ dir }) {
     });
   }
 
+  /**
+   * 캡처 없이 직접 넣은 단어를 한 줄로 남긴다 — { id, createdAt, added: { bookId, bookTitle, wordId, term, meaning, photo, at } }.
+   */
+  function addWord(word) {
+    return enqueue(word.id, async () => {
+      const items = readIndex().filter((item) => item.id !== word.id);
+      items.unshift({ id: word.id, kind: "word", createdAt: word.createdAt, added: [word.added] });
+      for (const old of items.slice(LOCAL_LIMIT)) removeImage(old.id);
+      writeIndex(items.slice(0, LOCAL_LIMIT));
+    });
+  }
+
   /** 늦게 온 번역을 같은 줄에 적는다. */
   function updateTranslation(id, translation) {
     return enqueue(id, async () => {
@@ -147,7 +161,7 @@ function createHistory({ dir }) {
     fs.rmSync(localDir, { recursive: true, force: true });
   }
 
-  return { list, add, updateTranslation, markAdded, photoFile, remove, clear, imageFile };
+  return { list, add, addWord, updateTranslation, markAdded, photoFile, remove, clear, imageFile };
 }
 
 module.exports = { createHistory, LOCAL_LIMIT };

@@ -47,9 +47,9 @@ const { WORD_LIMITS, createVocab } = require("./vocab");
 const SHORTCUT = "CommandOrControl+Shift+2";
 const SHORTCUT_LABEL = "⌘⇧2";
 
-/** 창 크기 — 냐키(오른쪽 아래)와 그 위 채팅 창이 들어갈 만큼. 투명한 자리는 클릭이 뒤로 간다. */
+/** 창 크기 — 냐키(오른쪽 아래)와 그 위 채팅 창(340×640)이 들어갈 만큼. 투명한 자리는 클릭이 뒤로 간다. */
 const WIN_WIDTH = 380;
-const WIN_HEIGHT = 680;
+const WIN_HEIGHT = 860;
 /** 채팅 사진 — 긴 쪽을 이만큼으로 줄여 JPEG로. 서버 한도(2MB)보다 넉넉히 작게. */
 const PHOTO_MAX_SIDE = 1600;
 const PHOTO_MAX_BYTES = 1_500_000;

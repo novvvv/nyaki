@@ -19,15 +19,13 @@
     <!-- 채팅 — 냐키를 누르면 열린다. 내가 고른 화면은 오른쪽 사진, 냐키는 왼쪽에서 읽은 글자 ·
          번역을 보내 준다. 자리는 renderer.js placePanel이 캐릭터를 따라 정한다. -->
     <section id="chat" class="chat hit" hidden aria-label="채팅">
+      <!-- 머리말 — 왼쪽 기록 지우기, 가운데 플랜 알약(누르면 nyaki.kr 요금제. 지우기를 한 번 누르면
+           여기에 "한 번 더 누르면 지운다"가 뜬다), 오른쪽 닫기. -->
       <header class="chat-head">
-        <span class="face chat-face" aria-hidden="true"><img alt="" draggable="false" /></span>
-        <div class="chat-title">
-          <p id="chat-name" class="chat-name">냐키</p>
-          <p id="chat-sub" class="chat-sub"></p>
-        </div>
         <button id="chat-clear" class="chat-icon" type="button" title="기록 지우기" aria-label="기록 지우기">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" /></svg>
         </button>
+        <button id="chat-plan" class="plan-pill" type="button"></button>
         <button id="chat-close" class="chat-icon" type="button" title="닫기" aria-label="닫기">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>

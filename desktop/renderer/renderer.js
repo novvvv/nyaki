@@ -15,10 +15,8 @@ const bubbleActions = document.getElementById("bubble-actions");
 const chat = document.getElementById("chat");
 const chatList = document.getElementById("chat-list");
 const chatNotice = document.getElementById("chat-notice");
-const chatName = document.getElementById("chat-name");
-const chatSub = document.getElementById("chat-sub");
+const chatPlan = document.getElementById("chat-plan");
 const chatLocked = document.getElementById("chat-locked");
-const chatFace = chat.querySelector(".chat-face img");
 const chatClear = document.getElementById("chat-clear");
 const saveSheet = document.getElementById("save-sheet");
 const figure = document.getElementById("nyaki");
@@ -52,8 +50,6 @@ const LINES = {
     greetingTitle: "무엇을 읽어 드릴까요?",
     greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
     chatLocked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
-    keptHere: "기록은 이 맥에만 남겨 둘게요",
-    loadingHistory: "기록을 불러오는 중이에요…",
     clearArmed: "한 번 더 누르면 기록을 다 지울게요",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -100,8 +96,6 @@ const LINES = {
     greetingTitle: "뭘 읽어 줄까냥?",
     greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
     chatLocked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
-    keptHere: "기록은 이 맥에만 남는다냥",
-    loadingHistory: "기록을 불러오는 중이다냥…",
     clearArmed: "한 번 더 누르면 기록을 다 지운다냥",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -193,8 +187,8 @@ const BUBBLE_FIT = {
 /** 창 가장자리 여백 — 위 · 아래(그림자 자리 포함), 옆 */
 const EDGE_Y = 10;
 const EDGE_X = 16;
-/** 채팅 창 높이 — 자리가 모자라면 MIN까지 줄인다. */
-const CHAT_HEIGHT = 460;
+/** 채팅 창 높이(폭 340 — 휴대폰 화면 비율에 가깝게) — 자리가 모자라면 MIN까지 줄인다. */
+const CHAT_HEIGHT = 640;
 const CHAT_MIN_HEIGHT = 240;
 
 function clampNumber(value, min, max) {
@@ -506,14 +500,18 @@ function photoRow(entry) {
   return row;
 }
 
-/** 냐키가 하는 말 한 줄(왼쪽, 얼굴과 함께). body는 말풍선 안에 넣을 것들. */
+/** 냐키가 하는 말 — 말풍선 없이 글로. 첫 줄(body[0], 읽는 중이면 전부)은 작은 얼굴 옆에. */
 function nyakiRow(body, { typing = false } = {}) {
   const row = document.createElement("li");
   row.className = "row bot";
   const message = document.createElement("div");
   message.className = `msg${typing ? " typing" : ""}`;
-  message.append(...body);
-  row.append(face("msg-face"), message);
+  const [first, ...rest] = body;
+  const head = document.createElement("div");
+  head.className = "msg-head";
+  head.append(face("msg-face"), ...(typing ? body : [first]));
+  message.append(head, ...(typing ? [] : rest));
+  row.append(message);
   return row;
 }
 
@@ -645,20 +643,32 @@ function renderNotice() {
   chatNotice.replaceChildren(body, ...(actions.length ? [actionsRow(actions)] : []));
 }
 
+/** 머리말 — 가운데 플랜 알약. 기록 지우기를 한 번 누른 동안은 그 자리에 확인 말을 띄운다. */
 function renderHead() {
-  chatName.textContent = character === "cat" ? "냐키" : "냥키";
-  chatFace.src = FACES[character];
   const say = lines();
-  if (Date.now() < clearArmedUntil) {
-    chatSub.textContent = say.clearArmed;
-  } else if (chatState.loading) {
-    chatSub.textContent = say.loadingHistory;
+  const armed = Date.now() < clearArmedUntil;
+  chatPlan.classList.toggle("armed", armed);
+  if (armed) {
+    chatPlan.replaceChildren(textSpan(say.clearArmed, "plan-armed"));
+    chatPlan.title = "";
   } else {
-    chatSub.textContent = say.keptHere;
+    chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
+    chatPlan.title = "nyaki.kr 요금제 보기";
   }
   chatLocked.textContent = say.chatLocked;
-  chatClear.classList.toggle("armed", Date.now() < clearArmedUntil);
+  chatClear.classList.toggle("armed", armed);
 }
+
+function textSpan(text, className) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+
+chatPlan.addEventListener("click", () => {
+  if (!chatPlan.classList.contains("armed")) window.nyaki.openPricing();
+});
 
 /** 채팅 전체를 다시 그린다(많아야 백몇십 줄). */
 function renderChat({ toBottom = false } = {}) {

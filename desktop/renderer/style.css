@@ -842,15 +842,24 @@ body.character-cat .face img {
   font-size: 11px;
 }
 
-/* 클라우드에 저장함 — 저장한 냐키 답 아래 한 줄 */
-.msg-saved {
-  margin-top: 6px;
-  color: var(--ink-soft);
-  font-size: 11px;
+/* 단어장에 넣은 단어 — 냐키가 따로 보내는 메시지(어느 단어장 · 단어 · 의미 · 사진) */
+.added-term {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
-.msg-saved::before {
-  content: "✓ ";
+.added-meaning {
+  font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.added-meta {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 11px;
 }
 
 /* 단어장에 추가 폼 — 채팅 전체를 덮는다(머리말 · 칸 · 버튼 줄). 채팅과 달리 늘 어둡게.

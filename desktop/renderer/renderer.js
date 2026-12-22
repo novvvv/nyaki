@@ -50,6 +50,7 @@ const LINES = {
     greeting: "읽고 싶은 곳을 골라 주세요.\n글자를 읽고 한국어로 옮겨 드릴게요.",
     reading: "읽는 중이에요",
     read: "읽어 왔어요.",
+    added: (book) => `${book || "단어장"}에 추가했어요.`,
     empty: "글자를 찾지 못했어요.\n글자가 있는 곳을 조금 넓게 골라 주세요.",
     permission:
       "화면을 볼 수 없어요.\n시스템 설정 → 개인정보 보호 및 보안 →\n화면 및 시스템 오디오 녹화에서 허용하고\n냐키를 다시 켜 주세요.\n(개발 중에는 냐키를 실행한 터미널 앱을 허용)",
@@ -73,6 +74,7 @@ const LINES = {
     greeting: "읽고 싶은 곳을 골라 달라냥.\n글자를 읽고 한국어로 옮겨 주겠다냥.",
     reading: "읽는 중이다냥",
     read: "읽어 왔다냥!",
+    added: (book) => `${book || "단어장"}에 저장했다냥!`,
     empty: "글자를 못 찾았다냥.\n글자가 있는 곳을 조금 넓게 골라 달라냥.",
     permission:
       "화면을 볼 수 없다냥.\n시스템 설정 → 개인정보 보호 및 보안 →\n화면 및 시스템 오디오 녹화에서 허용하고\n다시 켜 달라냥.\n(개발 중에는 실행한 터미널 앱을 허용)",
@@ -537,14 +539,21 @@ function readRows(entry) {
       ["지우기", (element) => void deleteEntry(entry, element)],
     ]),
   );
-  for (const added of entry.added ?? []) {
-    const where = added.bookTitle ? `${added.bookTitle}에 추가함` : "단어장에 추가함";
-    const term = added.term ? ` · ${shorten(added.term, 24)}` : "";
-    body.push(textBlock(`${where}${term}${added.photo ? " · 사진 포함" : ""}`, "msg-saved"));
-  }
   if (entry.note) body.push(textBlock(entry.note, "msg-note"));
   rows.push(nyakiRow(body));
+  for (const added of entry.added ?? []) rows.push(addedRow(entry, added));
   return rows;
+}
+
+/** 단어장에 넣은 단어 하나 → 냐키가 알려 주는 메시지(어느 단어장 · 단어 · 의미 · 사진). */
+function addedRow(entry, added) {
+  const body = [textBlock(lines().added(added.bookTitle), "msg-say")];
+  if (added.term) body.push(textBlock(shorten(added.term, 60), "added-term"));
+  if (added.meaning) body.push(textBlock(shorten(added.meaning, 80), "added-meaning"));
+  if (added.photo) body.push(textBlock("사진 포함", "added-meta"));
+  const row = nyakiRow(body);
+  row.dataset.addedFor = entry.id;
+  return row;
 }
 
 function dayRow(date) {
@@ -638,7 +647,8 @@ chatClear.addEventListener("click", async () => {
 // ── 단어장에 추가 ─────────────────────────────────────────
 // 냐키 답의 "단어장에 추가" → 채팅을 덮는 폼. 웹 단어 추가 폼(web/src/components/word-form.tsx)과
 // 같은 칸 · 같은 검사이고, 원문은 단어, 번역은 의미에 미리 채운다(모두 고칠 수 있다). 사진은 고른
-// 화면이 먼저 들어 있고, 웹처럼 바꾸기(맥에서 파일 고르기) · 빼기 · 넣기를 한다 — 카드 사진은
+// 화면이 먼저 들어 있고, 웹처럼 바꾸기(맥에서 파일 고르기) · 빼기 · 넣기, 그리고 화면 캡처(글자 읽기와
+// 같은 선택 화면으로 찍기)를 한다. 넣고 나면 냐키가 메시지로 알려 준다(addedRow) — 카드 사진은
 // 프리미엄이라 잠긴 계정은 웹처럼 안내만 본다. 폼은 늘 어둡게 그린다(style.css .save-sheet).
 // 서식(굵게 · 형광 · 밑줄)은 아직 없다 — 웹에서 고칠 수 있다.
 // 로그인 전이면 로그인부터(로그인하면 기록을 다시 불러오면서 이 폼도 다시 그린다).
@@ -700,6 +710,8 @@ function openWordForm(entry) {
     photo: entry.photo ? { kind: "capture", preview: entry.photo } : null,
     /** 파일 고르기 창을 연 동안 */
     picking: false,
+    /** "화면 캡처"로 찍는 중(그동안 채팅을 치운다) */
+    capturing: false,
     photoError: null,
     /** 의미를 손댔는지 — 손대지 않았으면 늦게 온 번역으로 채운다. */
     meaningTouched: false,
@@ -806,16 +818,19 @@ function photoField(state) {
   }
   const buttons = document.createElement("div");
   buttons.className = "form-photo-actions";
+  const busy = state.picking || state.capturing || state.saving;
   const pick = button(state.picking ? "여는 중…" : state.photo ? "사진 바꾸기" : "사진 넣기", () => void pickPhoto(state));
-  pick.disabled = state.picking || state.saving;
-  buttons.append(pick);
+  pick.disabled = busy;
+  const capture = button("화면 캡처", () => void capturePhoto(state));
+  capture.disabled = busy;
+  buttons.append(pick, capture);
   if (state.photo) {
     const remove = button("사진 빼기", () => {
       state.photo = null;
       state.photoError = null;
       renderWordForm();
     });
-    remove.disabled = state.picking || state.saving;
+    remove.disabled = busy;
     buttons.append(remove);
   }
   field.append(
@@ -828,13 +843,29 @@ function photoField(state) {
 }
 
 async function pickPhoto(state) {
-  if (state.picking || state.saving) return;
+  if (state.picking || state.capturing || state.saving) return;
   state.picking = true;
   state.photoError = null;
   renderWordForm();
   const result = await window.nyaki.pickPhoto().catch(() => ({ error: "사진을 열지 못했어요." }));
   if (wordForm !== state) return;
   state.picking = false;
+  if (result.token) state.photo = { kind: "picked", token: result.token, preview: result.preview };
+  else if (result.error) state.photoError = result.error;
+  renderWordForm();
+}
+
+// 화면 캡처 — 고르는 동안 채팅(폼)을 치워 찍을 곳을 가리지 않게 하고, 끝나면 입력하던 그대로
+// 다시 띄운다. 찍은 사진은 고른 사진과 같이 다룬다(kind "picked").
+async function capturePhoto(state) {
+  if (state.picking || state.capturing || state.saving) return;
+  state.capturing = true;
+  state.photoError = null;
+  chat.hidden = true;
+  const result = await window.nyaki.capturePhoto().catch(() => ({ error: "화면을 찍지 못했어요." }));
+  state.capturing = false;
+  chat.hidden = false;
+  if (wordForm !== state) return;
   if (result.token) state.photo = { kind: "picked", token: result.token, preview: result.preview };
   else if (result.error) state.photoError = result.error;
   renderWordForm();
@@ -970,7 +1001,7 @@ function validateWordForm(state) {
 
 async function submitWordForm() {
   const state = wordForm;
-  if (!state || state.saving || state.loading || state.picking) return;
+  if (!state || state.saving || state.loading || state.picking || state.capturing) return;
   state.error = null;
   if (!validateWordForm(state)) {
     renderWordForm();
@@ -996,7 +1027,10 @@ async function submitWordForm() {
   // 그동안 닫았거나 다른 줄을 열었으면 폼은 건드리지 않는다.
   const entry = findRead(state.id);
   if (result.ok && entry) {
-    entry.added = result.added ?? [...(entry.added ?? []), { bookTitle: book?.title ?? "", term: state.fields.term }];
+    entry.added = result.added ?? [
+      ...(entry.added ?? []),
+      { bookTitle: book?.title ?? "", term: state.fields.term.trim(), meaning: state.fields.meaning.trim() },
+    ];
     entry.note = result.note ?? null;
   }
   if (wordForm !== state) {
@@ -1007,6 +1041,17 @@ async function submitWordForm() {
     closeWordForm();
     setMood("happy");
     renderChat();
+    // 냐키가 알려 주는 메시지(addedRow)가 보이게 — 예전 줄에서 넣었으면 목록 가운데라서.
+    // scrollIntoView는 창 전체(overflow: hidden)까지 밀 수 있어서 목록만 직접 움직인다.
+    const row = [...chatList.querySelectorAll("[data-added-for]")]
+      .filter((item) => item.dataset.addedFor === state.id)
+      .at(-1);
+    if (row) {
+      const list = chatList.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      if (box.bottom > list.bottom) chatList.scrollTop += box.bottom - list.bottom + 8;
+      else if (box.top < list.top) chatList.scrollTop -= list.top - box.top + 8;
+    }
     return;
   }
   state.saving = false;

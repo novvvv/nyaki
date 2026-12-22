@@ -61,6 +61,9 @@ const PICK_MAX_BYTES = 10 * 1024 * 1024;
 const PICK_MESSAGES = {
   type: "JPG, PNG, WebP 사진만 넣을 수 있어요.",
   size: "10MB보다 큰 사진은 넣을 수 없어요.",
+  busy: "다른 곳을 고르는 중이에요. 끝난 뒤에 다시 눌러 주세요.",
+  capture: "화면을 찍지 못했어요.",
+  permission: "화면을 볼 수 없어요. 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹화에서 허용해 주세요.",
 };
 /** 화면 오른쪽 끝에서 띄우는 거리 */
 const MARGIN = 16;
@@ -481,9 +484,10 @@ function wait(ms) {
  * 읽을 곳 고르기 — 모니터마다 그 모니터를 덮는 어두운 선택 창(renderer/select.html)을 띄우고,
  * 어느 한 곳에서 드래그한 사각형을 전역 좌표(포인트, 주 모니터 왼쪽 위가 0,0)로 돌려준다.
  * 그만두면 null. 선택 창은 냐키(floating)보다 위(screen-saver)에 뜬다.
+ * purpose — "read"(글자 읽기) · "photo"(카드 사진으로 찍기). 안내 문구만 다르다.
  * @returns {Promise<{x: number, y: number, width: number, height: number} | null>}
  */
-function pickRegion() {
+function pickRegion(purpose = "read") {
   return new Promise((resolve) => {
     /** @type {Map<number, {overlay: BrowserWindow, bounds: Electron.Rectangle}>} webContents id → 창 · 모니터 */
     const overlays = new Map();
@@ -563,7 +567,7 @@ function pickRegion() {
           overlay.focus();
         }
       });
-      overlay.loadFile(path.join(__dirname, "renderer", "select.html"), { query: { character } });
+      overlay.loadFile(path.join(__dirname, "renderer", "select.html"), { query: { character, purpose } });
     }
   });
 }
@@ -791,15 +795,48 @@ ipcMain.handle("nyaki:pick-photo", async () => {
   try {
     await run("/usr/bin/sips", ["-s", "format", "jpeg", file, "--out", temp]);
     const jpeg = cardPhotoFrom(temp);
-    if (!jpeg) return { error: PICK_MESSAGES.type };
-    const token = crypto.randomUUID();
-    pickedPhotos.clear();
-    pickedPhotos.set(token, jpeg);
-    return { token, preview: `data:image/jpeg;base64,${jpeg.toString("base64")}` };
+    return jpeg ? keepPicked(jpeg) : { error: PICK_MESSAGES.type };
   } catch {
     return { error: PICK_MESSAGES.type };
   } finally {
     fs.rm(temp, { force: true }, () => {});
+  }
+});
+
+/** 폼이 고른 사진(JPEG)을 넣을 때까지 둔다 — 화면에는 열쇠와 미리보기만 준다. 마지막 한 장만. */
+function keepPicked(jpeg) {
+  const token = crypto.randomUUID();
+  pickedPhotos.clear();
+  pickedPhotos.set(token, jpeg);
+  return { token, preview: `data:image/jpeg;base64,${jpeg.toString("base64")}` };
+}
+
+// 단어장에 추가 폼의 "화면 캡처" — 글자 읽기와 같은 선택 화면으로 고른 곳을 찍어 카드 사진으로.
+// 글자를 읽거나 채팅에 줄을 만들지 않는다. 글자 읽기와 한 번에 하나만(busy).
+// 돌려주는 것 — { token, preview } · { canceled } · { error }
+ipcMain.handle("nyaki:capture-photo", async () => {
+  if (busy || !win) return { error: PICK_MESSAGES.busy };
+  const access = screenAccess();
+  if (access === "denied" || access === "restricted") return { error: PICK_MESSAGES.permission };
+  busy = true;
+  const file = path.join(os.tmpdir(), `nyaki-photo-${process.pid}-${Date.now()}.png`);
+  try {
+    const region = await pickRegion("photo");
+    if (!region) return { canceled: true };
+    // 선택 창이 화면에서 완전히 사라진 다음에 찍는다(어두운 막이 같이 찍히지 않게).
+    await wait(150);
+    const { x, y, width, height } = region;
+    await run("/usr/sbin/screencapture", ["-x", `-R${x},${y},${width},${height}`, file]);
+    if (!fs.existsSync(file)) return { error: PICK_MESSAGES.capture };
+    // 권한이 없으면 배경 화면만 찍힌다 — 미리보기에 그대로 보이니 따로 막지 않는다(개발 중에는
+    // 권한이 터미널 앱에 붙어서 냐키 쪽 상태로는 알 수 없다).
+    const jpeg = cardPhotoFrom(file);
+    return jpeg ? keepPicked(jpeg) : { error: PICK_MESSAGES.capture };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    fs.rm(file, { force: true }, () => {});
+    busy = false;
   }
 });
 
@@ -834,6 +871,7 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
       bookTitle: typeof bookTitle === "string" ? bookTitle : "",
       wordId: result.wordId,
       term: String(fields.term ?? "").trim(),
+      meaning: String(fields.meaning ?? "").trim(),
       photo: result.photoSaved,
       at: new Date().toISOString(),
     });

@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld("nyaki", {
   loadWordForm: () => ipcRenderer.invoke("nyaki:word-form"),
   /** 카드 사진 고르기(맥의 파일 고르기 창) — { token, preview } · { canceled } · { error }. */
   pickPhoto: () => ipcRenderer.invoke("nyaki:pick-photo"),
+  /** 카드 사진을 화면에서 찍기(글자 읽기와 같은 선택 화면) — { token, preview } · { canceled } · { error }. */
+  capturePhoto: () => ipcRenderer.invoke("nyaki:capture-photo"),
   /** 채팅 한 줄에서 단어장에 단어 넣기 — input: { bookId, bookTitle, fields,
    *  photo: { kind: "capture" } | { kind: "picked", token } | null }. 돌려주는 것 — { ok, added?, note?, error? }. */
   addWord: (readId, input) => ipcRenderer.invoke("nyaki:add-word", readId, input),

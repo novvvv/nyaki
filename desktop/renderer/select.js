@@ -1,4 +1,5 @@
-// 읽을 곳 고르기 — 드래그한 사각형(이 창 기준 좌표)을 main에 보낸다.
+// 읽을 곳 고르기 — 드래그한 사각형(이 창 기준 좌표)을 main에 보낸다. 단어장에 추가 폼의
+// "화면 캡처"(카드 사진으로 찍기)도 같은 화면이고, 안내 문구만 다르다(주소의 purpose=photo).
 // 너무 작게(한 번 클릭) 고르면 무시하고 다시 기다린다 — 클릭 한 번에 조용히 끝나지 않게.
 // Esc · 오른쪽 클릭 · "그만두기"로 그만둔다.
 
@@ -6,10 +7,11 @@ const selection = document.getElementById("selection");
 const sizeLabel = document.getElementById("size");
 const cancelButton = document.getElementById("cancel");
 
-// 냐키(하얀 고양이)일 때는 냥체로(main이 고른 캐릭터를 주소에 실어 준다).
-if (new URLSearchParams(location.search).get("character") === "cat") {
-  document.getElementById("guide-text").textContent = "읽을 곳을 드래그해 달라냥";
-}
+// 냐키(하얀 고양이)일 때는 냥체로(main이 고른 캐릭터와 고르는 까닭을 주소에 실어 준다).
+const query = new URLSearchParams(location.search);
+const cat = query.get("character") === "cat";
+const what = query.get("purpose") === "photo" ? "사진으로 넣을 곳을" : "읽을 곳을";
+document.getElementById("guide-text").textContent = `${what} 드래그해 ${cat ? "달라냥" : "주세요"}`;
 
 /** 이보다 작으면 고른 것으로 보지 않는다(px) */
 const MIN_SIZE = 6;

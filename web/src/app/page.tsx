@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { CatEarsMark } from "@/components/cat-ears-mark";
 import { MinimalLabel } from "@/components/minimal-ui";
+import { NyakiFace } from "@/components/nyaki-chat";
 import { WebHome } from "@/components/web-home";
 import { pictureWords, WordCard } from "@/components/word-card";
 import { useAppMode } from "@/lib/app-mode";
@@ -126,6 +127,104 @@ function CustomChips() {
         + 직접 추가
       </span>
     </div>
+  );
+}
+
+/** 냐키 AI 해설(준비 중)의 예시 — 실제 답이 아니라 보여 주기용으로 적어 둔 것이다. */
+const AI_SAMPLE = {
+  sentence: "雨が降りそうだね。",
+  meaning: "비가 올 것 같네.",
+  reading: "あめがふりそうだね",
+  grammar: "降る(내리다) + そう — 모습을 보고 ‘곧 ~할 것 같다’고 짐작할 때",
+};
+
+/**
+ * 냐키 AI 해설 미리보기 — 맥 냐키 앱 채팅과 같은 모양(연한 회색 바탕, 내 말은 검은
+ * 말풍선, 냐키 답은 흰 말풍선과 그 아래 알약). 그림일 뿐 누를 수 없다.
+ */
+function AiChatPreview() {
+  return (
+    <figure className="w-full max-w-md rounded-3xl bg-subtle p-5 sm:p-6">
+      <figcaption className="sr-only">
+        냐키 AI 해설 미리보기 — {AI_SAMPLE.sentence}의 읽는 법 · 뜻 · 문법
+      </figcaption>
+      <div aria-hidden>
+        <div className="flex justify-end">
+          <p className="max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-base text-cream">
+            {AI_SAMPLE.sentence}
+          </p>
+        </div>
+        <div className="mt-5 flex items-start gap-2.5">
+          <NyakiFace className="size-8 ring-1 ring-ink/10" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="text-xs text-ink/60">냐키</p>
+            <div className="w-fit max-w-full rounded-2xl rounded-tl-md bg-card px-4 py-3 text-ink">
+              <p className="text-lg leading-loose">
+                <ruby>
+                  雨<rt className="text-[0.55em] text-ink/60">あめ</rt>
+                </ruby>
+                が
+                <ruby>
+                  降<rt className="text-[0.55em] text-ink/60">ふ</rt>
+                </ruby>
+                りそうだね。
+              </p>
+              <p className="text-sm text-ink/75">{AI_SAMPLE.meaning}</p>
+            </div>
+            <div className="w-fit max-w-full rounded-2xl rounded-tl-md bg-card px-4 py-3 text-sm leading-relaxed text-ink/85">
+              <span className="font-medium text-ink">降りそう</span>는 降る(내리다)에
+              そう가 붙은 거다냥. 하늘을 보고 ‘곧 ~할 것 같다’고 짐작할 때
+              쓴다냥.
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              <span className="rounded-full bg-ink px-3 py-1 text-xs font-medium text-cream">
+                단어장에 추가
+              </span>
+              <span className="rounded-full border border-ink/15 bg-card px-3 py-1 text-xs text-ink/75">
+                예문 더 보기
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+/** 냐키 AI 해설을 소개하는 한 문단 — 두 스킨이 같이 쓴다. 아직 없는 기능이라 앞으로의 일로 쓴다. */
+const AI_INTRO =
+  "애니 대사도, 교재 예문도 그대로 넣으면 냐키가 읽는 법 · 뜻 · 문법을 풀어 주고, 마음에 드는 단어는 바로 내 단어장에 담을 수 있게 만들고 있어요. 웹과 맥 냐키 앱에서 함께 쓸 수 있어요.";
+
+/** 첫 화면의 새 소식 알약 — 누르면 AI 해설 섹션으로 내려간다. */
+function AiBadge() {
+  return (
+    <a
+      href="#ai"
+      className="mt-8 inline-flex items-center gap-2 rounded-full border border-ink/15 py-1 pl-1 pr-3 text-sm text-ink/75 transition-colors hover:border-ink/40 hover:text-ink"
+    >
+      <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-cream">
+        NEW
+      </span>
+      냐키 AI 해설 준비 중
+      <span aria-hidden>→</span>
+    </a>
+  );
+}
+
+/** 냐키 스킨의 AI 해설 섹션 — 왼쪽 글, 오른쪽 채팅 미리보기. */
+function AiSection() {
+  return (
+    <section
+      id="ai"
+      className="grid scroll-mt-24 items-center gap-12 border-t border-ink/10 py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+    >
+      <SectionHead title="모르는 문장은 냐키에게" status="준비 중">
+        {AI_INTRO}
+      </SectionHead>
+      <div className="flex lg:justify-end">
+        <AiChatPreview />
+      </div>
+    </section>
   );
 }
 
@@ -267,6 +366,12 @@ function MinimalLanding() {
         <p className="mt-3 max-w-md text-ink/60">
           뇌과학이 증명한 두 가지 암기법, 냐키가 제일 편하게 떠먹여 줄게요.
         </p>
+        <a
+          href="#ai"
+          className="mt-3 text-xs text-ink/60 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+        >
+          NEW · 냐키 AI 해설 준비 중
+        </a>
         <Link
           href="/login?next=%2Fword-books"
           className="mt-6 inline-flex h-10 items-center bg-ink px-5 text-cream transition-colors hover:bg-ink/85"
@@ -302,6 +407,36 @@ function MinimalLanding() {
           </li>
         ))}
       </ol>
+
+      <section
+        id="ai"
+        aria-labelledby="ai-title"
+        className="mt-10 scroll-mt-24 border-t border-taupe pt-6"
+      >
+        <div className="flex items-baseline gap-3">
+          <MinimalLabel id="ai-title">냐키 AI 해설</MinimalLabel>
+          <span className="text-xs text-ink/50">준비 중</span>
+        </div>
+        <p className="mt-1.5 max-w-2xl text-ink/60">{AI_INTRO}</p>
+        <dl className="mt-3 border-t border-taupe">
+          {[
+            ["문장", AI_SAMPLE.sentence],
+            ["읽기", AI_SAMPLE.reading],
+            ["뜻", AI_SAMPLE.meaning],
+            ["문법", AI_SAMPLE.grammar],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-2 border-b border-taupe py-2"
+            >
+              <dt className="text-xs text-ink/45">{label}</dt>
+              <dd className={label === "문장" ? "text-base text-ink" : "text-ink/70"}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       <div className="mt-10 grid gap-x-12 gap-y-10 border-t border-taupe pt-6 md:grid-cols-2">
         <section aria-labelledby="cards-title">
@@ -400,7 +535,7 @@ function CatOnly() {
  * 로그인 안 한 사람에게는 냐키가 무엇인지 알려주는 짧은 랜딩을 보여준다.
  * 첫 화면 — 왼쪽 글(명조 제목 · 한 문장 · 버튼), 오른쪽 냐키와 그 앞에 놓인 카드 한 장.
  * 1280×800에서 제목 · 문장 · 버튼이 스크롤 없이 모두 보인다.
- * 그다음 그림 카드 세 장, 기능 넷, 요금제.
+ * 그다음 그림 카드 세 장, 냐키 AI 해설(준비 중), 기능 넷, 요금제.
  */
 export default function HomePage() {
   const { ready, user } = useAuth();
@@ -432,8 +567,9 @@ export default function HomePage() {
           <p className="mt-6 max-w-md text-balance text-lg leading-relaxed text-ink/75">
             뇌과학이 증명한 두 가지 암기법, 냐키가 제일 편하게 떠먹여 줄게요.
           </p>
+          <AiBadge />
           {/* 테스트 화면의 외움 버튼과 같은 모양 — 귀 · 눈이 달린 것이 주요 버튼이다. */}
-          <div className="mt-10 flex flex-wrap items-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/login?next=%2Fword-books"
               className="group relative inline-flex h-12 min-w-44 items-center justify-center whitespace-nowrap rounded-lg border border-ink bg-ink px-8 text-base font-medium text-cream transition-colors hover:bg-ink/85"
@@ -488,6 +624,8 @@ export default function HomePage() {
           ))}
         </ul>
       </section>
+
+      <AiSection />
 
       {/* 기능 넷 — 같은 모양의 카드 네 장 대신, 그림 · 제목 · 글을 한 줄씩 선으로 가른다. */}
       <section className="border-t border-ink/10">

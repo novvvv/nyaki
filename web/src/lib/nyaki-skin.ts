@@ -11,9 +11,10 @@ import { useCallback, useSyncExternalStore } from "react";
  * 일어섰다가(wake.svg) 원래 표정으로 돌아간다. 표정과 상관없이 — 메인은 파이팅 · 웃음 얼굴이라서.
  * 그림마다 바뀌는 순간의 움직임이 들어 있다.
  *
- * 서버는 고른 스킨을 몰라서 사람 냐키로 그린다. 고양이를 고른 사람은 리액트가 뜨기 전에 사람
- * 냐키가 번쩍이지 않게, 그리기 전에 <html data-nyaki-skin="cat">을 달고(NYAKI_SKIN_SCRIPT)
- * globals.css가 사람 냐키 그림을 숨긴다. 일부러 사람 냐키를 보여 주는 곳(상점)은 data-nyaki-keep.
+ * 기본은 냐키(하얀 고양이). 아무것도 고르지 않았으면 고양이이고, 상점에서 냥키(사람)를 고른 기기만
+ * 사람 그림이다. 서버는 고른 스킨을 몰라서 고양이로 그린다. 냥키를 고른 사람은 리액트가 뜨기 전에
+ * 고양이가 번쩍이지 않게, 그리기 전에 <html data-nyaki-skin="default">를 달고(NYAKI_SKIN_SCRIPT)
+ * globals.css가 고양이 그림을 숨긴다. 일부러 고양이를 보여 주는 곳(상점)은 data-nyaki-keep.
  */
 export type NyakiSkin = "default" | "cat";
 export type NyakiMood = "normal" | "happy" | "angry" | "fighting";
@@ -21,12 +22,15 @@ export type NyakiMood = "normal" | "happy" | "angry" | "fighting";
 export type NyakiPose = "awake" | "loaf" | "sleep" | "wake";
 
 export const NYAKI_SKINS: readonly { id: NyakiSkin; name: string }[] = [
-  // 데스크탑 앱과 같은 이름 — 사람 모습은 냥키, 하얀 고양이는 냐키. id는 저장된 값과 맞추려고 그대로.
+  // 데스크탑 앱과 같은 이름 — 사람 모습은 냥키, 하얀 고양이는 냐키. id는 저장된 값과 맞추려고 그대로
+  // ("default"가 냥키지만 기본 스킨은 아니다 — 기본은 DEFAULT_SKIN).
   { id: "default", name: "냥키" },
   { id: "cat", name: "냐키" },
 ];
 
 const KEY = "nyaki.skin";
+/** 아무것도 고르지 않았을 때 · 서버에서 그릴 때의 스킨 — 냐키(하얀 고양이). */
+const DEFAULT_SKIN: NyakiSkin = "cat";
 /** 같은 탭 안에서 바꿨을 때 알리는 이벤트 — storage 이벤트는 다른 탭에만 간다. */
 const EVENT = "nyaki-skin-change";
 
@@ -37,15 +41,15 @@ function isSkin(value: unknown): value is NyakiSkin {
 function read(): NyakiSkin {
   try {
     const value = window.localStorage.getItem(KEY);
-    return isSkin(value) ? value : "default";
+    return isSkin(value) ? value : DEFAULT_SKIN;
   } catch {
-    return "default";
+    return DEFAULT_SKIN;
   }
 }
 
-/** <html data-nyaki-skin> — 고양이면 "cat", 아니면 뗀다. */
+/** <html data-nyaki-skin> — 냥키(사람)면 "default", 기본(고양이)이면 뗀다. */
 function markRoot(skin: NyakiSkin) {
-  if (skin === "cat") document.documentElement.dataset.nyakiSkin = "cat";
+  if (skin === "default") document.documentElement.dataset.nyakiSkin = "default";
   else delete document.documentElement.dataset.nyakiSkin;
 }
 
@@ -73,16 +77,16 @@ export function setNyakiSkin(skin: NyakiSkin) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** layout.tsx가 그리기 전에 돌린다 — 고양이를 골랐으면 <html data-nyaki-skin="cat">. */
-export const NYAKI_SKIN_SCRIPT = `(function(){try{if(localStorage.getItem(${JSON.stringify(KEY)})==="cat")document.documentElement.dataset.nyakiSkin="cat"}catch(e){}})()`;
+/** layout.tsx가 그리기 전에 돌린다 — 냥키(사람)를 골랐으면 <html data-nyaki-skin="default">. */
+export const NYAKI_SKIN_SCRIPT = `(function(){try{if(localStorage.getItem(${JSON.stringify(KEY)})==="default")document.documentElement.dataset.nyakiSkin="default"}catch(e){}})()`;
 
 export function nyakiImage(skin: NyakiSkin, mood: NyakiMood): string {
   return `/nyaki/${skin}/${mood}.${skin === "cat" ? "svg" : "webp"}`;
 }
 
-/** 지금 고른 스킨. 서버에서 그릴 때는 기본이다. */
+/** 지금 고른 스킨. 서버에서 그릴 때는 기본(고양이)이다. */
 export function useNyakiSkin(): NyakiSkin {
-  return useSyncExternalStore(subscribe, read, () => "default");
+  return useSyncExternalStore(subscribe, read, () => DEFAULT_SKIN);
 }
 
 // ── 고양이 자세 ──────────────────────────────────────────

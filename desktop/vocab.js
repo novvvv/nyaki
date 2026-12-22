@@ -84,7 +84,8 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
   /**
    * 단어 하나를 넣는다. fields는 화면에서 고친 칸(검사는 화면과 여기 둘 다).
    * photo(Buffer, JPEG)가 있으면 카드 사진으로 붙인다.
-   * 돌려주는 것 — { wordId, photoSaved, note? }(note: 사진만 못 붙였을 때 한마디).
+   * 돌려주는 것 — { wordId, photoSaved, photoError? }(photoError: 사진만 못 붙였을 때 — 서버가 준
+   * 까닭 또는 "").
    */
   async function addWord({ bookId, fields, photo }) {
     const term = String(fields.term ?? "").trim();
@@ -121,8 +122,9 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
       await attachPhoto(id, photo);
       return { wordId: id, photoSaved: true };
     } catch (error) {
-      const reason = error instanceof ApiError && error.status === 403 ? ` ${error.message}` : "";
-      return { wordId: id, photoSaved: false, note: `사진은 붙이지 못했어요.${reason} 단어는 추가했어요.` };
+      // 403(프리미엄이 아님)만 서버가 준 까닭을 덧붙인다. 말은 main.js가 캐릭터 말투로 만든다.
+      const reason = error instanceof ApiError && error.status === 403 ? error.message : "";
+      return { wordId: id, photoSaved: false, photoError: reason };
     }
   }
 

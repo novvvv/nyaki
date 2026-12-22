@@ -17,6 +17,7 @@ const chatList = document.getElementById("chat-list");
 const chatNotice = document.getElementById("chat-notice");
 const chatName = document.getElementById("chat-name");
 const chatSub = document.getElementById("chat-sub");
+const chatPrompt = document.getElementById("chat-prompt");
 const chatFace = chat.querySelector(".chat-face img");
 const chatClear = document.getElementById("chat-clear");
 const saveSheet = document.getElementById("save-sheet");
@@ -42,12 +43,37 @@ const HINT_MS = 7000;
 
 // ── 말 ──────────────────────────────────────────────────
 // 냥키(사람, 키 "nyaki")는 "~요", 냐키(하얀 고양이, 키 "cat")는 냥체 — 한다체 끝에 냥을 붙인다
-// (읽어 주겠다냥 · 골라 달라냥). 안내(요금제 · 저장 위치)는 캐릭터와 상관없이 "~요".
+// (읽어 주겠다냥 · 골라 달라냥). 머리말 · 안내 · 폼의 도움말과 오류까지 화면에 보이는 문장은
+// 모두 캐릭터가 하는 말로(버튼 · 칸 이름만 그대로). main.js가 주는 말은 main.js speak가 맞춘다.
 
 const LINES = {
   nyaki: {
     hint: (key) => `저를 누르면 채팅이 열려요.\n${key}를 누르면 바로 화면 글자를 읽어 드릴게요.`,
-    greeting: "읽고 싶은 곳을 골라 주세요.\n글자를 읽고 한국어로 옮겨 드릴게요.",
+    greetingTitle: "무엇을 읽어 드릴까요?",
+    greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
+    prompt: "읽을 곳을 골라 주세요",
+    keptHere: "기록은 이 맥에만 남겨 둘게요",
+    loadingHistory: "기록을 불러오는 중이에요…",
+    clearArmed: "한 번 더 누르면 기록을 다 지울게요",
+    historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
+    deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
+    clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
+    photoIncluded: "사진도 붙였어요",
+    formLoading: "단어장을 불러오는 중이에요…",
+    formLogin: "단어장에 넣으려면 웹 냐키 계정으로 로그인해 주세요.",
+    formError: (message) => `단어장을 불러오지 못했어요.\n${message}`,
+    formNoBooks: "단어장이 아직 없어요.\nnyaki.kr에서 먼저 만들어 주세요.",
+    photoHelp: "카드 앞면과 뒷면에 같이 보여 드려요. JPG · PNG · WebP, 10MB까지예요.",
+    photoLocked: "단어마다 사진을 붙여 그림으로 외울 수 있어요. 곧 프리미엄으로 열려요.",
+    photoOpenError: "사진을 열지 못했어요.",
+    captureError: "화면을 찍지 못했어요.",
+    needBook: "단어장을 골라 주세요",
+    needTerm: "단어를 써 주세요",
+    needMeaning: "의미를 써 주세요",
+    tooLong: (limit) => `${limit}자까지 넣을 수 있어요`,
+    tooManyTags: (limit) => `태그는 ${limit}개까지 넣을 수 있어요`,
+    tagTooLong: (limit) => `태그 하나는 ${limit}자까지예요`,
+    addError: "단어를 넣지 못했어요. 잠시 뒤에 다시 해 주세요.",
     reading: "읽는 중이에요",
     read: "읽어 왔어요.",
     added: (book) => `${book || "단어장"}에 추가했어요.`,
@@ -71,7 +97,31 @@ const LINES = {
   },
   cat: {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
-    greeting: "읽고 싶은 곳을 골라 달라냥.\n글자를 읽고 한국어로 옮겨 주겠다냥.",
+    greetingTitle: "뭘 읽어 줄까냥?",
+    greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
+    prompt: "읽을 곳을 골라 달라냥",
+    keptHere: "기록은 이 맥에만 남는다냥",
+    loadingHistory: "기록을 불러오는 중이다냥…",
+    clearArmed: "한 번 더 누르면 기록을 다 지운다냥",
+    historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
+    deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
+    clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
+    photoIncluded: "사진도 붙였다냥",
+    formLoading: "단어장을 불러오는 중이다냥…",
+    formLogin: "단어장에 넣으려면 웹 냐키 계정으로 로그인해 달라냥.",
+    formError: (message) => `단어장을 못 불러왔다냥.\n${message}`,
+    formNoBooks: "단어장이 아직 없다냥.\nnyaki.kr에서 먼저 만들어 달라냥.",
+    photoHelp: "카드 앞면과 뒷면에 같이 보여 준다냥. JPG · PNG · WebP, 10MB까지다냥.",
+    photoLocked: "단어마다 사진을 붙여 그림으로 외울 수 있다냥. 곧 프리미엄으로 열린다냥.",
+    photoOpenError: "사진을 못 열었다냥.",
+    captureError: "화면을 못 찍었다냥.",
+    needBook: "단어장을 골라 달라냥",
+    needTerm: "단어를 써 달라냥",
+    needMeaning: "의미를 써 달라냥",
+    tooLong: (limit) => `${limit}자까지만 넣을 수 있다냥`,
+    tooManyTags: (limit) => `태그는 ${limit}개까지다냥`,
+    tagTooLong: (limit) => `태그 하나는 ${limit}자까지다냥`,
+    addError: "단어를 못 넣었다냥. 조금 있다가 다시 해 달라냥.",
     reading: "읽는 중이다냥",
     read: "읽어 왔다냥!",
     added: (book) => `${book || "단어장"}에 저장했다냥!`,
@@ -487,7 +537,7 @@ async function deleteEntry(entry, element) {
     renderChat();
   } else {
     element.disabled = false;
-    entry.note = "지우지 못했어요. 잠시 뒤에 다시 해 주세요.";
+    entry.note = lines().deleteError;
     renderChat();
   }
 }
@@ -547,12 +597,23 @@ function readRows(entry) {
 
 /** 단어장에 넣은 단어 하나 → 냐키가 알려 주는 메시지(어느 단어장 · 단어 · 의미 · 사진). */
 function addedRow(entry, added) {
-  const body = [textBlock(lines().added(added.bookTitle), "msg-say")];
-  if (added.term) body.push(textBlock(shorten(added.term, 60), "added-term"));
-  if (added.meaning) body.push(textBlock(shorten(added.meaning, 80), "added-meaning"));
-  if (added.photo) body.push(textBlock("사진 포함", "added-meta"));
-  const row = nyakiRow(body);
+  const say = lines();
+  const card = document.createElement("div");
+  card.className = "added-card";
+  if (added.term) card.append(textBlock(shorten(added.term, 60), "added-term"));
+  if (added.meaning) card.append(textBlock(shorten(added.meaning, 80), "added-meaning"));
+  if (added.photo) card.append(textBlock(say.photoIncluded, "added-meta"));
+  const row = nyakiRow([textBlock(say.added(added.bookTitle), "msg-say"), card]);
   row.dataset.addedFor = entry.id;
+  return row;
+}
+
+/** 기록이 없을 때 — 가운데 얼굴과 인사 */
+function emptyRow() {
+  const say = lines();
+  const row = document.createElement("li");
+  row.className = "empty";
+  row.append(face("empty-face"), textBlock(say.greetingTitle, "empty-title"), textBlock(say.greeting, "empty-text"));
   return row;
 }
 
@@ -573,7 +634,7 @@ function renderNotice() {
   let text = null;
   let actions = [];
   if (chatState.error) {
-    text = `기록을 불러오지 못했어요.\n${chatState.error}`;
+    text = lines().historyError(chatState.error);
     actions = [["다시 불러오기", () => void loadHistory(), true]];
   }
   chatNotice.hidden = text === null;
@@ -585,13 +646,15 @@ function renderNotice() {
 function renderHead() {
   chatName.textContent = character === "cat" ? "냐키" : "냥키";
   chatFace.src = FACES[character];
+  const say = lines();
   if (Date.now() < clearArmedUntil) {
-    chatSub.textContent = "한 번 더 누르면 기록을 모두 지워요";
+    chatSub.textContent = say.clearArmed;
   } else if (chatState.loading) {
-    chatSub.textContent = "기록을 불러오는 중…";
+    chatSub.textContent = say.loadingHistory;
   } else {
-    chatSub.textContent = "이 맥에만 남아요";
+    chatSub.textContent = say.keptHere;
   }
+  chatPrompt.textContent = say.prompt;
   chatClear.classList.toggle("armed", Date.now() < clearArmedUntil);
 }
 
@@ -601,7 +664,7 @@ function renderChat({ toBottom = false } = {}) {
   renderNotice();
   const rows = [];
   if (!chatState.loading && entries.length === 0) {
-    rows.push(nyakiRow([textBlock(lines().greeting, "msg-text")]));
+    rows.push(emptyRow());
   }
   let lastDay = null;
   for (const entry of entries) {
@@ -640,7 +703,7 @@ chatClear.addEventListener("click", async () => {
   const ok = await window.nyaki.clearHistory();
   chatClear.disabled = false;
   if (ok) entries = entries.filter((entry) => entry.type === "read" && entry.status === "reading");
-  else entries.push({ type: "say", text: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.", createdAt: new Date().toISOString() });
+  else entries.push({ type: "say", text: lines().clearError, createdAt: new Date().toISOString() });
   renderChat({ toBottom: true });
 });
 
@@ -801,7 +864,7 @@ function photoField(state) {
     top.append(badge, sheetText("카드에 사진 넣기", "form-locked-title"));
     locked.append(
       top,
-      sheetText("단어마다 사진을 붙여 그림으로 외워요. 곧 프리미엄으로 열려요.", "form-help"),
+      sheetText(lines().photoLocked, "form-help"),
       actionsRow([["요금제 보기", () => window.nyaki.openPricing()]]),
     );
     field.append(locked);
@@ -837,7 +900,7 @@ function photoField(state) {
     buttons,
     state.photoError
       ? sheetText(state.photoError, "form-error")
-      : sheetText("카드 앞면과 뒷면에 함께 보여요. JPG · PNG · WebP, 10MB 이하", "form-help"),
+      : sheetText(lines().photoHelp, "form-help"),
   );
   return field;
 }
@@ -847,7 +910,7 @@ async function pickPhoto(state) {
   state.picking = true;
   state.photoError = null;
   renderWordForm();
-  const result = await window.nyaki.pickPhoto().catch(() => ({ error: "사진을 열지 못했어요." }));
+  const result = await window.nyaki.pickPhoto().catch(() => ({ error: lines().photoOpenError }));
   if (wordForm !== state) return;
   state.picking = false;
   if (result.token) state.photo = { kind: "picked", token: result.token, preview: result.preview };
@@ -862,7 +925,7 @@ async function capturePhoto(state) {
   state.capturing = true;
   state.photoError = null;
   chat.hidden = true;
-  const result = await window.nyaki.capturePhoto().catch(() => ({ error: "화면을 찍지 못했어요." }));
+  const result = await window.nyaki.capturePhoto().catch(() => ({ error: lines().captureError }));
   state.capturing = false;
   chat.hidden = false;
   if (wordForm !== state) return;
@@ -902,18 +965,19 @@ function renderWordForm() {
   const cancel = button("취소", closeWordForm);
   state.inputs = {};
   const books = state.data?.books ?? [];
+  const say = lines();
 
   if (state.loading || !state.data) {
-    body.append(sheetText("단어장을 불러오는 중…", "sheet-text"));
+    body.append(sheetText(say.formLoading, "sheet-text"));
     foot.append(cancel);
   } else if (!state.data.loggedIn) {
-    body.append(sheetText("단어장에 추가하려면 웹 냐키 계정으로 로그인해 주세요.", "sheet-text"));
+    body.append(sheetText(say.formLogin, "sheet-text"));
     foot.append(cancel, button("로그인", () => window.nyaki.login(), true));
   } else if (state.data.error) {
-    body.append(sheetText(`단어장을 불러오지 못했어요.\n${state.data.error}`, "sheet-text"));
+    body.append(sheetText(say.formError(state.data.error), "sheet-text"));
     foot.append(cancel, button("다시 불러오기", () => void loadWordForm(state), true));
   } else if (books.length === 0) {
-    body.append(sheetText("단어장이 없어요.\nnyaki.kr에서 단어장을 먼저 만들어 주세요.", "sheet-text"));
+    body.append(sheetText(say.formNoBooks, "sheet-text"));
     foot.append(cancel, button("nyaki.kr 열기", () => window.nyaki.openWordBooks(), true));
   } else {
     const select = document.createElement("select");
@@ -982,19 +1046,20 @@ function splitTags(text) {
 /** 웹 폼과 같은 검사 — 단어 · 의미는 꼭, 칸마다 길이 한도, 태그 수 · 길이. */
 function validateWordForm(state) {
   const limits = state.data?.limits ?? {};
+  const say = lines();
   const errors = {};
-  if (!state.bookId) errors.book = "단어장을 골라 주세요";
-  if (!state.fields.term.trim()) errors.term = "단어를 입력해 주세요";
-  if (!state.fields.meaning.trim()) errors.meaning = "의미를 입력해 주세요";
+  if (!state.bookId) errors.book = say.needBook;
+  if (!state.fields.term.trim()) errors.term = say.needTerm;
+  if (!state.fields.meaning.trim()) errors.meaning = say.needMeaning;
   for (const [key] of WORD_FIELDS) {
     const limit = limits[key];
     if (!errors[key] && limit && state.fields[key].trim().length > limit) {
-      errors[key] = `${limit}자까지 넣을 수 있어요`;
+      errors[key] = say.tooLong(limit);
     }
   }
   const tags = splitTags(state.tags);
-  if (limits.tags && tags.length > limits.tags) errors.tags = `태그는 ${limits.tags}개까지 넣을 수 있어요`;
-  else if (limits.tag && tags.some((tag) => tag.length > limits.tag)) errors.tags = `태그 하나는 ${limits.tag}자까지예요`;
+  if (limits.tags && tags.length > limits.tags) errors.tags = say.tooManyTags(limits.tags);
+  else if (limits.tag && tags.some((tag) => tag.length > limits.tag)) errors.tags = say.tagTooLong(limits.tag);
   state.errors = errors;
   return Object.keys(errors).length === 0;
 }
@@ -1055,7 +1120,7 @@ async function submitWordForm() {
     return;
   }
   state.saving = false;
-  state.error = result.error || "단어를 추가하지 못했어요. 잠시 뒤에 다시 해 주세요.";
+  state.error = result.error || lines().addError;
   renderWordForm();
 }
 

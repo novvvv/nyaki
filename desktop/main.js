@@ -58,12 +58,20 @@ const CARD_PHOTO_MAX_SIDE = 1000;
 /** 폼에서 고를 수 있는 사진 — 웹(web/src/lib/photo.ts)과 같은 형식 · 원본 크기 */
 const PICK_TYPES = ["jpg", "jpeg", "png", "webp"];
 const PICK_MAX_BYTES = 10 * 1024 * 1024;
+/** 화면에 보이는 말 — 냥키(사람)는 "~요", 냐키(하얀 고양이)는 냥체(renderer.js LINES와 같은 말투). */
+function speak(plain, cat) {
+  return character === "cat" ? cat : plain;
+}
 const PICK_MESSAGES = {
-  type: "JPG, PNG, WebP 사진만 넣을 수 있어요.",
-  size: "10MB보다 큰 사진은 넣을 수 없어요.",
-  busy: "다른 곳을 고르는 중이에요. 끝난 뒤에 다시 눌러 주세요.",
-  capture: "화면을 찍지 못했어요.",
-  permission: "화면을 볼 수 없어요. 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹화에서 허용해 주세요.",
+  type: () => speak("JPG, PNG, WebP 사진만 넣을 수 있어요.", "JPG, PNG, WebP 사진만 넣을 수 있다냥."),
+  size: () => speak("10MB보다 큰 사진은 넣을 수 없어요.", "10MB보다 큰 사진은 못 넣는다냥."),
+  busy: () => speak("다른 곳을 고르는 중이에요. 끝나면 다시 눌러 주세요.", "다른 곳을 고르는 중이다냥. 끝나면 다시 눌러 달라냥."),
+  capture: () => speak("화면을 찍지 못했어요.", "화면을 못 찍었다냥."),
+  permission: () =>
+    speak(
+      "화면을 볼 수 없어요. 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹화에서 허용해 주세요.",
+      "화면을 볼 수 없다냥. 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹화에서 허용해 달라냥.",
+    ),
 };
 /** 화면 오른쪽 끝에서 띄우는 거리 */
 const MARGIN = 16;
@@ -622,7 +630,13 @@ function cardPhotoFrom(file) {
 async function readScreen() {
   if (busy || !win) return;
   if (!fs.existsSync(OCR_BIN)) {
-    send({ kind: "error", message: "OCR 프로그램이 없어요. desktop 폴더에서 npm run build:ocr을 먼저 실행해 주세요." });
+    send({
+      kind: "error",
+      message: speak(
+        "글자를 읽는 프로그램이 없어요. desktop 폴더에서 npm run build:ocr을 먼저 실행해 주세요.",
+        "글자를 읽는 프로그램이 없다냥. desktop 폴더에서 npm run build:ocr을 먼저 실행해 달라냥.",
+      ),
+    });
     return;
   }
   // 권한을 거절한 게 확실하면 고르게 하지 않고 바로 알린다.
@@ -654,7 +668,7 @@ async function readScreen() {
     // -x 셔터 소리 없음, -R 고른 사각형(전역 좌표, 포인트)만.
     const { x, y, width, height } = region;
     await run("/usr/sbin/screencapture", ["-x", `-R${x},${y},${width},${height}`, file]);
-    if (!fs.existsSync(file)) throw new Error("화면을 찍지 못했어요.");
+    if (!fs.existsSync(file)) throw new Error(PICK_MESSAGES.capture());
 
     // 내가 보낸 사진 — 채팅에 바로 띄운다(냐키는 "읽는 중").
     const photo = photoFrom(file);
@@ -673,7 +687,7 @@ async function readScreen() {
       void history
         ?.add({ id, createdAt, text, translation: null, source: null, image: photo })
         .then((saved) => send({ kind: "saved", id, ...saved }))
-        .catch(() => send({ kind: "saved", id, note: "기록을 저장하지 못했어요." }));
+        .catch(() => send({ kind: "saved", id, note: speak("기록을 남기지 못했어요.", "기록을 못 남겼다냥.") }));
       if (canTranslate) void translate(id, text);
     }
     // 권한이 없으면 배경 화면만 찍혀서 글자가 안 나온다.
@@ -785,19 +799,19 @@ ipcMain.handle("nyaki:pick-photo", async () => {
   });
   const file = picked.filePaths?.[0];
   if (picked.canceled || !file) return { canceled: true };
-  if (!PICK_TYPES.includes(path.extname(file).slice(1).toLowerCase())) return { error: PICK_MESSAGES.type };
+  if (!PICK_TYPES.includes(path.extname(file).slice(1).toLowerCase())) return { error: PICK_MESSAGES.type() };
   try {
-    if (fs.statSync(file).size > PICK_MAX_BYTES) return { error: PICK_MESSAGES.size };
+    if (fs.statSync(file).size > PICK_MAX_BYTES) return { error: PICK_MESSAGES.size() };
   } catch {
-    return { error: PICK_MESSAGES.type };
+    return { error: PICK_MESSAGES.type() };
   }
   const temp = path.join(app.getPath("temp"), `nyaki-pick-${crypto.randomUUID()}.jpg`);
   try {
     await run("/usr/bin/sips", ["-s", "format", "jpeg", file, "--out", temp]);
     const jpeg = cardPhotoFrom(temp);
-    return jpeg ? keepPicked(jpeg) : { error: PICK_MESSAGES.type };
+    return jpeg ? keepPicked(jpeg) : { error: PICK_MESSAGES.type() };
   } catch {
-    return { error: PICK_MESSAGES.type };
+    return { error: PICK_MESSAGES.type() };
   } finally {
     fs.rm(temp, { force: true }, () => {});
   }
@@ -815,9 +829,9 @@ function keepPicked(jpeg) {
 // 글자를 읽거나 채팅에 줄을 만들지 않는다. 글자 읽기와 한 번에 하나만(busy).
 // 돌려주는 것 — { token, preview } · { canceled } · { error }
 ipcMain.handle("nyaki:capture-photo", async () => {
-  if (busy || !win) return { error: PICK_MESSAGES.busy };
+  if (busy || !win) return { error: PICK_MESSAGES.busy() };
   const access = screenAccess();
-  if (access === "denied" || access === "restricted") return { error: PICK_MESSAGES.permission };
+  if (access === "denied" || access === "restricted") return { error: PICK_MESSAGES.permission() };
   busy = true;
   const file = path.join(os.tmpdir(), `nyaki-photo-${process.pid}-${Date.now()}.png`);
   try {
@@ -827,11 +841,11 @@ ipcMain.handle("nyaki:capture-photo", async () => {
     await wait(150);
     const { x, y, width, height } = region;
     await run("/usr/sbin/screencapture", ["-x", `-R${x},${y},${width},${height}`, file]);
-    if (!fs.existsSync(file)) return { error: PICK_MESSAGES.capture };
+    if (!fs.existsSync(file)) return { error: PICK_MESSAGES.capture() };
     // 권한이 없으면 배경 화면만 찍힌다 — 미리보기에 그대로 보이니 따로 막지 않는다(개발 중에는
     // 권한이 터미널 앱에 붙어서 냐키 쪽 상태로는 알 수 없다).
     const jpeg = cardPhotoFrom(file);
-    return jpeg ? keepPicked(jpeg) : { error: PICK_MESSAGES.capture };
+    return jpeg ? keepPicked(jpeg) : { error: PICK_MESSAGES.capture() };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   } finally {
@@ -853,15 +867,21 @@ function formPhoto(readId, photo) {
 // 단어장에 단어 넣기 — 채팅 한 줄(readId)에서. photo는 카드 사진(formPhoto).
 // 돌려주는 것 — { ok, added?(그 줄의 추가 기록 전체), note?, error? }.
 ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
-  if (!vocab || !auth?.account()) return { ok: false, error: "로그인해야 단어장에 넣을 수 있어요." };
-  if (typeof readId !== "string" || !input || typeof input !== "object") return { ok: false, error: "추가할 수 없어요." };
+  if (!vocab || !auth?.account()) {
+    return { ok: false, error: speak("로그인해야 단어장에 넣을 수 있어요.", "로그인해야 단어장에 넣을 수 있다냥.") };
+  }
+  if (typeof readId !== "string" || !input || typeof input !== "object") {
+    return { ok: false, error: speak("이건 넣을 수 없어요.", "이건 못 넣는다냥.") };
+  }
   const { bookId, bookTitle, fields } = input;
   if (typeof bookId !== "string" || !bookId || !fields || typeof fields !== "object") {
-    return { ok: false, error: "단어장을 골라 주세요." };
+    return { ok: false, error: speak("단어장을 골라 주세요.", "단어장을 골라 달라냥.") };
   }
   try {
     const photo = formPhoto(readId, input.photo);
-    if (input.photo && !photo) return { ok: false, error: "사진을 찾지 못했어요. 사진을 다시 골라 주세요." };
+    if (input.photo && !photo) {
+      return { ok: false, error: speak("사진을 찾지 못했어요. 다시 골라 주세요.", "사진을 못 찾았다냥. 다시 골라 달라냥.") };
+    }
     const result = await vocab.addWord({ bookId, fields, photo });
     if (input.photo?.kind === "picked") pickedPhotos.delete(input.photo.token);
     lastBookId = bookId;
@@ -875,7 +895,13 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
       photo: result.photoSaved,
       at: new Date().toISOString(),
     });
-    return { ok: true, added: added ?? null, note: result.note ?? null };
+    const note = result.photoError === undefined
+      ? null
+      : speak(
+          `사진은 붙이지 못했어요.${result.photoError ? ` ${result.photoError}` : ""} 단어는 넣어 뒀어요.`,
+          `사진은 못 붙였다냥.${result.photoError ? ` ${result.photoError}` : ""} 단어는 넣어 뒀다냥.`,
+        );
+    return { ok: true, added: added ?? null, note };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }

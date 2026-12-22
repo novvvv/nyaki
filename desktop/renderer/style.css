@@ -548,7 +548,8 @@ body {
   text-decoration-color: var(--ink);
 }
 
-/* 채팅 — 캐릭터를 누르면. 웹 냐키 채팅처럼 검은 머리말 · 얼굴 동그라미 · 흰 말풍선.
+/* 채팅 — 캐릭터를 누르면. 채팅 앱처럼 밝고 단순하게: 옅은 바탕 · 밝은 머리말, 냐키 말은 말풍선
+   없이 글로, 내가 고른 화면은 오른쪽 회색 칸, 아래는 입력 칸 모양의 읽기 버튼.
    자리(right · top · bottom)와 높이는 renderer.js placeChat이 캐릭터를 따라 정한다. */
 .chat {
   position: fixed;
@@ -560,10 +561,11 @@ body {
   width: 340px;
   height: 460px;
   overflow: hidden;
-  background: #f6f6f4;
-  border-radius: 22px;
+  background: #fafaf9;
+  border-radius: 26px;
   box-shadow:
-    0 12px 32px rgba(29, 28, 26, 0.22),
+    0 18px 44px rgba(29, 28, 26, 0.16),
+    0 2px 6px rgba(29, 28, 26, 0.05),
     0 0 0 1px rgba(29, 28, 26, 0.08);
   animation: pop 160ms ease-out;
 }
@@ -576,9 +578,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 10px 12px 14px;
-  background: var(--ink);
-  color: #fff;
+  padding: 14px 12px 10px 16px;
 }
 
 /* 얼굴 동그라미 — 냐키는 그림 위 가운데, 고양이는 왼쪽 가운데를 자른다(웹 NyakiFace와 같은 자리). */
@@ -607,9 +607,9 @@ body.character-cat .face img {
 }
 
 .chat-face {
-  width: 34px;
-  height: 34px;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+  width: 30px;
+  height: 30px;
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.08);
 }
 
 .chat-title {
@@ -621,13 +621,13 @@ body.character-cat .face img {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .chat-sub {
   margin: 0;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--ink-soft);
   font-size: 11px;
   line-height: 1.35;
   white-space: nowrap;
@@ -638,19 +638,19 @@ body.character-cat .face img {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 999px;
   background: none;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(29, 28, 26, 0.5);
   cursor: pointer;
 }
 
 .chat-icon:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: rgba(29, 28, 26, 0.06);
+  color: var(--ink);
 }
 
 /* 기록 지우기 — 한 번 누르면 붉게, 한 번 더 누르면 지운다. */
@@ -660,7 +660,7 @@ body.character-cat .face img {
 }
 
 .chat-icon svg,
-.chat-read svg {
+.composer-go svg {
   width: 16px;
   height: 16px;
   fill: none;
@@ -670,11 +670,12 @@ body.character-cat .face img {
   stroke-linejoin: round;
 }
 
-/* 안내 — 기록을 불러오지 못함. 머리말 바로 아래 한 줄. */
+/* 안내 — 기록을 불러오지 못함. 머리말 바로 아래. */
 .chat-notice {
-  padding: 8px 14px;
-  background: var(--blush-soft);
-  border-bottom: 1px solid rgba(29, 28, 26, 0.06);
+  margin: 0 12px 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(29, 28, 26, 0.05);
   color: rgba(29, 28, 26, 0.75);
   font-size: 11.5px;
   line-height: 1.5;
@@ -694,12 +695,43 @@ body.character-cat .face img {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   min-height: 0;
   margin: 0;
-  padding: 14px 12px;
+  padding: 8px 16px 14px;
   overflow-y: auto;
   list-style: none;
+}
+
+/* 기록이 없을 때 — 가운데 얼굴과 인사 */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto 0;
+  padding: 0 12px;
+  text-align: center;
+}
+
+.empty-face {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.08);
+}
+
+.empty-title {
+  font-family: "AppleMyungjo", "Nanum Myeongjo", serif;
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.empty-text {
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
 }
 
 .row {
@@ -712,36 +744,36 @@ body.character-cat .face img {
 
 .row.bot {
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 
 .msg-face {
-  width: 28px;
-  height: 28px;
-  margin-top: 2px;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.08);
 }
 
+/* 냐키가 하는 말 — 말풍선 없이 글로 */
 .msg {
+  flex: 1;
   min-width: 0;
-  max-width: 84%;
-  padding: 9px 12px;
-  background: var(--paper);
-  border-radius: 6px 18px 18px 18px;
-  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.06);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .msg-say {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   color: var(--ink-soft);
   font-size: 12px;
+  line-height: 22px;
 }
 
 .msg.typing {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 22px;
   color: var(--ink-soft);
 }
 
@@ -779,41 +811,40 @@ body.character-cat .face img {
   }
 }
 
-/* 내가 고른 화면 — 오른쪽 사진. */
+/* 내가 고른 화면 — 오른쪽, 채팅 앱의 내 말처럼 옅은 회색 칸 안에. */
 .photo {
   display: block;
-  max-width: 220px;
-  max-height: 180px;
-  border-radius: 16px 16px 6px 16px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.1);
+  box-sizing: content-box;
+  max-width: 200px;
+  max-height: 170px;
+  padding: 4px;
+  border-radius: 18px;
+  background: #efeeea;
   object-fit: cover;
 }
 
 .photo-gone {
   margin: 0;
-  padding: 6px 10px;
-  border-radius: 14px;
-  background: rgba(29, 28, 26, 0.06);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #efeeea;
   color: var(--ink-soft);
   font-size: 11px;
 }
 
 .day {
   align-self: center;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: rgba(29, 28, 26, 0.06);
-  color: var(--ink-soft);
+  color: rgba(29, 28, 26, 0.45);
   font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .msg-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 12px;
-  margin-top: 8px;
+  justify-content: flex-start;
+  gap: 4px 14px;
+  margin-top: 10px;
   white-space: normal;
 }
 
@@ -842,9 +873,15 @@ body.character-cat .face img {
   font-size: 11px;
 }
 
-/* 단어장에 넣은 단어 — 냐키가 따로 보내는 메시지(어느 단어장 · 단어 · 의미 · 사진) */
+/* 단어장에 넣은 단어 — 냐키가 따로 보내는 메시지(어느 단어장 · 단어 · 의미 · 사진)를 작은 카드로 */
+.added-card {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgba(29, 28, 26, 0.08);
+}
+
 .added-term {
-  margin-top: 2px;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.5;
@@ -899,6 +936,16 @@ body.character-cat .face img {
   padding: 12px 14px 12px 8px;
   border-bottom: 1px solid var(--sheet-line);
   color: #fff;
+}
+
+/* 돌아가기 — 채팅 머리말 단추(.chat-icon)와 같은 모양을 어두운 폼 색으로 */
+.save-sheet .chat-icon {
+  color: var(--sheet-soft);
+}
+
+.save-sheet .chat-icon:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sheet-text);
 }
 
 .sheet-title {
@@ -1129,38 +1176,74 @@ select.form-input {
   cursor: default;
 }
 
+/* 아래 — 입력 칸 모양의 읽기 버튼(칸 전체를 누른다). 위에 안내 한 줄, 아래 단축키와 둥근 검은 단추. */
 .chat-foot {
-  padding: 10px 12px;
-  background: var(--paper);
-  border-top: 1px solid rgba(29, 28, 26, 0.06);
+  padding: 6px 12px 12px;
 }
 
-.chat-read {
+.composer {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   gap: 8px;
+  box-sizing: border-box;
   width: 100%;
-  padding: 9px 14px;
+  padding: 12px 10px 10px 14px;
   border: 0;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow:
+    0 1px 3px rgba(29, 28, 26, 0.05),
+    0 0 0 1px rgba(29, 28, 26, 0.1);
+  color: var(--ink);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
-.chat-read:hover {
+.composer:hover {
+  box-shadow:
+    0 1px 3px rgba(29, 28, 26, 0.05),
+    0 0 0 1px rgba(29, 28, 26, 0.22);
+}
+
+.composer-text {
+  color: rgba(29, 28, 26, 0.45);
+  font-size: 13px;
+}
+
+.composer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.composer kbd {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(29, 28, 26, 0.05);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.composer-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.composer:hover .composer-go {
   background: #3a3834;
 }
 
-.chat-read kbd {
-  color: rgba(255, 255, 255, 0.6);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 400;
+.composer-go svg {
+  width: 15px;
+  height: 15px;
 }
 
 /* 스크롤 막대 — 얇게 */

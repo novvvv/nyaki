@@ -15,7 +15,7 @@ export function Marked({ text }: { text: string }) {
           key={index}
           className={cn(
             token.bold && "font-semibold",
-            token.highlight && "bg-highlight",
+            token.highlight && "marked-highlight",
             token.underline && "underline decoration-1 underline-offset-[3px]",
           )}
         >

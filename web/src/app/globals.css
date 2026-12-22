@@ -334,6 +334,22 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   color: inherit;
 }
 
+/* 형광(==형광==) — 단어 칸 글자(components/marked.tsx). 바탕을 글자 칸 높이 그대로 깔면 명조처럼
+   위아래 여백이 큰 글꼴은 바탕이 줄 간격보다 커져서(테스트 카드 60px 명조 · 줄 75px에 바탕 86px)
+   두 줄로 넘어가면 위아래 칸이 겹치고, 어두운 모드의 반투명 색은 겹친 곳만 진해진다. 위아래를
+   0.12em씩 덜 칠해 줄 안에 넣고, 줄마다 같은 모양으로 끊는다. */
+.marked-highlight {
+  background: linear-gradient(
+    to bottom,
+    transparent 0.12em,
+    var(--nyaki-highlight) 0.12em,
+    var(--nyaki-highlight) calc(100% - 0.12em),
+    transparent calc(100% - 0.12em)
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 /* 냥키(사람)를 고른 기기면 고양이 그림을 숨긴다 — 서버는 고른 스킨을 몰라 기본인 고양이로 그리고,
    리액트가 뜨면 사람 그림으로 바뀐다. 그 사이에 번쩍이지 않게. <html data-nyaki-skin>은
    lib/nyaki-skin.ts가 단다. 상점처럼 일부러 보여 주는 그림은 data-nyaki-keep. */

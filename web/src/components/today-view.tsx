@@ -254,48 +254,6 @@ export function BookTile({ book }: { book: TodayBook }) {
   );
 }
 
-/** 단어 다운로드 — 앱 탭 바에 없어서 오늘 화면에서 들어간다. */
-function PackBanner() {
-  const nyaki = useNyakiImage();
-  return (
-    <Link
-      href="/downloads"
-      className="flex items-center gap-4 rounded-2xl border border-taupe/70 p-3 transition-colors hover:border-ink/40"
-    >
-      <div className="relative h-16 w-[52px] shrink-0 overflow-hidden rounded-lg bg-[linear-gradient(160deg,#f7e9e9_0%,#efd6d6_55%,#e6c3c3_100%)] ring-1 ring-black/10">
-        <div aria-hidden className="h-1.5 bg-[#d9b4b4]" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={nyaki("angry")}
-          alt=""
-          width={900}
-          height={1206}
-          className="absolute -bottom-3 left-1/2 w-[110%] -translate-x-1/2"
-        />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs text-ink/60">단어 다운로드</p>
-        <p className="mt-0.5 truncate text-sm font-semibold text-ink">
-          JLPT N5 그림 단어 팩
-        </p>
-        <p className="text-xs text-ink/60">그림으로 외우는 N5 단어</p>
-      </div>
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden
-        className="size-4 shrink-0 text-ink/35"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M9 5l7 7-7 7" />
-      </svg>
-    </Link>
-  );
-}
-
 function SectionTitle({
   children,
   href,
@@ -319,7 +277,7 @@ function SectionTitle({
 }
 
 /**
- * 앱의 첫 화면 — 인사, 이번 주 기록, 오늘 복습, 출석, 단어장, 단어 다운로드.
+ * 앱의 첫 화면 — 인사, 이번 주 기록, 오늘 복습, 출석, 단어장.
  * 데이터는 받아 온 값만 그린다(app/today/page.tsx).
  */
 export function TodayView({
@@ -386,10 +344,6 @@ export function TodayView({
         )}
       </section>
 
-      <section>
-        <SectionTitle>새 단어</SectionTitle>
-        <PackBanner />
-      </section>
     </main>
   );
 }

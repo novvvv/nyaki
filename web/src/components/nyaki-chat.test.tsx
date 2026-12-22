@@ -44,20 +44,20 @@ describe("NyakiChat", () => {
     await user.click(screen.getByRole("button", { name: "사용 방법" }));
     const question = await screen.findByRole(
       "button",
-      { name: "단어를 받아 올 수도 있어요?" },
+      { name: "단어장은 어떻게 만들어요?" },
       WAIT,
     );
     await user.click(question);
 
     expect(
-      await screen.findByText(/'내 단어장에 담기'를 누르면/, undefined, WAIT),
+      await screen.findByText(/'새 단어장'을 누르세요/, undefined, WAIT),
     ).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "다운로드 가기" }).getAttribute("href"),
-    ).toBe("/downloads");
+      screen.getByRole("link", { name: "단어장 가기" }).getAttribute("href"),
+    ).toBe("/word-books");
     // 이미 물은 질문은 다시 버튼으로 나오지 않고, 다른 주제로 돌아갈 수 있다.
     expect(
-      screen.queryByRole("button", { name: "단어를 받아 올 수도 있어요?" }),
+      screen.queryByRole("button", { name: "단어장은 어떻게 만들어요?" }),
     ).toBeNull();
     expect(screen.getByRole("button", { name: "다른 주제" })).toBeTruthy();
   });

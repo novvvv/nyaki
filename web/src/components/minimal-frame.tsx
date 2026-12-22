@@ -14,7 +14,6 @@ const NAV = [
   { href: "/word-books", label: "단어장" },
   { href: "/review", label: "테스트" },
   { href: "/word-books/overview", label: "통계" },
-  { href: "/downloads", label: "다운로드" },
   { href: "/shop", label: "상점" },
   { href: "/my", label: "설정" },
 ] as const;

@@ -85,15 +85,6 @@ export const TOPICS: Topic[] = [
         link: { href: "/word-books", label: "단어장 가기" },
       },
       {
-        id: "download",
-        question: "단어를 받아 올 수도 있어요?",
-        answer: [
-          "다운로드 화면에 미리 만들어 둔 단어 모음이 있어요.",
-          "골라서 '내 단어장에 담기'를 누르면 내 단어장으로 들어오고, 바로 복습할 수 있어요.",
-        ],
-        link: { href: "/downloads", label: "다운로드 가기" },
-      },
-      {
         id: "test",
         question: "테스트와 연습 모드는 뭐가 달라요?",
         answer: [
@@ -154,7 +145,7 @@ export const TOPICS: Topic[] = [
         id: "price",
         question: "요금제는 어떻게 돼요?",
         answer: [
-          "지금은 무료 플랜으로 기본 기능을 모두 쓸 수 있어요. 단어장 · 빈칸 노트, 간격 반복 복습과 통계, 단어 다운로드까지요.",
+          "지금은 무료 플랜으로 기본 기능을 모두 쓸 수 있어요. 단어장 · 빈칸 노트, 간격 반복 복습과 통계까지요.",
           "카드에 사진을 넣는 Pro 플랜은 준비 중이에요. 지금은 결제할 수 없고, 가격과 구성은 정식으로 열기 전에 바뀔 수 있어요.",
         ],
         link: { href: "/pricing", label: "요금제 보기" },
@@ -208,8 +199,8 @@ type NyakiReply = Omit<Extract<Message, { from: "nyaki" }>, "id" | "from">;
 /** 지금 보여 줄 질문 버튼 — 처음(주제 목록) 또는 한 주제 안의 질문들. */
 type Menu = { topic: null } | { topic: Topic; asked?: string };
 
-/** 동그란 냐키 얼굴 — 전신 그림에서 얼굴만 오려 보인다. */
-function NyakiFace({ className }: { className?: string }) {
+/** 동그란 냐키 얼굴 — 전신 그림에서 얼굴만 오려 보인다. 메인의 AI 해설 미리보기도 쓴다. */
+export function NyakiFace({ className }: { className?: string }) {
   // 얼굴만 오려 보이므로 고양이가 웅크려 고개가 내려가면 안 된다.
   const nyaki = useNyakiImage({ idle: false });
   // 고양이는 얼굴이 그림 왼쪽 가운데쯤이라, 냐키(위 가운데)와 자르는 자리가 다르다.

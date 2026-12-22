@@ -228,36 +228,6 @@ function BookRow({ book }: { book: TodayBook }) {
   );
 }
 
-/** 단어 다운로드 — 분홍 표지에 냐키. */
-function PackLink() {
-  const nyaki = useNyakiImage();
-  return (
-    <Link
-      href="/downloads"
-      className="mt-4 flex items-center gap-4 rounded-2xl border border-ink/15 p-4 transition-colors hover:border-ink/40"
-    >
-      <span className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-blush-soft ring-1 ring-ink/10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={nyaki("angry")}
-          alt=""
-          width={900}
-          height={1206}
-          className="absolute -bottom-3 left-1/2 w-[110%] max-w-none -translate-x-1/2"
-        />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-medium text-ink">
-          JLPT N5 그림 단어 팩
-        </span>
-        <span className="mt-0.5 block text-sm text-ink/60">
-          그림으로 외우는 N5 단어
-        </span>
-      </span>
-    </Link>
-  );
-}
-
 /**
  * 브라우저 메인(로그인한 사람) — 앱의 오늘 화면과 같은 데이터를 넓은 화면 모양으로.
  * 첫 화면: 날짜 · 인사 · 출석, 왼쪽에 오늘 복습 카드, 오른쪽에 이번 주 기록.
@@ -316,11 +286,7 @@ export function WebHomeView(today: TodayViewProps) {
         </section>
 
         <div className="flex flex-col">
-          <section aria-labelledby="pack-title">
-            <Heading id="pack-title">새 단어</Heading>
-            <PackLink />
-          </section>
-          <div className="mt-10 flex flex-col items-start gap-3">
+          <div className="flex flex-col items-start gap-3">
             <InstallButton />
             <Link
               href="/pricing"

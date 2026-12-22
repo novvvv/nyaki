@@ -57,6 +57,10 @@ const LINES = {
     accountWaiting: "브라우저에서 로그인을 마쳐 주세요.",
     accountOut: "로그인하면 고른 글자를 nyaki.kr 단어장에 바로 넣을 수 있어요.",
     historyHere: "채팅 기록은 이 맥에만 남아요. 최근 100줄까지예요.",
+    prefPhotoHelp: "켜 두면 고른 화면이 카드 사진 칸에 먼저 들어가 있어요.",
+    prefExampleHelp: (on) =>
+      on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 드려요. 단어 · 의미는 직접 써 주세요." : "읽은 글자는 단어, 번역은 의미에 넣어 드려요.",
+    webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있어요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
     clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -108,6 +112,10 @@ const LINES = {
     accountWaiting: "브라우저에서 로그인을 마쳐 달라냥.",
     accountOut: "로그인하면 고른 글자를 nyaki.kr 단어장에 바로 넣을 수 있다냥.",
     historyHere: "채팅 기록은 이 맥에만 남는다냥. 최근 100줄까지다냥.",
+    prefPhotoHelp: "켜 두면 고른 화면이 카드 사진 칸에 먼저 들어가 있다냥.",
+    prefExampleHelp: (on) =>
+      on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 주겠다냥. 단어 · 의미는 직접 써 달라냥." : "읽은 글자는 단어, 번역은 의미에 넣어 주겠다냥.",
+    webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
     clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -360,6 +368,15 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
+/** 설정의 단어장에 추가 토글(main.js prefs) — 캡처한 줄에서 폼을 열 때 쓴다. */
+let prefs = { capturePhoto: true, captureAsExample: false };
+void window.nyaki
+  .getPrefs()
+  .then((saved) => {
+    prefs = { ...prefs, ...saved };
+  })
+  .catch(() => {});
+
 /** 닫는 중(사라지는 애니메이션) — 끝나면 숨긴다. */
 let closingTimer = null;
 /** 닫는 애니메이션 길이(style.css .chat.closing과 같다) */
@@ -552,10 +569,17 @@ function textBlock(text, className) {
   return element;
 }
 
+/** 알약 줄 — [이름, 누르면 할 일, true(굵게) | "accent"(검은 알약)] */
 function actionsRow(actions) {
   const row = document.createElement("div");
   row.className = "msg-actions";
-  row.append(...actions.map(([label, onClick, primary]) => button(label, onClick, primary)));
+  row.append(
+    ...actions.map(([label, onClick, style]) => {
+      const element = button(label, onClick, style === true);
+      if (style === "accent") element.className = "accent";
+      return element;
+    }),
+  );
   return row;
 }
 
@@ -605,10 +629,10 @@ function readRows(entry) {
   const status = entry.translation?.status;
   const under = [
     actionsRow([
+      ...(entry.local ? [["단어장에 추가", () => openWordForm(entry), "accent"]] : []),
       [line ? "원문 복사" : "복사", copyAction(entry.text), true],
       ...(status === "ok" ? [["번역 복사", copyAction(entry.translation.text ?? "")]] : []),
       ...(status === "needs-download" ? [["번역 언어 받기", () => window.nyaki.openTranslationSettings()]] : []),
-      ...(entry.local ? [["단어장에 추가", () => openWordForm(entry)]] : []),
       ["지우기", (element) => void deleteEntry(entry, element)],
     ]),
     translatorRow(entry),
@@ -730,7 +754,8 @@ document.getElementById("chat-settings").addEventListener("click", openSettings)
 
 // ── 설정 ─────────────────────────────────────────────────
 // 머리말 오른쪽 톱니(또는 메뉴 막대 "설정…") → 채팅을 덮는 밝은 화면(단어장에 추가 폼보다 위).
-// 계정 — 로그인한 이메일 · 로그아웃(로그인 전이면 로그인, 기다리는 중이면 취소). 기록 — 모두 지우기
+// 계정 — 로그인한 이메일 · 로그아웃(로그인 전이면 로그인, 기다리는 중이면 취소). 단어장에 추가 —
+// 캡처한 줄에서 폼을 열 때의 토글 둘(사진 · 예문). 바로가기 — nyaki.kr. 기록 — 모두 지우기
 // (한 번 누르면 확인 말, 한 번 더 누르면 지운 뒤 채팅으로 돌아간다).
 
 /** 열려 있으면 { account: { status: "in" | "waiting" | "out", email? } | null(확인 중), clearArmedUntil, clearing } */
@@ -767,6 +792,30 @@ function settingsGroup(title, ...children) {
   card.append(...children);
   group.append(sheetText(title, "settings-label"), card);
   return group;
+}
+
+/** 켜고 끄는 줄 — 이름 · 스위치, 그 아래 설명. 바꾸면 main.js settings.json에 남는다. */
+function settingsToggle(label, help, key) {
+  const row = document.createElement("label");
+  row.className = "settings-toggle";
+  const name = document.createElement("span");
+  name.className = "settings-toggle-name";
+  name.textContent = label;
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.setAttribute("role", "switch");
+  box.checked = Boolean(prefs[key]);
+  box.addEventListener("change", async () => {
+    prefs = { ...prefs, [key]: box.checked };
+    renderSettings();
+    const saved = await window.nyaki.setPref(key, box.checked).catch(() => null);
+    if (saved) prefs = { ...prefs, ...saved };
+  });
+  row.append(name, box);
+  const wrap = document.createElement("div");
+  wrap.className = "settings-item";
+  wrap.append(row, sheetText(help, "settings-text"));
+  return wrap;
 }
 
 function renderSettings() {
@@ -813,6 +862,18 @@ function renderSettings() {
     );
   }
   body.append(settingsGroup("계정", ...accountParts));
+
+  // 단어장에 추가 — 캡처한 줄에서 폼을 열 때
+  body.append(
+    settingsGroup(
+      "단어장에 추가",
+      settingsToggle("고른 화면을 카드 사진으로", say.prefPhotoHelp, "capturePhoto"),
+      settingsToggle("읽은 글자를 예문으로", say.prefExampleHelp(prefs.captureAsExample), "captureAsExample"),
+    ),
+  );
+
+  // 바로가기
+  body.append(settingsGroup("바로가기", sheetText(say.webHelp, "settings-text"), actionsRow([["nyaki.kr 열기", () => window.nyaki.openWeb(), true]])));
 
   // 기록
   const armed = Date.now() < state.clearArmedUntil;
@@ -897,36 +958,44 @@ function translatedMeaning(entry) {
   return entry.translation?.status === "ok" ? joinLines(entry.translation.text) : "";
 }
 
-/** entry가 없으면(null) 캡처 없이 직접 — 빈 칸 · 사진 없음. */
+/**
+ * entry가 없으면(null) 캡처 없이 직접 — 빈 칸 · 사진 없음. 캡처한 줄이면 설정 토글대로 —
+ * 원문 · 번역을 단어 · 의미(또는 예문 · 예문 뜻)에, 고른 화면을 사진에(끄면 사진 없이).
+ */
 function openWordForm(entry) {
+  const asExample = Boolean(entry) && prefs.captureAsExample;
+  const original = entry ? joinLines(entry.text) : "";
+  const translated = entry ? translatedMeaning(entry) : "";
   wordForm = {
     /** 채팅 한 줄 id — 직접 넣으면 null */
     id: entry?.id ?? null,
-    /** 처음 그릴 때 단어 칸에 커서를 둔다(직접 넣을 때) */
-    focusTerm: !entry,
+    /** 늦게 온 번역을 넣을 칸(직접 넣으면 없음) */
+    translationField: entry ? (asExample ? "exampleMeaning" : "meaning") : null,
+    /** 처음 그릴 때 단어 칸에 커서를 둔다(단어 칸이 비어 있을 때) */
+    focusTerm: !entry || asExample,
     /** 폼 자료(단어장 · 사진 가능 여부 · 한도)를 받는 중 */
     loading: true,
     /** { loggedIn, books, cardPhotos, lastBookId, limits, error? } */
     data: null,
     bookId: null,
     fields: {
-      term: entry ? joinLines(entry.text) : "",
-      meaning: entry ? translatedMeaning(entry) : "",
+      term: asExample ? "" : original,
+      meaning: asExample ? "" : translated,
       pronunciation: "",
       description: "",
-      example: "",
-      exampleMeaning: "",
+      example: asExample ? original : "",
+      exampleMeaning: asExample ? translated : "",
     },
     tags: "",
     isBookmarked: false,
     /** 카드 사진 — { kind: "capture" | "picked", token?, preview } 또는 null(사진 없음) */
-    photo: entry?.photo ? { kind: "capture", preview: entry.photo } : null,
+    photo: entry?.photo && prefs.capturePhoto ? { kind: "capture", preview: entry.photo } : null,
     /** 파일 고르기 창을 연 동안 */
     picking: false,
     /** "화면 캡처"로 찍는 중(그동안 채팅을 치운다) */
     capturing: false,
     photoError: null,
-    /** 의미를 손댔는지 — 손대지 않았으면 늦게 온 번역으로 채운다. */
+    /** 번역 칸(translationField)을 손댔는지 — 손대지 않았으면 늦게 온 번역으로 채운다. */
     meaningTouched: false,
     saving: false,
     /** 칸마다 오류 */
@@ -1150,7 +1219,7 @@ function renderWordForm() {
     for (const [key, label, multiline, placeholder] of WORD_FIELDS) {
       const control = textControl(multiline, state.fields[key], placeholder, (value) => {
         state.fields[key] = value;
-        if (key === "meaning") state.meaningTouched = true;
+        if (key === state.translationField) state.meaningTouched = true;
       });
       state.inputs[key] = control;
       body.append(formField(label, control, state.errors[key]));
@@ -1288,14 +1357,15 @@ async function submitWordForm() {
   renderWordForm();
 }
 
-/** 폼을 연 뒤에 번역이 오면 — 의미를 손대지 않았고 비어 있으면 채운다. */
+/** 폼을 연 뒤에 번역이 오면 — 번역 칸(의미 또는 예문 뜻)을 손대지 않았고 비어 있으면 채운다. */
 function fillMeaningFromTranslation(entry) {
   const state = wordForm;
-  if (!state || state.id !== entry.id || state.meaningTouched || state.fields.meaning.trim()) return;
+  const key = state?.translationField;
+  if (!state || !key || state.id !== entry.id || state.meaningTouched || state.fields[key].trim()) return;
   const meaning = translatedMeaning(entry);
   if (!meaning) return;
-  state.fields.meaning = meaning;
-  if (state.inputs.meaning) state.inputs.meaning.value = meaning;
+  state.fields[key] = meaning;
+  if (state.inputs[key]) state.inputs[key].value = meaning;
 }
 
 // ── main이 보내는 상태 ─────────────────────────────────────

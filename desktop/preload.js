@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld("nyaki", {
   logout: () => ipcRenderer.send("nyaki:logout"),
   /** 브라우저 로그인 기다리기를 그만둔다. */
   cancelLogin: () => ipcRenderer.send("nyaki:cancel-login"),
+  /** 설정의 단어장에 추가 토글 — { capturePhoto, captureAsExample }. */
+  getPrefs: () => ipcRenderer.invoke("nyaki:prefs"),
+  /** 토글 하나를 바꾼다. 돌려주는 것 — 바뀐 뒤의 전체. */
+  setPref: (key, value) => ipcRenderer.invoke("nyaki:set-pref", key, value),
+  /** nyaki.kr 첫 화면을 브라우저로 연다(설정의 바로가기). */
+  openWeb: () => ipcRenderer.send("nyaki:open-web"),
   /** 기록 한 줄 지우기 · 전부 지우기 — 됐으면 true. */
   deleteRead: (id) => ipcRenderer.invoke("nyaki:delete-read", id),
   clearHistory: () => ipcRenderer.invoke("nyaki:clear-history"),

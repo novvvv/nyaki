@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { useAuth } from "@/components/auth-provider";
-import { pop } from "@/components/land-motion";
 import { CatHead } from "@/components/nyaki-face";
 import { cn } from "@/lib/utils";
 
@@ -297,9 +296,9 @@ export function BrowserFrame({
         aria-hidden
         className="relative flex h-9 items-center gap-1.5 border-b border-[var(--mk-line)] px-4"
       >
-        <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-        <span className="size-2.5 rounded-full bg-[#febc2e]" />
-        <span className="size-2.5 rounded-full bg-[#28c840]" />
+        <span className="size-2.5 rounded-full bg-[var(--mk-line-strong)]" />
+        <span className="size-2.5 rounded-full bg-[var(--mk-line-strong)]" />
+        <span className="size-2.5 rounded-full bg-[var(--mk-line-strong)]" />
         <span className="absolute left-1/2 -translate-x-1/2 rounded-[6px] bg-[var(--mk-chip)] px-3 py-0.5 text-[11px] text-[var(--mk-sub)]">
           {url}
         </span>
@@ -429,7 +428,7 @@ export function CatBubble({
   );
 }
 
-/** 섹션 머리 — 작은 꼬리표(분홍) · 큰 제목(Jua) · 한두 문장. */
+/** 섹션 머리 — 작은 회색 글씨 · 큰 제목(Jua) · 한두 문장. */
 export function SectionHead({
   id,
   tag,
@@ -450,7 +449,8 @@ export function SectionHead({
       {tag ? (
         <p
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full bg-[var(--mk-pink)] px-3 py-1 text-[13px] font-medium text-[var(--mk-rose-ink)]",
+            "flex items-center gap-2 text-[15px] font-medium text-[var(--mk-sub)]",
+            center && "justify-center",
           )}
         >
           {tag}
@@ -460,7 +460,7 @@ export function SectionHead({
         id={id}
         className={cn(
           "mk-title text-balance text-[34px] leading-[1.18] text-[var(--mk-ink)] sm:text-[44px]",
-          tag ? "mt-4" : null,
+          tag ? "mt-3" : null,
         )}
       >
         {title}
@@ -479,84 +479,17 @@ export function SectionHead({
   );
 }
 
-/** 짧은 사실 줄 — 앞에 분홍 동그라미 체크. */
+/** 짧은 사실 줄 — 앞에 먹색 체크. */
 export function FactList({ items }: { items: ReactNode[] }) {
   return (
     <ul className="mt-6 flex flex-col gap-2.5 text-[15px] text-[var(--mk-ink)]">
       {items.map((item, index) => (
         <li key={index} className="flex items-start gap-2.5">
-          <svg
-            viewBox="0 0 20 20"
-            aria-hidden
-            className="mt-[3px] size-[18px] shrink-0"
-          >
-            <circle cx="10" cy="10" r="10" fill="var(--mk-pink)" />
-            <path
-              d="M6 10.4l2.6 2.5L14 7.6"
-              fill="none"
-              stroke="var(--mk-rose-ink)"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <CheckMark />
           <span className="leading-relaxed">{item}</span>
         </li>
       ))}
     </ul>
-  );
-}
-
-/** 맥 앱 채팅과 같은 모양의 미리 보기 — 말풍선이 하나씩 도착한다. 내용은 예시다. */
-export function AiChat() {
-  return (
-    <div className="mx-auto w-full max-w-[440px] rounded-[28px] border border-[var(--mk-line)] bg-[var(--mk-chip)] p-4 sm:p-5">
-      <div className="flex items-center justify-center gap-2 pb-4 text-[14px] font-medium">
-        <CatHead
-          className="size-6 text-[var(--mk-ink)]"
-          eyeClass="fill-[var(--mk-bg)] stroke-[var(--mk-bg)]"
-        />
-        냐키
-      </div>
-      <div className="flex flex-col gap-2 text-[15px] leading-relaxed">
-        <p
-          className="land-pop ml-auto max-w-[85%] rounded-[20px] rounded-br-[6px] bg-[var(--mk-ink)] px-4 py-2.5 text-[var(--mk-bg)]"
-          style={pop(100)}
-        >
-          <span lang="ja">雨が降りそうだ</span> 무슨 뜻이야?
-        </p>
-        <p
-          className="land-pop mr-auto max-w-[85%] rounded-[20px] rounded-bl-[6px] bg-[var(--mk-card)] px-4 py-2.5"
-          style={pop(700)}
-        >
-          비가 올 것 같다는 뜻이다냥.
-        </p>
-        <div
-          className="land-pop mr-auto max-w-[85%] rounded-[20px] rounded-bl-[6px] bg-[var(--mk-card)] px-4 py-3"
-          style={pop(1200)}
-        >
-          <p lang="ja" className="text-[17px] font-medium">
-            雨が<span className="text-[var(--mk-rose-ink)]">降りそう</span>だ
-          </p>
-          <p className="text-[12px] text-[var(--mk-faint)]" lang="ja">
-            あめがふりそうだ
-          </p>
-          <p className="mt-2 text-[var(--mk-sub)]">
-            <span lang="ja">降る</span>(내리다)를 <span lang="ja">降り</span>로
-            바꿔 <span lang="ja">そうだ</span>를 붙이면 &lsquo;~할 것
-            같다&rsquo;가 된다냥. 하늘을 보고 하는 말이다냥.
-          </p>
-        </div>
-        <div className="land-pop flex flex-wrap gap-1.5 pt-1" style={pop(1700)}>
-          <span className="rounded-full bg-[var(--mk-ink)] px-3 py-1.5 text-[13px] text-[var(--mk-bg)]">
-            단어장에 추가
-          </span>
-          <span className="rounded-full border border-[var(--mk-line-strong)] bg-[var(--mk-card)] px-3 py-1.5 text-[13px] text-[var(--mk-sub)]">
-            원문 복사
-          </span>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -577,25 +510,39 @@ export function Keys({ keys }: { keys: string[] }) {
   );
 }
 
-/** "준비 중" 꼬리표 — 분홍 알약 안에서는 tone="pink". */
-export function SoonBadge({
-  tone = "plain",
-  className,
-}: {
-  tone?: "plain" | "pink";
-  className?: string;
-}) {
+/** "준비 중" 꼬리표 — 아직 없는 기능 옆에. */
+export function SoonBadge({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-normal",
-        tone === "pink"
-          ? "border-[color-mix(in_srgb,var(--mk-rose-ink)_35%,transparent)] text-[var(--mk-rose-ink)]"
-          : "border-[var(--mk-line-strong)] text-[var(--mk-sub)]",
+        "inline-flex items-center rounded-full border border-[var(--mk-line-strong)] px-2 py-0.5 text-[12px] font-normal text-[var(--mk-sub)]",
         className,
       )}
     >
       준비 중
     </span>
+  );
+}
+
+/** 체크 표시 — 먹색 한 획. 사실 줄 · 요금제 기능 목록이 같이 쓴다. */
+export function CheckMark({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      aria-hidden
+      className={cn(
+        "mt-[3px] size-[18px] shrink-0 text-[var(--mk-ink)]",
+        className,
+      )}
+    >
+      <path
+        d="M4.8 10.6l3.4 3.2 7-7.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

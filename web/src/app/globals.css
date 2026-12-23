@@ -141,7 +141,8 @@ body {
 body {
   background: var(--nyaki-cream);
   color: var(--nyaki-ink);
-  font-family: var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
+  font-family:
+    var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -351,7 +352,8 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
 
 /* 빈칸 — 가릴 자리. 답은 보이되 빈칸인 줄 알 수 있게 옅은 바탕과 점선 밑줄. */
 .cloze-rich .cloze-blank {
-  border-bottom: 1.5px dashed color-mix(in srgb, var(--nyaki-ink) 45%, transparent);
+  border-bottom: 1.5px dashed
+    color-mix(in srgb, var(--nyaki-ink) 45%, transparent);
   background: color-mix(in srgb, var(--nyaki-ink) 6%, transparent);
   border-radius: 2px;
 }
@@ -435,7 +437,8 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
 /* 냥키(사람)를 고른 기기면 고양이 그림을 숨긴다 — 서버는 고른 스킨을 몰라 기본인 고양이로 그리고,
    리액트가 뜨면 사람 그림으로 바뀐다. 그 사이에 번쩍이지 않게. <html data-nyaki-skin>은
    lib/nyaki-skin.ts가 단다. 상점처럼 일부러 보여 주는 그림은 data-nyaki-keep. */
-:root[data-nyaki-skin="default"] img[src^="/nyaki/cat/"]:not([data-nyaki-keep]) {
+:root[data-nyaki-skin="default"]
+  img[src^="/nyaki/cat/"]:not([data-nyaki-keep]) {
   visibility: hidden;
 }
 
@@ -620,7 +623,8 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
 
 /* 첫 화면 — 제목 · 문장 · 단추 · 그림이 차례로 떠오른다. */
 .land-rise {
-  animation: land-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--land-delay, 0ms) both;
+  animation: land-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1)
+    var(--land-delay, 0ms) both;
 }
 @keyframes land-rise {
   from {
@@ -647,7 +651,8 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   opacity: 0;
 }
 .is-visible .land-pop {
-  animation: land-pop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) var(--land-pop-delay, 0ms) both;
+  animation: land-pop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1)
+    var(--land-pop-delay, 0ms) both;
 }
 @keyframes land-pop {
   from {
@@ -660,66 +665,82 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   }
 }
 
-/* ── 소개 쪽 모양 — components/marketing.tsx ─────────────────────────────────
-   앱 화면과 달리 화면 스킨을 따르지 않는 한 모양이다. 글은 고딕(Inter · Noto Sans KR),
+/* ── 소개 쪽 모양 — components/marketing.tsx · landing-demos.tsx ──────────────────
+   앱 화면과 달리 화면 스킨을 따르지 않는 한 모양이다. 색은 미니멀 화면과 같은 종이 · 먹에
+   앱의 형광펜(==형광==)을 조금 눅인 노랑 하나뿐이다. 글은 고딕(Inter · Noto Sans KR),
    제목은 둥근 Jua. 미니멀 스킨이 본문을 명조로 바꿔도 이 안에서는 고딕으로 되돌린다.
    미니멀 스킨은 모서리 토큰을 0으로, 'shadow-'가 든 클래스의 그림자를 지우므로
    여기서는 모서리를 숫자로 쓰고 그림자는 이름에 'shadow-'가 없는 클래스로 단다. */
 .mk {
-  --mk-bg: #fffdfb;
-  --mk-bg-glass: rgba(255, 253, 251, 0.84);
-  --mk-card: #ffffff;
-  --mk-ink: #1f1b1c;
-  --mk-ink-hover: #3d3537;
-  --mk-sub: rgba(31, 27, 28, 0.66);
-  --mk-faint: rgba(31, 27, 28, 0.45);
-  --mk-line: rgba(31, 27, 28, 0.09);
-  --mk-line-strong: rgba(31, 27, 28, 0.18);
-  --mk-chip: rgba(31, 27, 28, 0.05);
-  /* 분홍 — 앱 아이콘의 분홍(#fbf1f1 → #eccfd1)에서 */
-  --mk-pink: #fbe5e8;
-  --mk-pink-soft: #fdf4f5;
-  --mk-rose-ink: #b04f64;
+  --mk-bg: #f7f6f2; /* 종이 — 미니멀 화면 바탕 */
+  --mk-bg-glass: rgba(247, 246, 242, 0.86);
+  --mk-card: #fcfbf8; /* 종이 위에 놓인 면 */
+  --mk-soft: #efede7; /* 넓은 면 */
+  --mk-ink: #1d1c1a; /* 먹 */
+  --mk-ink-hover: #3a3936;
+  --mk-sub: rgba(29, 28, 26, 0.64);
+  --mk-faint: rgba(29, 28, 26, 0.44);
+  --mk-line: rgba(29, 28, 26, 0.1);
+  --mk-line-strong: rgba(29, 28, 26, 0.2);
+  --mk-chip: rgba(29, 28, 26, 0.05);
+  --mk-mark: #f3e7a6; /* 형광펜 */
   background: var(--mk-bg);
   color: var(--mk-ink);
-  font-family: var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
+  font-family:
+    var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
 }
-/* 어두운 화면 — 다크 모드 전체, 그리고 밝은 화면 속 어두운 띠(.mk-dark, 맥 앱 소개). */
-:root.dark .mk,
-.mk .mk-dark {
-  --mk-bg: #141213;
-  --mk-bg-glass: rgba(20, 18, 19, 0.82);
-  --mk-card: #1d1a1b;
-  --mk-ink: #f3eeef;
-  --mk-ink-hover: #d9d1d3;
-  --mk-sub: rgba(243, 238, 239, 0.68);
-  --mk-faint: rgba(243, 238, 239, 0.45);
-  --mk-line: rgba(243, 238, 239, 0.1);
-  --mk-line-strong: rgba(243, 238, 239, 0.2);
-  --mk-chip: rgba(243, 238, 239, 0.07);
-  --mk-pink: rgba(236, 160, 174, 0.17);
-  --mk-pink-soft: rgba(236, 160, 174, 0.07);
-  --mk-rose-ink: #f2a9b7;
-}
-.mk .mk-dark {
-  color: var(--mk-ink);
+:root.dark .mk {
+  --mk-bg: #1a1a19;
+  --mk-bg-glass: rgba(26, 26, 25, 0.86);
+  --mk-card: #21211f;
+  --mk-soft: #232321;
+  --mk-ink: #e6e3dc;
+  --mk-ink-hover: #cfcbc2;
+  --mk-sub: rgba(230, 227, 220, 0.64);
+  --mk-faint: rgba(230, 227, 220, 0.42);
+  --mk-line: rgba(230, 227, 220, 0.1);
+  --mk-line-strong: rgba(230, 227, 220, 0.2);
+  --mk-chip: rgba(230, 227, 220, 0.06);
+  --mk-mark: rgba(232, 210, 120, 0.26);
 }
 .mk-title {
   font-family: var(--font-jua), var(--font-noto-sans-kr), sans-serif;
   font-weight: 400;
   letter-spacing: -0.01em;
 }
-/* 화면 틀 — 아래로 옅게 퍼지는 그림자, 끝에 분홍 기운. */
+/* 형광펜 — 글줄 아래쪽 반만 칠한다. .mk-hl-draw는 처음 보일 때 왼쪽부터 칠해 나간다. */
+.mk-hl {
+  background-image: linear-gradient(var(--mk-mark), var(--mk-mark));
+  background-repeat: no-repeat;
+  background-position: 0 90%;
+  background-size: 100% 40%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 0.06em;
+}
+.mk-hl-draw {
+  animation: mk-hl 0.9s cubic-bezier(0.6, 0, 0.3, 1) var(--land-delay, 0ms) both;
+}
+@keyframes mk-hl {
+  from {
+    background-size: 0% 40%;
+  }
+}
+/* 화면 틀 · 장면 속 창 — 아래로 옅게 퍼지는 먹 그림자 */
 .mk-frame {
   box-shadow:
-    0 1px 2px rgba(31, 27, 28, 0.05),
-    0 14px 34px -10px rgba(31, 27, 28, 0.14),
-    0 44px 90px -30px rgba(176, 79, 100, 0.22);
+    0 1px 2px rgba(29, 28, 26, 0.04),
+    0 14px 36px -14px rgba(29, 28, 26, 0.18);
 }
 :root.dark .mk-frame {
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    0 18px 50px -12px rgba(0, 0, 0, 0.7);
+    0 18px 44px -16px rgba(0, 0, 0, 0.65);
+}
+.mk-win {
+  box-shadow:
+    0 0.5px 1px rgba(0, 0, 0, 0.08),
+    0 10px 28px -10px rgba(0, 0, 0, 0.22);
 }
 /* 냐키 말풍선의 꼬리 — 아래(고양이 쪽). 자리는 --mk-tail로 옮긴다. */
 .mk-bubble::after {
@@ -743,37 +764,179 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
     transform: translateY(-5px);
   }
 }
-/* 단어 띠 — 오른쪽에서 왼쪽으로 천천히. 같은 줄을 두 번 이어 붙여 끊기지 않게 하고,
-   올리면 멈춘다. 양 끝은 흐리게. */
-.mk-marquee {
-  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+/* 쓰는 법 — 보고 있는 단계의 막대가 찬다. 다 차면 다음 단계로 넘어간다. */
+.mk-progress {
+  transform-origin: left;
+  animation: mk-progress var(--mk-step, 6s) linear both;
 }
-.mk-marquee-track {
-  animation: mk-marquee 70s linear infinite;
-}
-.mk-marquee:hover .mk-marquee-track {
-  animation-play-state: paused;
-}
-@keyframes mk-marquee {
-  to {
-    transform: translateX(-50%);
+@keyframes mk-progress {
+  from {
+    transform: scaleX(0);
   }
 }
-/* 요금제 — 입양 도장이 꾹 찍힌다. */
+/* 채팅 — 냐키가 쓰는 중(점 세 개) */
+.mk-dots i {
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 999px;
+  background: currentColor;
+  animation: mk-dot 1s ease-in-out infinite;
+}
+.mk-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.mk-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes mk-dot {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+    transform: none;
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-0.18em);
+  }
+}
+/* 단어 채우기 — 채우는 동안 칸 위로 빛이 지나가고, 채워진 글은 살짝 떠오른다. */
+.mk-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 20%,
+    var(--mk-line-strong) 50%,
+    transparent 80%
+  );
+  background-size: 220% 100%;
+  animation: mk-shimmer 1.1s linear infinite;
+}
+@keyframes mk-shimmer {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+.mk-fill {
+  animation: mk-fill 0.35s ease both;
+}
+@keyframes mk-fill {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+.mk-caret {
+  animation: mk-caret 1s steps(1) infinite;
+}
+@keyframes mk-caret {
+  50% {
+    opacity: 0;
+  }
+}
+/* 맥 앱 장면 — 키가 차례로 눌리고, 찰칵 할 때 번쩍, 단추를 누르면 움찔, 누른 자리에 동그라미. */
+.mk-key {
+  animation: mk-key 0.35s ease both;
+}
+@keyframes mk-key {
+  40% {
+    transform: translateY(1px) scale(0.94);
+  }
+  to {
+    background: rgba(255, 255, 255, 0.92);
+    color: #1d1c1a;
+  }
+}
+.mk-flash {
+  animation: mk-flash 0.35s ease-out both;
+}
+@keyframes mk-flash {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.mk-press {
+  animation: mk-press 0.3s ease;
+}
+@keyframes mk-press {
+  45% {
+    transform: scale(0.9);
+  }
+}
+.mk-ring {
+  animation: mk-ring 0.6s ease-out both;
+}
+@keyframes mk-ring {
+  from {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+}
+/* 입양권 — 발권기에서 아래로 나오고, 다 나오면 '무료' 도장이 꾹. 올리면 살짝 기운다. */
+.mk-ticket-out {
+  transform: translateY(-102%);
+}
+.is-visible .mk-ticket-out {
+  animation: mk-ticket-out 1.15s cubic-bezier(0.25, 0.9, 0.3, 1.04) 0.2s both;
+}
+@keyframes mk-ticket-out {
+  from {
+    transform: translateY(-102%);
+  }
+  to {
+    transform: none;
+  }
+}
+.mk-ticket {
+  transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.mk-ticket:hover {
+  transform: rotate(-1.2deg) translateY(-3px);
+}
 .mk-stamp {
-  transform: rotate(-11deg);
+  opacity: 0;
+  transform: rotate(-12deg);
 }
 .is-visible .mk-stamp {
-  animation: mk-stamp 0.45s cubic-bezier(0.3, 0.8, 0.3, 1.2) 0.6s both;
+  animation: mk-stamp 0.45s cubic-bezier(0.3, 0.8, 0.3, 1.2)
+    var(--mk-stamp-delay, 1.35s) both;
 }
 @keyframes mk-stamp {
   from {
     opacity: 0;
-    transform: rotate(-11deg) scale(1.7);
+    transform: rotate(-12deg) scale(1.8);
   }
   to {
     opacity: 1;
-    transform: rotate(-11deg) scale(1);
+    transform: rotate(-12deg) scale(1);
+  }
+}
+/* AI 티켓 — 한 장씩 펼쳐진다. 자리 · 기울기는 --mk-x · --mk-r. */
+.mk-fan {
+  opacity: 0;
+}
+.is-visible .mk-fan {
+  animation: mk-fan 0.7s cubic-bezier(0.3, 1.25, 0.4, 1)
+    var(--mk-fan-delay, 0ms) both;
+}
+@keyframes mk-fan {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(0deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(var(--mk-x, 0)) rotate(var(--mk-r, 0deg));
   }
 }
 /* 올리면 살짝 뜨는 카드 */
@@ -803,12 +966,84 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   }
 }
 
+/* 맥 앱 장면(landing-demos.tsx의 MacCaptureDemo) — 넓으면 16:10 바탕화면에 만화 창과 채팅을
+   나란히, 폭이 720보다 좁으면 세로로 길게 세워 만화 창을 위에, 채팅을 아래에 둔다. 장면 속
+   크기는 모두 --u(넓을 때 폭의 1%, 좁을 때 2.9%)의 배수라 화면 크기와 함께 줄고 는다. */
+.mk-scene {
+  container: mk-scene / inline-size;
+}
+.mk-scene-stage {
+  aspect-ratio: 10 / 17;
+  --u: 2.9cqw;
+}
+.mk-scene-viewer {
+  left: 4%;
+  top: 6.5%;
+  width: 92%;
+  height: 37%;
+}
+.mk-scene-chat {
+  right: 4%;
+  top: 47%;
+  bottom: 7%;
+  width: 84%;
+}
+.mk-scene-cat {
+  right: 3.5%;
+  bottom: 0.8%;
+  width: 12%;
+}
+.mk-scene-keys {
+  left: 50%;
+  top: 27%;
+}
+@container mk-scene (min-width: 720px) {
+  .mk-scene-stage {
+    aspect-ratio: 16 / 10;
+    --u: 1cqw;
+  }
+  .mk-scene-viewer {
+    left: 4%;
+    top: 8.5%;
+    width: 55%;
+    height: 86%;
+  }
+  .mk-scene-chat {
+    right: 4%;
+    top: auto;
+    bottom: 15%;
+    width: 31%;
+    height: 77%;
+  }
+  .mk-scene-cat {
+    right: 5.5%;
+    bottom: 1.5%;
+    width: 8.5%;
+  }
+  .mk-scene-keys {
+    left: 31.5%;
+    top: auto;
+    bottom: 7%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .land-rise,
   .is-visible .land-pop,
   .mk-float,
-  .mk-marquee-track,
+  .mk-hl-draw,
+  .mk-progress,
+  .mk-dots i,
+  .mk-shimmer,
+  .mk-fill,
+  .mk-caret,
+  .mk-key,
+  .mk-flash,
+  .mk-press,
+  .mk-ring,
+  .is-visible .mk-ticket-out,
   .is-visible .mk-stamp,
+  .is-visible .mk-fan,
   .mk-faq[open] .mk-faq-a {
     animation: none;
   }
@@ -818,11 +1053,23 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
     transform: none;
     transition: none;
   }
+  .mk-ticket-out {
+    transform: none;
+  }
+  .mk-stamp {
+    opacity: 1;
+  }
+  .mk-fan {
+    opacity: 1;
+    transform: translateX(var(--mk-x, 0)) rotate(var(--mk-r, 0deg));
+  }
   .mk-lift,
+  .mk-ticket,
   .mk-faq .mk-faq-plus {
     transition: none;
   }
-  .mk-lift:hover {
+  .mk-lift:hover,
+  .mk-ticket:hover {
     transform: none;
   }
 }

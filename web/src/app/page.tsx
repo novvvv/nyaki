@@ -2,20 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 
 import { useAuth } from "@/components/auth-provider";
-import { delay, Reveal } from "@/components/land-motion";
+import { delay, Reveal, useInView } from "@/components/land-motion";
 import {
-  AiChat,
+  AdoptTicket,
+  AiTickets,
+  AutoFillDemo,
+  ExplainChatDemo,
+  MacCaptureDemo,
+} from "@/components/landing-demos";
+import {
   BrowserFrame,
-  BrowserShot,
   CatBubble,
   CatPic,
-  FactList,
   Keys,
   MkButton,
-  ScreenShot,
   SectionHead,
   SoonBadge,
   START_HREF,
@@ -30,8 +33,9 @@ import { cn } from "@/lib/utils";
  * 로그인한 사람의 첫 화면은 /dashboard다(로고 · 로그인 뒤 돌아오는 곳). 앱(홈 화면에
  * 설치)에서는 소개 대신 오늘 화면으로 보낸다.
  *
- * 화면 그림은 모두 예시 데이터로 찍은 실제 화면이다(public/screens, public/mac).
- * 움직임은 globals.css의 land-* · mk-* 규칙이고, 동작 줄이기를 켜면 멈춰 보인다.
+ * 쓰는 법의 화면 그림은 예시 데이터로 찍은 실제 화면이고(public/screens), 맥 앱 · AI ·
+ * 입양권 장면은 landing-demos.tsx가 그린다. 움직임은 globals.css의 land-* · mk-* 규칙이고,
+ * 동작 줄이기를 켜면 멈춰 보인다.
  */
 export default function HomePage() {
   const { ready, user } = useAuth();
@@ -45,15 +49,15 @@ export default function HomePage() {
   const start = user
     ? { href: "/dashboard", label: "내 단어장 열기" }
     : { href: START_HREF, label: "무료로 시작하기" };
+  const adopt = user ? start : { href: START_HREF, label: "바로 입양하기" };
 
   return (
     <main className="break-keep">
       <Hero start={start} />
-      <WordStrip />
-      <HowSection />
-      <MacBand />
+      <HowShowcase />
+      <MacSection />
       <AiSection />
-      <AdoptSection start={start} loggedIn={Boolean(user)} />
+      <AdoptSection adopt={adopt} />
     </main>
   );
 }
@@ -81,41 +85,30 @@ type Start = { href: string; label: string };
 
 function Hero({ start }: { start: Start }) {
   return (
-    <section className="relative">
-      {/* 위에서 번지는 옅은 분홍 */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[720px] bg-[radial-gradient(55%_60%_at_50%_0%,var(--mk-pink-soft),transparent)]"
-      />
-      <div className="relative mx-auto max-w-6xl px-5 pt-14 text-center sm:px-6 sm:pt-24">
-        <Link
-          href="/mac"
-          className="land-rise inline-flex items-center gap-2 rounded-full border border-[var(--mk-line)] bg-[var(--mk-card)] py-1 pl-1 pr-3.5 text-[13px] text-[var(--mk-sub)] transition-colors hover:text-[var(--mk-ink)]"
+    <section>
+      <div className="mx-auto max-w-6xl px-5 pt-16 text-center sm:px-6 sm:pt-24">
+        <h1
+          className="mk-title land-rise mx-auto text-balance text-[40px] leading-[1.16] sm:text-[64px] lg:text-[72px]"
           style={delay(0)}
         >
-          <span className="rounded-full bg-[var(--mk-pink)] px-2 py-0.5 text-[12px] font-medium text-[var(--mk-rose-ink)]">
-            곧 나와요
-          </span>
-          화면 속 일본어를 읽는 맥 앱<span aria-hidden>→</span>
-        </Link>
-        <h1
-          className="mk-title land-rise mx-auto mt-6 text-balance text-[40px] leading-[1.14] sm:text-[64px] lg:text-[74px]"
-          style={delay(80)}
-        >
-          까먹을 때쯤,
+          일본어 단어장,
           <br />
-          냐키가 다시 물어봐요
+          복습은{" "}
+          <span className="mk-hl mk-hl-draw" style={delay(650)}>
+            냐키가
+          </span>{" "}
+          챙겨요
         </h1>
         <p
           className="land-rise mx-auto mt-6 max-w-xl text-pretty text-[17px] leading-[1.7] text-[var(--mk-sub)] sm:text-[19px]"
-          style={delay(160)}
+          style={delay(100)}
         >
-          애니에서 들은 말, 노래 가사, 책에서 만난 일본어. 단어장에 담아 두면
-          언제 다시 볼지는 냐키가 정해요.
+          애니, 노래, 책에서 만난 단어를 담아 두세요. 잊어버릴 때쯤 냐키가 다시
+          물어봐요.
         </p>
         <div
           className="land-rise mt-9 flex flex-wrap items-center justify-center gap-3"
-          style={delay(240)}
+          style={delay(180)}
         >
           <MkButton href={start.href} size="lg">
             {start.label}
@@ -126,9 +119,9 @@ function Hero({ start }: { start: Start }) {
         </div>
         <p
           className="land-rise mt-4 text-[13px] text-[var(--mk-faint)]"
-          style={delay(300)}
+          style={delay(240)}
         >
-          구글 계정으로 바로 시작해요
+          무료 · 구글 계정으로 시작해요
         </p>
       </div>
       <HeroShot />
@@ -159,7 +152,7 @@ function HeroShot() {
   return (
     <div
       className="land-rise relative mx-auto mt-24 max-w-[1080px] px-5 sm:mt-32 sm:px-6"
-      style={delay(380)}
+      style={delay(340)}
     >
       <div className="relative">
         <div
@@ -171,7 +164,7 @@ function HeroShot() {
             style={{ "--mk-tail": "84%" } as CSSProperties}
           >
             <CatBubble className="mk-float whitespace-nowrap">
-              잊기 전에 불러 주겠다냥
+              까먹기 전에 불러 주겠다냥
             </CatBubble>
           </div>
           <CatPic pose="loaf" className="-mb-px" />
@@ -229,68 +222,14 @@ function HeroShot() {
   );
 }
 
-/* ── 단어 띠 ─────────────────────────────────────────────────────────── */
-
-const STRIP_WORDS: [word: string, reading: string, meaning: string][] = [
-  ["雨宿り", "あまやどり", "비를 피함"],
-  ["約束", "やくそく", "약속"],
-  ["大丈夫", "だいじょうぶ", "괜찮음"],
-  ["仲間", "なかま", "동료, 친구"],
-  ["懐かしい", "なつかしい", "그립다"],
-  ["切符", "きっぷ", "표"],
-  ["諦める", "あきらめる", "포기하다"],
-  ["勇気", "ゆうき", "용기"],
-  ["夕焼け", "ゆうやけ", "저녁노을"],
-  ["守る", "まもる", "지키다"],
-  ["不思議", "ふしぎ", "신기함"],
-  ["木漏れ日", "こもれび", "나뭇잎 사이로 드는 햇빛"],
-];
-
-/** 천천히 흘러가는 단어 카드 — 꾸밈이라 읽기 도구에는 숨긴다. 올리면 멈춘다.
- * 같은 줄을 두 벌 이어 붙이고 반만큼 움직인다. 간격을 gap 대신 오른쪽 여백으로 줘야
- * 반 바퀴 길이가 꼭 맞아 이음매가 튀지 않는다. */
-function WordStrip() {
-  const copies = ["a", "b"] as const;
-  return (
-    <div aria-hidden className="mk-marquee mt-24 overflow-hidden py-2 sm:mt-28">
-      <ul className="mk-marquee-track flex w-max">
-        {copies.flatMap((copy) =>
-          STRIP_WORDS.map(([word, reading, meaning]) => (
-            <li
-              key={`${copy}-${word}`}
-              className="mr-3 flex shrink-0 items-baseline gap-2.5 rounded-full border border-[var(--mk-line)] bg-[var(--mk-card)] px-5 py-2.5"
-            >
-              <span
-                lang="ja"
-                className="text-[17px] font-medium text-[var(--mk-ink)]"
-              >
-                {word}
-              </span>
-              <span lang="ja" className="text-[12px] text-[var(--mk-faint)]">
-                {reading}
-              </span>
-              <span className="text-[14px] text-[var(--mk-sub)]">
-                {meaning}
-              </span>
-            </li>
-          )),
-        )}
-      </ul>
-    </div>
-  );
-}
-
-/* ── 쓰는 법 ─────────────────────────────────────────────────────────── */
+/* ── 쓰는 법 — 단계를 차례로 넘기며 실제 화면을 바꿔 보인다 ─────────────── */
 
 const HOW = [
   {
+    id: "add",
     step: "담기",
-    title: "만난 단어는 그 자리에서",
-    body: "단어와 뜻, 읽는 법, 예문을 적어 두면 카드가 돼요. 애니, 여행, 소설처럼 단어장을 나눠서 모을 수 있어요.",
-    facts: [
-      "사진을 붙이면 카드 앞뒤에 같이 나와요",
-      "즐겨찾기한 단어만 따로 볼 수 있어요",
-    ],
+    title: "만난 단어를 단어장에",
+    body: "단어, 뜻, 읽는 법, 예문을 적으면 카드가 돼요. 애니, 노래처럼 단어장을 나눠서 모아요.",
     shot: {
       src: "/screens/book.webp",
       url: "nyaki.kr/word-books",
@@ -300,13 +239,10 @@ const HOW = [
     },
   },
   {
+    id: "review",
     step: "복습",
-    title: "모르면 모름, 알면 외움",
-    body: "카드를 뒤집어 보고 둘 중 하나만 누르면 돼요. 외운 카드는 하루, 사흘, 여드레… 점점 늦게 돌아오고, 모르는 카드는 바로 다시 나와요.",
-    facts: [
-      "한 장 넘길 때마다 저장돼서 중간에 그만둬도 괜찮아요",
-      "스페이스 키로 카드를 뒤집어요",
-    ],
+    title: "모름, 외움 중에 하나만",
+    body: "외운 카드는 하루, 사흘, 여드레… 점점 늦게 돌아오고, 모르는 카드는 바로 다시 나와요.",
     shot: {
       src: "/screens/review.webp",
       url: "nyaki.kr/review",
@@ -316,13 +252,10 @@ const HOW = [
     },
   },
   {
+    id: "graphs",
     step: "기록",
     title: "얼마나 기억하는지 그래프로",
-    body: "다음 복습까지 5일 이상 남은 카드를 장기 기억으로 세요. 기준은 14일, 30일로 바꿀 수 있어요. 보고 싶은 그래프만 골라 대시보드에 두면 돼요.",
-    facts: [
-      "외운 카드, 새로 넣은 단어, 복습한 단어도 그래프로",
-      "그래프 순서도 마음대로 바꿔요",
-    ],
+    body: "다음 복습까지 5일 넘게 남은 카드를 장기 기억으로 세요. 보고 싶은 그래프만 골라 둘 수 있어요.",
     shot: {
       src: "/screens/graphs.webp",
       url: "nyaki.kr/dashboard",
@@ -333,7 +266,14 @@ const HOW = [
   },
 ] as const;
 
-function HowSection() {
+/** 한 단계를 보여 주는 시간 — 막대가 다 차면 다음 단계로. 단계를 누르면 멈춘다. */
+const HOW_STEP_MS = 6500;
+
+function HowShowcase() {
+  const [active, setActive] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const [ref, inView] = useInView<HTMLDivElement>(0.35);
+  const shot = HOW[active].shot;
   return (
     <section
       id="how"
@@ -344,203 +284,261 @@ function HowSection() {
         <SectionHead
           id="how-title"
           tag="쓰는 법"
-          title="단어만 담아 두면, 다음은 냐키가 챙겨요"
+          title="단어를 담으면, 냐키가 때맞춰 불러요"
           center
         />
       </Reveal>
-      <div className="mt-16 flex flex-col gap-24 sm:mt-20 sm:gap-32">
-        {HOW.map((item, index) => (
-          <Reveal key={item.step}>
-            <article
-              className={cn(
-                "grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16",
-                index % 2 === 1 &&
-                  "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:[&>*:first-child]:order-2",
-              )}
-            >
-              <div>
-                <p className="flex items-center gap-2.5 text-[14px] font-medium text-[var(--mk-rose-ink)]">
-                  <span className="mk-title grid size-7 place-items-center rounded-full bg-[var(--mk-pink)] text-[15px]">
-                    {index + 1}
-                  </span>
-                  {item.step}
-                </p>
-                <h3 className="mk-title mt-4 text-balance text-[30px] leading-[1.25] sm:text-[36px]">
-                  {item.title}
-                </h3>
-                <p className="mt-4 max-w-md text-pretty text-[16px] leading-[1.75] text-[var(--mk-sub)] sm:text-[17px]">
-                  {item.body}
-                </p>
-                <FactList items={[...item.facts]} />
-              </div>
-              <BrowserShot
-                src={item.shot.src}
-                alt={item.shot.alt}
-                url={item.shot.url}
-                width={item.shot.width}
-                height={item.shot.height}
-                className="mk-lift"
-              />
-            </article>
-          </Reveal>
-        ))}
-      </div>
+      <Reveal wait={100}>
+        <div
+          ref={ref}
+          className="mt-12 grid items-center gap-6 sm:mt-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-12"
+        >
+          <ol className="flex flex-col gap-1.5">
+            {HOW.map((item, index) => {
+              const on = index === active;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setAuto(false);
+                      setActive(index);
+                    }}
+                    className={cn(
+                      "relative w-full overflow-hidden rounded-[20px] border px-5 py-4 text-left transition-colors duration-300",
+                      on
+                        ? "border-[var(--mk-line)] bg-[var(--mk-card)]"
+                        : "border-transparent hover:bg-[var(--mk-chip)]",
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5 text-[14px] font-medium text-[var(--mk-sub)]">
+                      <span
+                        className={cn(
+                          "mk-title grid size-7 shrink-0 place-items-center rounded-full text-[15px] transition-colors duration-300",
+                          on
+                            ? "bg-[var(--mk-ink)] text-[var(--mk-bg)]"
+                            : "bg-[var(--mk-chip)] text-[var(--mk-sub)]",
+                        )}
+                      >
+                        {index + 1}
+                      </span>
+                      {item.step}
+                    </span>
+                    <span
+                      className={cn(
+                        "mk-title mt-2.5 block text-[22px] leading-snug transition-colors duration-300 sm:text-[24px]",
+                        on ? "text-[var(--mk-ink)]" : "text-[var(--mk-sub)]",
+                      )}
+                    >
+                      {item.title}
+                    </span>
+                    <span
+                      className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none",
+                        on
+                          ? "grid-rows-[1fr] opacity-100"
+                          : "grid-rows-[0fr] opacity-0",
+                      )}
+                    >
+                      <span className="min-h-0 overflow-hidden">
+                        <span className="block pt-2 text-[15px] leading-[1.7] text-[var(--mk-sub)]">
+                          {item.body}
+                        </span>
+                      </span>
+                    </span>
+                    {on && auto && inView ? (
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-5 bottom-0 h-[2px] overflow-hidden rounded-full bg-[var(--mk-line)]"
+                      >
+                        <span
+                          className="mk-progress block h-full bg-[var(--mk-ink)]"
+                          style={
+                            { "--mk-step": `${HOW_STEP_MS}ms` } as CSSProperties
+                          }
+                          onAnimationEnd={() =>
+                            setActive((index + 1) % HOW.length)
+                          }
+                        />
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <BrowserFrame url={shot.url} className="order-first lg:order-none">
+            {/* 그림 비율이 달라도 같은 칸에서 바뀌게 — 남는 아래쪽은 화면 바탕색으로 */}
+            <div className="grid aspect-[3/2] bg-[#f7f6f2]">
+              {HOW.map((item, index) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={item.id}
+                  src={item.shot.src}
+                  alt={index === active ? item.shot.alt : ""}
+                  aria-hidden={index !== active}
+                  width={item.shot.width}
+                  height={item.shot.height}
+                  loading="lazy"
+                  decoding="async"
+                  className={cn(
+                    "col-start-1 row-start-1 size-full object-contain object-top transition-opacity duration-500",
+                    index === active ? "opacity-100" : "opacity-0",
+                  )}
+                />
+              ))}
+            </div>
+          </BrowserFrame>
+        </div>
+      </Reveal>
     </section>
   );
 }
 
-/* ── 맥 앱 ───────────────────────────────────────────────────────────── */
+/* ── 맥 앱 — 만화 말풍선을 드래그해서 읽고 단어장에 넣는 장면 ───────────── */
 
-function MacBand() {
+function MacSection() {
   return (
     <section
       aria-labelledby="mac-title"
       className="mx-auto max-w-6xl px-5 pt-28 sm:px-6 sm:pt-36"
     >
       <Reveal>
-        <div className="mk-dark grid items-center gap-12 overflow-hidden rounded-[32px] bg-[var(--mk-card)] px-6 py-12 sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] dark:border dark:border-[var(--mk-line)]">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-[var(--mk-pink)] px-3 py-1 text-[13px] font-medium text-[var(--mk-rose-ink)]">
-              맥 앱
-              <SoonBadge tone="pink" />
-            </p>
-            <h2
-              id="mac-title"
-              className="mk-title mt-5 text-balance text-[32px] leading-[1.2] sm:text-[42px]"
-            >
-              화면 속 일본어도
+        <SectionHead
+          id="mac-title"
+          center
+          tag={
+            <>
+              맥 앱 <SoonBadge />
+            </>
+          }
+          title={
+            <>
+              만화 속 대사도
               <br />
-              바로 단어장으로
-            </h2>
-            <p className="mt-5 max-w-md text-pretty text-[16px] leading-[1.75] text-[var(--mk-sub)] sm:text-[17px]">
-              <Keys keys={["⌘", "⇧", "2"]} />를 누르고 읽을 곳을 드래그하면
-              냐키가 글자를 읽고 한국어로 옮겨 줘요. 게임, 자막, 웹툰, 세로쓰기
-              소설도 읽어요.
-            </p>
-            <FactList
-              items={[
-                "읽기와 번역은 맥 안에서 해요",
-                "고른 화면을 카드 사진으로 같이 넣어요",
-              ]}
-            />
-            <div className="mt-8">
-              <MkButton href="/mac" variant="ghost">
-                맥 앱 자세히 보기 <span aria-hidden>→</span>
-              </MkButton>
-            </div>
-          </div>
-          <ScreenShot
-            src="/mac/desktop.webp"
-            alt="맥 화면. 세로쓰기 소설 吾輩は猫である 옆에 냐키 채팅이 열려 있고, 고른 문장을 읽어 '나는 고양이다. 이름은 아직 없다.'로 옮겼다"
-            width={2400}
-            height={1500}
-          />
-        </div>
+              드래그 한 번이면 단어장으로
+            </>
+          }
+        >
+          <p>
+            <Keys keys={["⌘", "⇧", "2"]} />를 누르고 읽을 곳을 드래그하면 냐키가
+            글자를 읽고 한국어로 옮겨 줘요. 세로쓰기도 읽어요.
+          </p>
+        </SectionHead>
       </Reveal>
+      <Reveal wait={100}>
+        <MacCaptureDemo className="mx-auto mt-12 max-w-[1040px] sm:mt-14" />
+      </Reveal>
+      <p className="mt-9 text-center">
+        <Link
+          href="/mac"
+          className="inline-flex items-center gap-1.5 text-[15px] font-medium underline decoration-[var(--mk-line-strong)] underline-offset-4 transition-colors hover:decoration-[var(--mk-ink)]"
+        >
+          맥 앱 쓰는 법 보기 <span aria-hidden>→</span>
+        </Link>
+      </p>
     </section>
   );
 }
 
-/* ── AI 해설(준비 중) ─────────────────────────────────────────────────── */
+/* ── AI(준비 중) — 해설 채팅과 단어 채우기 ───────────────────────────── */
 
 function AiSection() {
   return (
     <section
       aria-labelledby="ai-title"
-      className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-28 sm:px-6 sm:pt-36 lg:grid-cols-2 lg:gap-16"
+      className="mx-auto max-w-6xl px-5 pt-28 sm:px-6 sm:pt-36"
     >
       <Reveal>
         <SectionHead
           id="ai-title"
+          center
           tag={
             <>
-              AI 해설 <SoonBadge tone="pink" />
+              AI <SoonBadge />
             </>
           }
-          title="모르는 문장은 냐키에게 물어보세요"
+          title="모르는 문장은 냐키한테 물어보세요"
         >
           <p>
-            읽는 법과 뜻, 문법을 풀어 주고, 설명에 나온 단어는 바로 단어장에
-            담을 수 있게 만들고 있어요. 무료로는 출석하면 하루 한 번, Pro에서는
-            한 달에 300번까지 쓸 수 있어요.
+            읽는 법과 뜻, 문법을 풀어 주고, 새 단어는 뜻과 예문까지 채워 줘요.
           </p>
         </SectionHead>
       </Reveal>
-      <Reveal wait={120}>
-        <AiChat />
-      </Reveal>
+      <div className="mt-12 grid gap-12 sm:mt-14 lg:grid-cols-2 lg:gap-6">
+        <Reveal>
+          <ExplainChatDemo />
+          <h3 className="mk-title mt-6 text-[24px] leading-tight">해설</h3>
+          <p className="mt-2 text-[16px] leading-[1.7] text-[var(--mk-sub)]">
+            문장을 보내면 읽는 법과 뜻, 문법을 풀어 줘요.
+          </p>
+        </Reveal>
+        <Reveal wait={120}>
+          <AutoFillDemo />
+          <h3 className="mk-title mt-6 text-[24px] leading-tight">
+            단어 채우기
+          </h3>
+          <p className="mt-2 text-[16px] leading-[1.7] text-[var(--mk-sub)]">
+            단어만 쓰면 읽는 법, 뜻, 예문은 냐키가 채워요.
+          </p>
+        </Reveal>
+      </div>
     </section>
   );
 }
 
-/* ── 입양 · 요금제 ───────────────────────────────────────────────────── */
+/* ── 입양 · AI 티켓 ──────────────────────────────────────────────────── */
 
-function AdoptSection({
-  start,
-  loggedIn,
-}: {
-  start: Start;
-  loggedIn: boolean;
-}) {
+function AdoptSection({ adopt }: { adopt: Start }) {
   return (
     <section
       aria-labelledby="adopt-title"
       className="mx-auto max-w-6xl px-5 py-28 sm:px-6 sm:py-36"
     >
       <Reveal>
-        <div className="grid items-center gap-10 rounded-[32px] bg-[var(--mk-pink-soft)] px-6 py-12 sm:px-12 sm:py-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="grid items-center gap-10 rounded-[32px] bg-[var(--mk-soft)] px-6 py-12 sm:px-12 sm:py-14 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
           <div>
             <SectionHead
               id="adopt-title"
               tag="요금제"
-              title="냐키 입양은 무료예요"
+              title="입양비는 0원이에요"
             >
               <p>
-                단어장, 복습, 통계는 계속 무료로 쓸 수 있어요.{" "}
-                {`카드 사진도 ${FREE_PHOTOS}장까지 넣을 수 있어요.`} AI 기능이
-                필요해지면 그때 Pro로 바꾸면 돼요.
+                단어장, 복습, 통계는 계속 무료예요. 카드 사진도 {FREE_PHOTOS}
+                장까지 넣을 수 있어요.
               </p>
             </SectionHead>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <MkButton href={start.href} size="lg">
-                {loggedIn ? start.label : "무료로 입양하기"}
-              </MkButton>
+            <div className="mt-8">
               <MkButton href="/pricing" size="lg" variant="ghost">
-                요금제 보기
+                요금제 자세히 보기
               </MkButton>
             </div>
           </div>
-          <div className="relative mx-auto w-full max-w-[220px] pt-14 sm:max-w-[300px]">
-            <div
-              className="absolute left-[6%] top-0"
-              style={{ "--mk-tail": "70%" } as CSSProperties}
-            >
-              <CatBubble className="mk-float">데려가 줄 거냥?</CatBubble>
-            </div>
-            <CatPic pose="happy" />
-          </div>
+          <AdoptTicket href={adopt.href} label={adopt.label} />
         </div>
       </Reveal>
-      <Reveal wait={100}>
-        <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-          {PLANS.map((plan) => (
-            <li
-              key={plan.id}
-              className="flex items-baseline justify-between gap-3 rounded-[20px] border border-[var(--mk-line)] bg-[var(--mk-card)] px-5 py-4"
-            >
-              <span>
-                <span className="mk-title text-[20px]">{plan.name}</span>
-                <span className="ml-2 text-[13px] text-[var(--mk-faint)]">
-                  {plan.summary}
-                </span>
-              </span>
-              <span className="whitespace-nowrap text-[15px] font-medium tabular-nums">
-                {plan.per ? `${plan.per} ` : ""}
-                {plan.price}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <Reveal wait={80}>
+        <div className="mt-5 grid items-center gap-8 rounded-[32px] border border-[var(--mk-line)] px-6 py-10 sm:px-12 sm:py-12 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
+          <div>
+            <h3 className="mk-title flex flex-wrap items-center gap-x-3 gap-y-1 text-[28px] leading-tight sm:text-[32px]">
+              AI는 티켓으로 써요
+              <SoonBadge />
+            </h3>
+            <p className="mt-3 max-w-md text-pretty text-[16px] leading-[1.7] text-[var(--mk-sub)]">
+              해설 한 번, 단어 채우기 한 번에 티켓 한 장이에요.
+            </p>
+            <dl className="mt-6 grid max-w-sm grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-2.5 text-[15px]">
+              {PLANS.map((plan) => (
+                <Fragment key={plan.id}>
+                  <dt className="mk-title text-[18px]">{plan.name}</dt>
+                  <dd className="text-[var(--mk-sub)]">{plan.tickets}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          </div>
+          <AiTickets />
+        </div>
       </Reveal>
     </section>
   );

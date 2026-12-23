@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
 
 import { Reveal } from "@/components/land-motion";
+import { MacCaptureDemo } from "@/components/landing-demos";
 import {
   FactList,
   Keys,
   MkButton,
-  ScreenShot,
   SectionHead,
   SoonBadge,
   START_HREF,
@@ -16,8 +16,10 @@ export const metadata: Metadata = { title: "맥 냐키 · Nyaki" };
 
 /**
  * 맥 냐키 앱 소개 · 쓰는 법 — 앱 동작은 desktop/README.md와 맞춘다(단축키 · 설정 이름 · 권한 경로).
- * 그림은 모두 맥 앱을 실제로 찍은 화면이다(public/mac). 아직 내려받을 수 없어서
- * 다운로드는 "준비 중"으로 둔다. 움직임은 globals.css의 land-*이고, 동작 줄이기를 켜면 멈춰 보인다.
+ * 맨 위 장면(만화 말풍선을 드래그해서 읽고 단어장에 넣기)은 landing-demos.tsx가 그리고,
+ * 쓰는 법 네 단계의 그림은 맥 앱을 실제로 찍은 화면이다(public/mac). 아직 내려받을 수 없어서
+ * 다운로드는 "준비 중"으로 둔다. 움직임은 globals.css의 land-* · mk-*이고, 동작 줄이기를 켜면
+ * 멈춰 보인다.
  */
 
 /** land-rise가 시작되는 때 — land-motion의 delay()는 클라이언트 쪽 함수라 여기서 따로 만든다. */
@@ -104,14 +106,14 @@ export default function MacPage() {
     <main className="mx-auto w-full max-w-6xl break-keep px-5 pb-28 pt-14 sm:px-6 sm:pt-20 app:pb-16 app:pt-8">
       <header className="text-center">
         <p
-          className="land-rise inline-flex items-center gap-2 rounded-full bg-[var(--mk-pink)] px-3 py-1 text-[13px] font-medium text-[var(--mk-rose-ink)]"
+          className="land-rise flex items-center justify-center gap-2 text-[15px] font-medium text-[var(--mk-sub)]"
           style={rise(0)}
         >
           맥 앱
-          <SoonBadge tone="pink" />
+          <SoonBadge />
         </p>
         <h1
-          className="mk-title land-rise mt-5 text-balance text-[40px] leading-[1.15] sm:text-[60px]"
+          className="mk-title land-rise mt-3 text-balance text-[40px] leading-[1.15] sm:text-[60px]"
           style={rise(80)}
         >
           화면 속 일본어,
@@ -148,15 +150,10 @@ export default function MacPage() {
       </header>
 
       <div
-        className="land-rise mx-auto mt-16 max-w-5xl sm:mt-20"
+        className="land-rise mx-auto mt-16 max-w-[1040px] sm:mt-20"
         style={rise(380)}
       >
-        <ScreenShot
-          src="/mac/desktop.webp"
-          alt="맥 화면. 세로쓰기 소설 吾輩は猫である 옆에 냐키 채팅이 열려 있고, 고른 문장을 읽어 '나는 고양이다. 이름은 아직 없다.'로 옮겼다"
-          width={2400}
-          height={1500}
-        />
+        <MacCaptureDemo />
       </div>
 
       <section aria-labelledby="steps-title" className="pt-28 sm:pt-36">
@@ -174,7 +171,7 @@ export default function MacPage() {
               <Reveal wait={(index % 2) * 100}>
                 <article className="h-full rounded-[28px] border border-[var(--mk-line)] bg-[var(--mk-card)] p-3">
                   {/* 4:3 칸 — 줄 높이를 minmax(0,1fr)로 묶어야 세로로 긴 그림도 칸 높이에 맞춰 줄어든다. */}
-                  <div className="grid aspect-[4/3] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-[20px] bg-[var(--mk-pink-soft)] p-5">
+                  <div className="grid aspect-[4/3] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-[20px] bg-[var(--mk-soft)] p-5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={step.shot.src}
@@ -188,7 +185,7 @@ export default function MacPage() {
                   </div>
                   <div className="px-4 pb-4 pt-6">
                     <h3 className="mk-title flex items-center gap-2.5 text-[24px] leading-tight">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--mk-pink)] text-[16px] text-[var(--mk-rose-ink)]">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--mk-ink)] text-[16px] text-[var(--mk-bg)]">
                         {index + 1}
                       </span>
                       {step.title}
@@ -242,7 +239,7 @@ export default function MacPage() {
 
       <section aria-labelledby="tips-title" className="pt-28 sm:pt-36">
         <Reveal>
-          <div className="rounded-[32px] bg-[var(--mk-pink-soft)] px-6 py-12 sm:px-12">
+          <div className="rounded-[32px] bg-[var(--mk-soft)] px-6 py-12 sm:px-12">
             <SectionHead id="tips-title" title="알아 두면 좋은 것" />
             <FactList items={TIPS} />
           </div>

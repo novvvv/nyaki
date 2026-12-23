@@ -112,14 +112,16 @@ function ThemeToggle() {
  */
 export function MinimalMasthead() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const current = NAV.find((item) => isActive(pathname, item.href));
   return (
     <header className="web-only bg-cream">
       {/* 공부 노트의 표지 — 가운데 이름, 그 아래 메뉴 한 줄. */}
       <div className="mx-auto max-w-5xl px-6">
         <div className="flex flex-col items-center gap-5 pb-2 pt-12">
+          {/* 로그인했으면 대시보드로 — 소개 페이지(/)는 로그인 전 사람을 위한 곳이다. */}
           <Link
-            href="/"
+            href={user ? "/dashboard" : "/"}
             aria-label="Nyaki 홈"
             className="font-display text-[60px] font-medium leading-none tracking-[0.04em] text-ink"
           >

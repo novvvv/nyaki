@@ -30,6 +30,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => search,
 }));
 
+import { DEFAULT_NEXT } from "@/lib/safe-next";
+
 import LoginPage from "./page";
 
 beforeEach(() => {
@@ -70,12 +72,14 @@ describe("로그인 화면", () => {
 
     render(<LoginPage />);
 
-    // 막으면 기본 경로로 보낸다(safeNext).
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/word-books"));
+    // 막으면 기본 경로(대시보드)로 보낸다(safeNext).
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(DEFAULT_NEXT));
   });
 
   it("팝업이 막히면 무엇을 해야 하는지 알려준다", async () => {
-    signIn.mockRejectedValue(new FirebaseError("auth/popup-blocked", "blocked"));
+    signIn.mockRejectedValue(
+      new FirebaseError("auth/popup-blocked", "blocked"),
+    );
 
     render(<LoginPage />);
     await userEvent.click(
@@ -94,7 +98,9 @@ describe("로그인 화면", () => {
       screen.getByRole("button", { name: /Google로 계속하기/ }),
     );
 
-    expect(await screen.findByText(/다시 한 번 눌러 달라냥/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/다시 한 번 눌러 달라냥/),
+    ).toBeInTheDocument();
   });
 
   it("환경 변수가 없으면 버튼 대신 이유를 보여준다", () => {

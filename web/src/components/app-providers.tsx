@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { AppTopBar } from "./app-top-bar";
 import { AuthProvider } from "./auth-provider";
 import { AuthGate } from "./auth-gate";
@@ -8,15 +10,23 @@ import { MobileTabBar } from "./mobile-tab-bar";
 import { NyakiChat } from "./nyaki-chat";
 import { SiteHeader } from "./site-header";
 import { SkinIcons } from "./skin-icons";
+import {
+  isMarketingPath,
+  MarketingFooter,
+  MarketingHeader,
+} from "./marketing";
 import { MinimalFooter, MinimalMasthead } from "./minimal-frame";
 import { useServiceWorker } from "@/lib/pwa";
 import { useSiteSkin } from "@/lib/site-skin";
+import { cn } from "@/lib/utils";
 import { VocabProvider } from "@/lib/vocab-store";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   useServiceWorker();
   // 화면 스킨 — 미니멀은 머리말 · 푸터부터 다르다(가운데 로고 · 한 줄 메뉴).
   const skin = useSiteSkin();
+  // 소개 쪽(/ · 요금제 · 맥 앱)은 스킨과 상관없이 소개용 머리말 · 바닥글과 모양(.mk)을 쓴다.
+  const marketing = isMarketingPath(usePathname());
 
   return (
     <AuthProvider>
@@ -25,15 +35,32 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <VocabProvider>
         {/* 폰 크기에서는 아래 탭 바만큼 띄운다 — 마지막 줄이 가려지지 않게.
             app-shell · web-only · app-only — 앱 모드의 틀(globals.css). */}
-        <div className="app-shell flex min-h-screen flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0">
-          {skin === "minimal" ? <MinimalMasthead /> : <SiteHeader />}
+        <div
+          className={cn(
+            "app-shell flex min-h-screen flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0",
+            marketing && "mk",
+          )}
+        >
+          {marketing ? (
+            <MarketingHeader />
+          ) : skin === "minimal" ? (
+            <MinimalMasthead />
+          ) : (
+            <SiteHeader />
+          )}
           <AppTopBar />
 
           <div className="min-h-[calc(100vh-4rem)] flex-1 app:min-h-0">
             <AuthGate>{children}</AuthGate>
           </div>
           <div className="web-only">
-            {skin === "minimal" ? <MinimalFooter /> : <Footer />}
+            {marketing ? (
+              <MarketingFooter />
+            ) : skin === "minimal" ? (
+              <MinimalFooter />
+            ) : (
+              <Footer />
+            )}
           </div>
         </div>
         <MobileTabBar />

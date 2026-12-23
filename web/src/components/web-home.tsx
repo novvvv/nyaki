@@ -3,19 +3,23 @@
 import Link from "next/link";
 
 import { CatEarsMark } from "@/components/cat-ears-mark";
+import {
+  DashboardWidget,
+  WidgetBoard,
+  useDashboardData,
+  useLongTermSpan,
+  type DashboardData,
+} from "@/components/dashboard-widgets";
 import { InstallButton } from "@/components/install-button";
 import { MinimalHome } from "@/components/minimal-home";
-import type {
-  TodayBook,
-  TodayViewProps,
-  WeekDay,
-} from "@/components/today-view";
+import type { TodayViewProps, WeekDay } from "@/components/today-view";
+import { useDashboardLayout } from "@/lib/dashboard-layout";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { useSiteSkin } from "@/lib/site-skin";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
-/** 넓은 화면이라 앱(4개)보다 많이 — 한 줄에 하나씩. 미니멀은 세 단 중 한 단이라 5개. */
+/** 내 단어장 칸에 보여 줄 단어장 수 — 세 단 중 한 단이라 앱(4개)보다 조금 많이. */
 const BOOK_LIMIT = { nyaki: 6, minimal: 5 } as const;
 
 /** 명조 소제목 — 테스트 화면 · 소개 페이지와 같은 크기. */
@@ -187,53 +191,17 @@ function Attendance({
   );
 }
 
-/** 단어장 한 줄 — 이름과 개수, 암기율 막대, 오늘 복습할 카드. */
-function BookRow({ book }: { book: TodayBook }) {
-  const mastery = Math.min(100, Math.max(0, book.mastery));
-  return (
-    <li>
-      <Link
-        href={`/word-books/${book.id}`}
-        className="group flex flex-col gap-3 px-3 py-4 transition-colors hover:bg-subtle sm:grid sm:grid-cols-[minmax(0,1fr)_14rem_5.5rem] sm:items-center sm:gap-6"
-      >
-        <span className="min-w-0">
-          <span className="block truncate text-base font-medium text-ink">
-            {book.title}
-          </span>
-          <span className="mt-0.5 block text-sm text-ink/60 tabular-nums">
-            {book.items}개
-          </span>
-        </span>
-        <span className="flex items-center gap-3 text-sm tabular-nums">
-          <span
-            aria-hidden
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10"
-          >
-            <span
-              className="block h-full rounded-full bg-ink"
-              style={{ width: `${mastery}%` }}
-            />
-          </span>
-          <span className="w-10 text-right text-ink/75">{book.mastery}%</span>
-        </span>
-        <span className="sm:text-right">
-          {book.due > 0 ? (
-            <span className="inline-block rounded-full bg-blush px-2.5 py-1 text-xs font-semibold text-ink tabular-nums">
-              복습 {book.due}
-            </span>
-          ) : null}
-        </span>
-      </Link>
-    </li>
-  );
-}
-
 /**
- * 브라우저 메인(로그인한 사람) — 앱의 오늘 화면과 같은 데이터를 넓은 화면 모양으로.
+ * 대시보드(로그인한 사람, 냐키 스킨) — 앱의 오늘 화면과 같은 데이터를 넓은 화면 모양으로.
  * 첫 화면: 날짜 · 인사 · 출석, 왼쪽에 오늘 복습 카드, 오른쪽에 이번 주 기록.
- * 아래: 내 단어장 목록, 새 단어 · 앱 다운로드 · 요금제.
+ * 아래: 고른 그래프(처음은 내 단어장 · 장기 기억 · 단어 추가), 앱 설치 · 요금제.
  */
-export function WebHomeView(today: TodayViewProps) {
+export function WebHomeView({
+  data,
+  ...today
+}: TodayViewProps & { data: Partial<DashboardData> }) {
+  const layout = useDashboardLayout("nyaki");
+  const [span, setSpan] = useLongTermSpan();
   return (
     <main className="mx-auto w-full max-w-6xl break-keep px-6 pb-24 pt-12">
       <header className="flex flex-wrap items-end justify-between gap-6">
@@ -258,51 +226,46 @@ export function WebHomeView(today: TodayViewProps) {
         <WeekLog week={today.week} />
       </div>
 
-      <div className="mt-20 grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
-        <section aria-labelledby="books-title">
-          <div className="flex items-baseline justify-between gap-4">
-            <Heading id="books-title">내 단어장</Heading>
-            <Link
-              href="/word-books"
-              className="text-sm text-ink/60 underline-offset-4 transition-colors hover:text-ink hover:underline"
-            >
-              전체 보기
-            </Link>
-          </div>
-          {today.books.length > 0 ? (
-            <ul className="mt-4 divide-y divide-ink/10 border-y border-ink/10">
-              {today.books.map((book) => (
-                <BookRow key={book.id} book={book} />
-              ))}
-            </ul>
-          ) : (
-            <Link
-              href="/word-books/new"
-              className="mt-4 flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-ink/20 text-sm text-ink/60 transition-colors hover:border-ink/40 hover:text-ink"
-            >
-              {today.booksLoading ? "불러오는 중…" : "+ 첫 단어장 만들기"}
-            </Link>
+      <div className="mt-20">
+        <WidgetBoard
+          skin="nyaki"
+          layout={layout}
+          render={(id, title) => (
+            <DashboardWidget
+              id={id}
+              title={title}
+              data={data}
+              books={today.books}
+              booksLoading={today.booksLoading}
+              span={span}
+              onSpan={setSpan}
+            />
           )}
-        </section>
+        />
+      </div>
 
-        <div className="flex flex-col">
-          <div className="flex flex-col items-start gap-3">
-            <InstallButton />
-            <Link
-              href="/pricing"
-              className="text-sm text-ink/60 underline-offset-4 transition-colors hover:text-ink hover:underline"
-            >
-              요금제 보기
-            </Link>
-          </div>
-        </div>
+      <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <InstallButton />
+        <Link
+          href="/pricing"
+          className="text-sm text-ink/60 underline-offset-4 transition-colors hover:text-ink hover:underline"
+        >
+          요금제 보기
+        </Link>
       </div>
     </main>
   );
 }
 
+/** 냐키 스킨 대시보드 — 고른 그래프에 필요한 자료만 받아 위 모양에 넘긴다. */
+function NyakiHome(today: TodayViewProps) {
+  const layout = useDashboardLayout("nyaki");
+  const data = useDashboardData(layout.widgets);
+  return <WebHomeView {...today} data={data} />;
+}
+
 /**
- * 브라우저 메인 — 화면 스킨에 따라 미니멀(노트 문서) 또는 냐키 모양.
+ * 대시보드 — 화면 스킨에 따라 미니멀(노트 문서) 또는 냐키 모양.
  * 데이터는 앱의 오늘 화면과 같이 쓴다(lib/use-today.ts).
  */
 export function WebHome() {
@@ -311,6 +274,6 @@ export function WebHome() {
   return skin === "minimal" ? (
     <MinimalHome {...today} />
   ) : (
-    <WebHomeView {...today} />
+    <NyakiHome {...today} />
   );
 }

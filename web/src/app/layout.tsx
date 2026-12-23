@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import {
   Cormorant_Garamond,
   Inter,
+  Jua,
   Noto_Sans_KR,
   Noto_Serif_KR,
 } from "next/font/google";
@@ -54,6 +55,15 @@ const cormorant = Cormorant_Garamond({
   display: "swap",
 });
 
+// 소개 쪽(/, /pricing, /mac)의 제목 글꼴 — 둥글고 순한 고딕. 한글은 글자 범위별 조각이라
+// 미리 받지 않는다(필요한 조각만 받는다).
+const jua = Jua({
+  variable: "--font-jua",
+  weight: "400",
+  preload: false,
+  display: "swap",
+});
+
 const TITLE = "Nyaki — 단어장";
 
 export const metadata: Metadata = {
@@ -103,7 +113,7 @@ export default function RootLayout({
     // 달아서 서버가 만든 값과 달라진다. 의도한 차이라 경고를 끈다.
     <html
       lang="ko"
-      className={`${inter.variable} ${notoSansKr.variable} ${donguri.variable} ${notoSerifKr.variable} ${cormorant.variable} h-full`}
+      className={`${inter.variable} ${notoSansKr.variable} ${donguri.variable} ${notoSerifKr.variable} ${cormorant.variable} ${jua.variable} h-full`}
       data-skin={DEFAULT_SITE_SKIN}
       suppressHydrationWarning
     >

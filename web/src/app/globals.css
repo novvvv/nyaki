@@ -615,10 +615,10 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   letter-spacing: -0.01em;
 }
 
-/* ── 소개 화면(로그인 전 메인, 미니멀)의 움직임 — components/minimal-landing.tsx ──
+/* ── 소개 쪽(/, /pricing, /mac)의 움직임 — components/land-motion.tsx ──────────
    동작 줄이기를 켜면 맨 아래 규칙이 모두 멈춰 보이게 한다. */
 
-/* 첫 화면 — 제목 · 문장 · 단추 · 카드가 차례로 떠오른다. */
+/* 첫 화면 — 제목 · 문장 · 단추 · 그림이 차례로 떠오른다. */
 .land-rise {
   animation: land-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--land-delay, 0ms) both;
 }
@@ -642,7 +642,7 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   transform: none;
 }
 
-/* 그 안의 작은 것들이 하나씩 — 꼬리표 · 간격 · 점 · 말풍선. */
+/* 그 안의 작은 것들이 하나씩 — 말풍선 · 꼬리표. */
 .land-pop {
   opacity: 0;
 }
@@ -659,325 +659,170 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
     transform: none;
   }
 }
-.land-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-}
 
-/* 망각곡선 — 실선이 그려지고 점선은 옅게 드러난다. */
-.land-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+/* ── 소개 쪽 모양 — components/marketing.tsx ─────────────────────────────────
+   앱 화면과 달리 화면 스킨을 따르지 않는 한 모양이다. 글은 고딕(Inter · Noto Sans KR),
+   제목은 둥근 Jua. 미니멀 스킨이 본문을 명조로 바꿔도 이 안에서는 고딕으로 되돌린다.
+   미니멀 스킨은 모서리 토큰을 0으로, 'shadow-'가 든 클래스의 그림자를 지우므로
+   여기서는 모서리를 숫자로 쓰고 그림자는 이름에 'shadow-'가 없는 클래스로 단다. */
+.mk {
+  --mk-bg: #fffdfb;
+  --mk-bg-glass: rgba(255, 253, 251, 0.84);
+  --mk-card: #ffffff;
+  --mk-ink: #1f1b1c;
+  --mk-ink-hover: #3d3537;
+  --mk-sub: rgba(31, 27, 28, 0.66);
+  --mk-faint: rgba(31, 27, 28, 0.45);
+  --mk-line: rgba(31, 27, 28, 0.09);
+  --mk-line-strong: rgba(31, 27, 28, 0.18);
+  --mk-chip: rgba(31, 27, 28, 0.05);
+  /* 분홍 — 앱 아이콘의 분홍(#fbf1f1 → #eccfd1)에서 */
+  --mk-pink: #fbe5e8;
+  --mk-pink-soft: #fdf4f5;
+  --mk-rose-ink: #b04f64;
+  background: var(--mk-bg);
+  color: var(--mk-ink);
+  font-family: var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
 }
-.is-visible .land-draw {
-  animation: land-draw 1.8s ease-in-out 0.2s forwards;
+/* 어두운 화면 — 다크 모드 전체, 그리고 밝은 화면 속 어두운 띠(.mk-dark, 맥 앱 소개). */
+:root.dark .mk,
+.mk .mk-dark {
+  --mk-bg: #141213;
+  --mk-bg-glass: rgba(20, 18, 19, 0.82);
+  --mk-card: #1d1a1b;
+  --mk-ink: #f3eeef;
+  --mk-ink-hover: #d9d1d3;
+  --mk-sub: rgba(243, 238, 239, 0.68);
+  --mk-faint: rgba(243, 238, 239, 0.45);
+  --mk-line: rgba(243, 238, 239, 0.1);
+  --mk-line-strong: rgba(243, 238, 239, 0.2);
+  --mk-chip: rgba(243, 238, 239, 0.07);
+  --mk-pink: rgba(236, 160, 174, 0.17);
+  --mk-pink-soft: rgba(236, 160, 174, 0.07);
+  --mk-rose-ink: #f2a9b7;
 }
-@keyframes land-draw {
-  to {
-    stroke-dashoffset: 0;
+.mk .mk-dark {
+  color: var(--mk-ink);
+}
+.mk-title {
+  font-family: var(--font-jua), var(--font-noto-sans-kr), sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* 화면 틀 — 아래로 옅게 퍼지는 그림자, 끝에 분홍 기운. */
+.mk-frame {
+  box-shadow:
+    0 1px 2px rgba(31, 27, 28, 0.05),
+    0 14px 34px -10px rgba(31, 27, 28, 0.14),
+    0 44px 90px -30px rgba(176, 79, 100, 0.22);
+}
+:root.dark .mk-frame {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 18px 50px -12px rgba(0, 0, 0, 0.7);
+}
+/* 냐키 말풍선의 꼬리 — 아래(고양이 쪽). 자리는 --mk-tail로 옮긴다. */
+.mk-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--mk-tail, 50%);
+  bottom: -6.5px;
+  width: 12px;
+  height: 12px;
+  background: var(--mk-card);
+  border-right: 1px solid var(--mk-line-strong);
+  border-bottom: 1px solid var(--mk-line-strong);
+  transform: translateX(-50%) rotate(45deg);
+}
+/* 냐키가 숨 쉬듯 살짝 오르내린다. */
+.mk-float {
+  animation: mk-float 5s ease-in-out infinite;
+}
+@keyframes mk-float {
+  50% {
+    transform: translateY(-5px);
   }
 }
-.land-fade {
-  opacity: 0;
-  transition: opacity 0.9s ease 0.2s;
+/* 단어 띠 — 오른쪽에서 왼쪽으로 천천히. 같은 줄을 두 번 이어 붙여 끊기지 않게 하고,
+   올리면 멈춘다. 양 끝은 흐리게. */
+.mk-marquee {
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
 }
-.is-visible .land-fade {
-  opacity: 1;
+.mk-marquee-track {
+  animation: mk-marquee 70s linear infinite;
 }
-
-/* 단어 카드 — 종이 한 장, 뒤집기, 들어오고 나가기. 미니멀은 모서리를 없애지만
-   카드와 말풍선만은 둥글게 둔다(토큰이 아닌 값이라 0이 되지 않는다). */
-.land-card-scene {
-  perspective: 900px;
+.mk-marquee:hover .mk-marquee-track {
+  animation-play-state: paused;
 }
-.land-card-paper {
-  border-radius: 16px;
-  border: 1px solid var(--nyaki-taupe);
-  background: var(--nyaki-card);
+@keyframes mk-marquee {
+  to {
+    transform: translateX(-50%);
+  }
 }
-.land-card {
-  position: relative;
-  transform-style: preserve-3d;
-  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+/* 요금제 — 입양 도장이 꾹 찍힌다. */
+.mk-stamp {
+  transform: rotate(-11deg);
 }
-.land-card.is-flipped {
-  transform: rotateY(180deg);
+.is-visible .mk-stamp {
+  animation: mk-stamp 0.45s cubic-bezier(0.3, 0.8, 0.3, 1.2) 0.6s both;
 }
-.land-card-face {
-  position: absolute;
-  inset: 0;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  box-shadow: 0 22px 34px -24px rgba(29, 28, 26, 0.35);
-}
-.land-card-back {
-  transform: rotateY(180deg);
-}
-/* 들어올 때만 움직임을 쓰고(backwards), 나갈 때는 transition이 맡는다. */
-.land-deal {
-  animation: land-deal-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-  transition:
-    transform 0.45s ease,
-    opacity 0.45s ease;
-}
-.land-deal.is-leaving {
-  transform: translate(-40px, 6px) rotate(-8deg);
-  opacity: 0;
-}
-@keyframes land-deal-in {
+@keyframes mk-stamp {
   from {
     opacity: 0;
-    transform: translate(30px, 10px) rotate(6deg);
+    transform: rotate(-11deg) scale(1.7);
   }
-}
-
-/* 모름 / 외움 — 눌리면 먹색으로. 그 아래 다음 복습일. */
-.land-grade {
-  display: inline-flex;
-  height: 2.25rem;
-  min-width: 5rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  border: 1px solid var(--nyaki-taupe);
-  padding: 0 1rem;
-  font-size: 0.875rem;
-  color: color-mix(in srgb, var(--nyaki-ink) 70%, transparent);
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease;
-}
-.land-grade.is-pressed {
-  border-color: var(--nyaki-ink);
-  background: var(--nyaki-ink);
-  color: var(--nyaki-cream);
-  transform: scale(0.96);
-}
-.land-note {
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 0.35s ease,
-    transform 0.35s ease;
-}
-.land-note.is-shown {
-  opacity: 1;
-  transform: none;
-}
-
-/* 냐키 — 외움이면 깡충. */
-.land-cat.is-happy {
-  animation: land-hop 0.6s ease;
-}
-@keyframes land-hop {
-  35% {
-    transform: translateY(-12px);
-  }
-  60% {
-    transform: none;
-  }
-  78% {
-    transform: translateY(-3px);
-  }
-}
-
-/* AI 해설 채팅 — 둥근 판과 말풍선, 입력 중 점 셋. */
-.land-chat {
-  border-radius: 22px;
-}
-.land-bubble {
-  border-radius: 16px;
-}
-.land-bubble-me {
-  border-bottom-right-radius: 6px;
-}
-.land-bubble-nyaki {
-  border-top-left-radius: 6px;
-}
-.land-typing {
-  opacity: 0;
-}
-.is-visible .land-typing {
-  animation: land-typing 1s ease var(--land-pop-delay, 0ms) both;
-}
-@keyframes land-typing {
-  0% {
-    opacity: 0;
-  }
-  20%,
-  80% {
+  to {
     opacity: 1;
+    transform: rotate(-11deg) scale(1);
   }
-  100% {
+}
+/* 올리면 살짝 뜨는 카드 */
+.mk-lift {
+  transition: transform 0.25s ease;
+}
+.mk-lift:hover {
+  transform: translateY(-4px);
+}
+/* 자주 묻는 질문 — 펼치면 답이 내려온다, 더하기가 곱하기로 돈다. */
+.mk-faq summary::-webkit-details-marker {
+  display: none;
+}
+.mk-faq[open] .mk-faq-a {
+  animation: mk-faq 0.3s ease both;
+}
+.mk-faq .mk-faq-plus {
+  transition: transform 0.25s ease;
+}
+.mk-faq[open] .mk-faq-plus {
+  transform: rotate(45deg);
+}
+@keyframes mk-faq {
+  from {
     opacity: 0;
-  }
-}
-.land-typing i {
-  display: block;
-  width: 5px;
-  height: 5px;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--nyaki-ink) 45%, transparent);
-  animation: land-blink 0.9s ease-in-out infinite;
-}
-.land-typing i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.land-typing i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes land-blink {
-  50% {
-    opacity: 0.25;
+    transform: translateY(-4px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .land-rise,
-  .land-deal,
-  .land-cat.is-happy,
   .is-visible .land-pop,
-  .is-visible .land-draw {
+  .mk-float,
+  .mk-marquee-track,
+  .is-visible .mk-stamp,
+  .mk-faq[open] .mk-faq-a {
     animation: none;
   }
   .land-reveal,
-  .land-pop,
-  .land-fade {
+  .land-pop {
     opacity: 1;
     transform: none;
     transition: none;
   }
-  .land-draw {
-    stroke-dashoffset: 0;
-  }
-  .land-typing {
-    display: none;
-  }
-  .land-card,
-  .land-deal,
-  .land-grade,
-  .land-note {
+  .mk-lift,
+  .mk-faq .mk-faq-plus {
     transition: none;
   }
-}
-
-/* 요금제 — Pro 카드 귀 움찔, 버튼 위를 지나가는 빛, 채우기 커서, '지금' 점. */
-.pricing-ear {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: pricing-ear 5s ease-in-out infinite;
-}
-.pricing-ear-right {
-  animation-delay: 2.4s;
-}
-.group:hover .pricing-ear {
-  animation-duration: 1.2s;
-}
-@keyframes pricing-ear {
-  0%,
-  86%,
-  100% {
-    transform: rotate(0deg);
-  }
-  90% {
-    transform: rotate(-14deg);
-  }
-  94% {
-    transform: rotate(6deg);
-  }
-}
-.pricing-sheen {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-.pricing-sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    105deg,
-    transparent 35%,
-    color-mix(in srgb, var(--nyaki-blush) 70%, transparent) 50%,
-    transparent 65%
-  );
-  transform: translateX(-100%);
-  animation: pricing-sheen 3.6s ease-in-out 1.2s infinite;
-}
-@keyframes pricing-sheen {
-  0% {
-    transform: translateX(-100%);
-  }
-  45%,
-  100% {
-    transform: translateX(100%);
-  }
-}
-.pricing-caret {
-  display: inline-block;
-  width: 1.5px;
-  height: 1em;
-  margin-left: 1px;
-  vertical-align: -0.12em;
-  background: var(--nyaki-ink);
-  animation: land-blink 0.9s steps(1) infinite;
-}
-.pricing-live {
-  animation: pricing-live 2s ease-in-out infinite;
-}
-@keyframes pricing-live {
-  50% {
-    opacity: 0.25;
-  }
-}
-.pricing-faq[open] summary + p {
-  animation: land-pop 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-/* 맥 앱 페이지 — 자막을 드래그로 고르는 점선 상자. */
-.mac-select::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border: 1.5px dashed var(--nyaki-ink);
-  border-radius: 8px;
-  opacity: 0;
-}
-.is-visible .mac-select::after {
-  animation: mac-select 3.6s ease-in-out infinite;
-}
-@keyframes mac-select {
-  0% {
-    opacity: 0;
-    transform: scale(1.12);
-  }
-  12%,
-  75% {
-    opacity: 0.75;
+  .mk-lift:hover {
     transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .is-visible .mac-select::after {
-    animation: none;
-    opacity: 0.75;
-  }
-  .pricing-ear,
-  .pricing-sheen::after,
-  .pricing-caret,
-  .pricing-live,
-  .pricing-faq[open] summary + p {
-    animation: none;
-  }
-  .pricing-sheen::after {
-    display: none;
   }
 }

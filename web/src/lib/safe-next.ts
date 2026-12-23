@@ -6,7 +6,7 @@
  * (열린 리디렉션). `//`로 시작하는 값은 첫 검사를 통과하지만 브라우저가
  * "현재 프로토콜 + 저 도메인"으로 읽으므로 따로 막는다.
  */
-export const DEFAULT_NEXT = "/word-books";
+export const DEFAULT_NEXT = "/dashboard";
 
 export function safeNext(raw: string | null): string {
   if (!raw) return DEFAULT_NEXT;

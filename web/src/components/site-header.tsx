@@ -61,13 +61,15 @@ function AccountArea({ pathname }: { pathname: string }) {
  */
 export function SiteHeader() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const current = navItems.find((item) => isActive(pathname, item.href));
 
   return (
     <header className="web-only sticky top-0 z-20 border-b border-ink/10 bg-cream">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
+        {/* 로그인했으면 대시보드로 — 소개 페이지(/)는 로그인 전 사람을 위한 곳이다. */}
         <Link
-          href="/"
+          href={user ? "/dashboard" : "/"}
           aria-label="Nyaki 홈"
           className="shrink-0 text-base font-medium text-ink"
         >

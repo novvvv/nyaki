@@ -220,3 +220,52 @@ def test_past_days_follow_the_current_state_backward() -> None:
     ]
     #          9~6일 전: 둘 다 외운 카드  5~3일 전: synced가 장기   2일 전~오늘: 둘 다 장기
     assert points == [(2, 2, 0)] * 4 + [(2, 2, 1)] * 3 + [(2, 2, 2)] * 3
+
+
+def test_spans_count_cards_by_days_until_next_review() -> None:
+    """기준별 장기 기억(spans) — OK 카드 가운데 다음 복습까지 N일 이상 남은 카드.
+    메인의 장기 기억 곡선이 5일 · 14일 · 30일 기준을 바꿔 볼 때 쓴다. spans[30] == long."""
+    client, user = _client()
+    for word_id in ("i3", "i8", "i20", "i50", "stale"):
+        _word(client, word_id)
+    now = datetime.now(timezone.utc)
+    for word_id, interval in (("i3", 3), ("i8", 8), ("i20", 20), ("i50", 50)):
+        _set_now_state(user, word_id, interval, now + timedelta(days=interval))
+    # 50일 간격인데 복습일을 50일 넘게 넘겼다 — 어느 기준에도 들지 않는다.
+    _set_now_state(user, "stale", 50, now - timedelta(days=51))
+
+    rows = client.get(
+        "/v1/stats/mastery-history", params={"days": 1, "tz_offset": 0}
+    ).json()
+    point = next(row for row in rows if row["word_book_id"] == BOOK)["points"][-1]
+    assert point["ok"] == 4
+    assert point["spans"] == {"5": 3, "14": 2, "30": 1}
+    assert point["spans"]["30"] == point["long"]
+
+
+def test_spans_follow_past_days_too() -> None:
+    """지난날도 그날의 간격으로 센다 — 2일 전 외움으로 간격 20일 → 50일."""
+    client, user = _client()
+    _word(client, "w1")
+    _backdate(user, "w1", _noon(12))
+    _log(user, "w1", "good", _noon(2))
+    _set_state(
+        user,
+        "w1",
+        srs_ease_factor=2.5,
+        srs_interval_days=50,
+        srs_repetitions=6,
+        srs_last_reviewed_at=_noon(2),
+        srs_due_at=_noon(2) + timedelta(days=50),
+        srs_learning_step=None,
+    )
+
+    rows = client.get(
+        "/v1/stats/mastery-history", params={"days": 4, "tz_offset": 0}
+    ).json()
+    spans = [
+        p["spans"]
+        for p in next(row for row in rows if row["word_book_id"] == BOOK)["points"]
+    ]
+    #       3일 전: 간격 20일                2일 전~오늘: 간격 50일
+    assert spans == [{"5": 1, "14": 1, "30": 0}] + [{"5": 1, "14": 1, "30": 1}] * 3

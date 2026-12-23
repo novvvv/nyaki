@@ -504,6 +504,12 @@ STAGE_LABELS = ("새 카드", "학습 중", "1일", "3일", "1주", "1달+")
 # 장기 기억 — 다음 복습까지 한 달 이상 남은 카드. 암기 단계의 마지막 칸(1달+)이다.
 LONG_TERM_DAYS = 30
 
+# 메인의 장기 기억 곡선에서 고를 수 있는 기준 — 다음 복습까지 N일 이상 남은 OK 카드.
+# '외움' 간격이 1 → 3 → 8 → 20 → 50일로 늘어서, 보통 3 · 4 · 5번째 연속 외움에서 넘는다.
+# 간격 값(8 · 20 · 50)보다 조금 낮게 잡았다 — '모름'을 눌렀던 단어는 간격이 천천히 늘어
+# 같은 단계에서 6~7일 · 16일쯤이 되는데, 그런 단어도 같은 칸에 넣기 위해서다.
+MEMORY_SPANS = (5, 14, LONG_TERM_DAYS)
+
 
 def _stage(interval_days: int, last_reviewed_at: datetime | None) -> int:
     if interval_days <= 0:
@@ -712,9 +718,11 @@ def mastery_history(
     user_id: str,
     days: int,
     tz_offset_minutes: int = 0,
-) -> dict[str, list[tuple[str, int, int, int]]]:
-    """단어장별 날짜별 (OK 카드 수, 전체 카드 수, 장기 기억 카드 수).
+) -> dict[str, list[tuple[str, int, int, int, dict[int, int]]]]:
+    """단어장별 날짜별 (OK 카드 수, 전체 카드 수, 장기 기억 카드 수, 기준별 카드 수).
     통계 화면의 암기율 곡선과 메인의 기억 곡선이 쓴다.
+    기준별 카드 수는 MEMORY_SPANS의 N마다 다음 복습까지 N일 이상 남은 OK 카드 수다
+    — 메인의 장기 기억 곡선에서 기준을 바꿔 볼 때 다시 묻지 않게 한 번에 보낸다.
 
     지난 암기율은 저장해 두지 않았다. 그날 밤 카드 상태를 이렇게 되살린다.
     1. **지금 카드 상태에서 거꾸로**(_states_backward) — 마지막 복습 뒤로는 지금
@@ -824,6 +832,13 @@ def mastery_history(
     ok = [dict[str, int]() for _ in dates]
     total = [dict[str, int]() for _ in dates]
     long_term = [dict[str, int]() for _ in dates]
+    spans = [dict[str, dict[int, int]]() for _ in dates]
+
+    def count_spans(i: int, book_id: str, interval: int) -> None:
+        bucket = spans[i].setdefault(book_id, {})
+        for span in MEMORY_SPANS:
+            if interval >= span:
+                bucket[span] = bucket.get(span, 0) + 1
 
     for card_id, (book_id, created_at, current, due_now) in cards.items():
         interval_now = current.interval_days
@@ -850,6 +865,7 @@ def mastery_history(
                 at_checkpoint.interval_days, at_checkpoint.due_at, checkpoint
             ):
                 ok[i][book_id] = ok[i].get(book_id, 0) + 1
+                count_spans(i, book_id, at_checkpoint.interval_days)
                 if at_checkpoint.interval_days >= LONG_TERM_DAYS:
                     long_term[i][book_id] = long_term[i].get(book_id, 0) + 1
 
@@ -858,18 +874,21 @@ def mastery_history(
         total[last][book_id] = total[last].get(book_id, 0) + 1
         if interval_now >= 1 and not _is_stale(interval_now, due_now, now):
             ok[last][book_id] = ok[last].get(book_id, 0) + 1
+            count_spans(last, book_id, interval_now)
             if interval_now >= LONG_TERM_DAYS:
                 long_term[last][book_id] = long_term[last].get(book_id, 0) + 1
 
-    result: dict[str, list[tuple[str, int, int, int]]] = {}
+    result: dict[str, list[tuple[str, int, int, int, dict[int, int]]]] = {}
     for i, d in enumerate(dates):
         for book_id, count in total[i].items():
+            by_span = spans[i].get(book_id, {})
             result.setdefault(book_id, []).append(
                 (
                     d.isoformat(),
                     ok[i].get(book_id, 0),
                     count,
                     long_term[i].get(book_id, 0),
+                    {span: by_span.get(span, 0) for span in MEMORY_SPANS},
                 )
             )
     return result

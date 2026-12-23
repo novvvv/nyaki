@@ -331,6 +331,11 @@ export interface MasteryPoint {
   cards: number;
   /** 장기 기억 — ok 가운데 다음 복습이 한 달 이상 남은 카드. 예전 서버는 안 보낸다. */
   long?: number;
+  /**
+   * 기준별 장기 기억 — 키 "5" · "14" · "30"마다 ok 가운데 다음 복습까지
+   * 그 일수 이상 남은 카드 수. 메인 곡선의 기준 칩이 쓴다. 예전 서버는 안 보낸다.
+   */
+  spans?: Record<string, number>;
 }
 
 /**

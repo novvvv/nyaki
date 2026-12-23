@@ -289,7 +289,7 @@ def get_mastery_history(
     session: Session = Depends(get_session),
     user_id: str = Depends(get_current_user_id),
 ) -> list[MasteryHistoryResponse]:
-    """단어장별 날짜별 암기 카드 수 · 전체 카드 수 · 장기 기억 카드 수.
+    """단어장별 날짜별 암기 카드 수 · 전체 카드 수 · 장기 기억 카드 수(기준별 포함).
     통계 화면의 암기율 곡선과 메인의 기억 곡선이 쓴다.
 
     지난날 값은 지금 카드 상태에서 거꾸로 되짚고, 닿지 않는 날은 채점 기록을
@@ -300,8 +300,10 @@ def get_mastery_history(
         MasteryHistoryResponse(
             word_book_id=book_id,
             points=[
-                MasteryPointResponse(date=date, ok=ok, cards=cards, long=long)
-                for date, ok, cards, long in points
+                MasteryPointResponse(
+                    date=date, ok=ok, cards=cards, long=long, spans=spans
+                )
+                for date, ok, cards, long, spans in points
             ],
         )
         for book_id, points in mastery_history(session, user_id, days, tz_offset).items()

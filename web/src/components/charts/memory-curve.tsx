@@ -6,13 +6,26 @@ import { smoothPath } from "./smooth-path";
 
 /**
  * 하루치 — 그날 기준 외운 카드(다음 복습이 하루 넘게 남은 카드), 전체 카드,
- * 장기 기억(다음 복습이 한 달 넘게 남은 카드). 장기 기억은 예전 서버가 안 보낸다.
+ * 장기 기억(다음 복습이 한 달 넘게 남은 카드), 기준별 장기 기억(키 "5" · "14" · "30").
+ * 장기 기억과 기준별 값은 예전 서버가 안 보낸다.
  */
 export interface MemoryPoint {
   date: string;
   ok: number;
   cards: number;
   long?: number;
+  spans?: Record<string, number>;
+}
+
+/** 장기 기억으로 셀 기준 — 다음 복습까지 이만큼(일) 이상 남은 외운 카드. */
+export const MEMORY_SPANS = [5, 14, 30] as const;
+export type MemorySpan = (typeof MEMORY_SPANS)[number];
+
+/** 그날의 장기 기억 카드 수. 기준별 값이 없는 예전 서버면 30일(long)만 셀 수 있다. */
+export function longCount(point: MemoryPoint, span: MemorySpan): number {
+  const count = point.spans?.[String(span)];
+  if (count !== undefined) return count;
+  return span === 30 ? (point.long ?? 0) : 0;
 }
 
 /** 진한 선으로 그릴 값 — 외운 카드(ok) 또는 장기 기억(long). */
@@ -57,13 +70,19 @@ function spreadLabels(a: number, b: number, gap = 16): [number, number] {
 export function MemoryCurve({
   points,
   series = "ok",
+  span = 30,
 }: {
   points: MemoryPoint[];
   series?: MemorySeries;
+  /** 장기 기억(series="long")의 기준 — 다음 복습까지 며칠 이상 남은 카드를 셀지. */
+  span?: MemorySpan;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const label = SERIES_LABEL[series];
-  const value = (p: MemoryPoint) => (series === "long" ? (p.long ?? 0) : p.ok);
+  const value = (p: MemoryPoint) =>
+    series === "long" ? longCount(p, span) : p.ok;
+  const caption =
+    series === "long" ? `${label}(다음 복습까지 ${span}일 이상)` : label;
 
   if (points.length < 2) {
     return (
@@ -209,7 +228,7 @@ export function MemoryCurve({
       </div>
 
       <table className="sr-only">
-        <caption>날짜별 {label}와 전체 카드</caption>
+        <caption>날짜별 {caption}와 전체 카드</caption>
         <thead>
           <tr>
             <th>날짜</th>

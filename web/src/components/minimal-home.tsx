@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import {
+  MEMORY_SPANS,
   MemoryCurve,
+  longCount,
   type MemoryPoint,
   type MemorySeries,
+  type MemorySpan,
 } from "@/components/charts/memory-curve";
 import { IndexLabel } from "@/components/minimal-ui";
 import type { TodayViewProps } from "@/components/today-view";
@@ -22,6 +25,11 @@ import { fillDailyCounts, type DailyCount } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 
 const CURVE_DAYS = 30;
+
+/** 장기 기억 곡선에서 고른 기준(일)을 이 브라우저에 기억해 둔다. */
+const SPAN_STORAGE_KEY = "nyaki.home.longTermSpan";
+/** 처음 기준 — '외움' 간격이 1 → 3 → 8일로 느는 세 번째 칸. 30일은 처음엔 너무 멀다. */
+const DEFAULT_SPAN: MemorySpan = 5;
 
 /** 구획 이름 — doildev의 PAPERS · AWARDS처럼 작게, 자간을 넓게. */
 const COLUMN_LABEL = "text-[11px] tracking-[0.25em] text-ink/60";
@@ -40,6 +48,12 @@ function sumByDate(history: Record<string, MasteryPoint[]>): MemoryPoint[] {
       sum.cards += point.cards;
       // 장기 기억은 예전 서버가 안 보낸다 — 온 것만 더하고, 하나도 없으면 비워 둔다.
       if (point.long !== undefined) sum.long = (sum.long ?? 0) + point.long;
+      if (point.spans) {
+        const spans = (sum.spans ??= {});
+        for (const [span, count] of Object.entries(point.spans)) {
+          spans[span] = (spans[span] ?? 0) + count;
+        }
+      }
       byDate.set(point.date, sum);
     }
   }
@@ -124,9 +138,99 @@ export function MinimalHome(today: TodayViewProps) {
   return <MinimalHomeView {...today} {...note} {...added} />;
 }
 
+/** 이 곡선으로 고를 수 있는 기준 — 기준별 값을 안 보내는 예전 서버면 30일(long)만. */
+function availableSpans(curve: MemoryPoint[]): readonly MemorySpan[] {
+  if (curve.some((point) => point.spans)) return MEMORY_SPANS;
+  if (curve.some((point) => point.long !== undefined)) return [30];
+  return [];
+}
+
+/** 같은 탭에서 기준을 바꾼 걸 알린다(다른 탭은 storage 이벤트). */
+const SPAN_EVENT = "nyaki:long-term-span";
+/** 저장이 막힌 브라우저 — 이 화면에서만 바뀌게 들고 있는다. */
+let spanFallback: MemorySpan = DEFAULT_SPAN;
+
+function readSpan(): MemorySpan {
+  try {
+    const saved = Number(window.localStorage.getItem(SPAN_STORAGE_KEY));
+    return MEMORY_SPANS.find((value) => value === saved) ?? spanFallback;
+  } catch {
+    return spanFallback;
+  }
+}
+
+function subscribeSpan(onChange: () => void): () => void {
+  const handle = (event: StorageEvent) => {
+    if (event.key === SPAN_STORAGE_KEY) onChange();
+  };
+  window.addEventListener(SPAN_EVENT, onChange);
+  window.addEventListener("storage", handle);
+  return () => {
+    window.removeEventListener(SPAN_EVENT, onChange);
+    window.removeEventListener("storage", handle);
+  };
+}
+
+function saveSpan(span: MemorySpan) {
+  spanFallback = span;
+  try {
+    window.localStorage.setItem(SPAN_STORAGE_KEY, String(span));
+  } catch {
+    // 못 남겨도 이번 화면에서는 바뀐다(spanFallback).
+  }
+  window.dispatchEvent(new Event(SPAN_EVENT));
+}
+
+/** 장기 기억 기준 — 고른 값을 이 브라우저에 남긴다. 처음(과 서버에서 그릴 때)은 5일. */
+function useLongTermSpan(): [MemorySpan, (span: MemorySpan) => void] {
+  const span = useSyncExternalStore(
+    subscribeSpan,
+    readSpan,
+    () => DEFAULT_SPAN,
+  );
+  return [span, saveSpan];
+}
+
+/** 장기 기억 기준 칩 — 5일 · 14일 · 30일. 고른 칸만 진하게 밑줄. */
+function SpanChips({
+  spans,
+  value,
+  onChange,
+}: {
+  spans: readonly MemorySpan[];
+  value: MemorySpan;
+  onChange: (span: MemorySpan) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="장기 기억 기준 — 다음 복습까지 남은 날"
+      className="ml-auto flex gap-2.5 text-[11px] tabular-nums"
+    >
+      {spans.map((span) => (
+        <button
+          key={span}
+          type="button"
+          aria-pressed={span === value}
+          onClick={() => onChange(span)}
+          className={cn(
+            "border-b pb-px transition-colors",
+            span === value
+              ? "border-ink text-ink"
+              : "border-transparent text-ink/40 hover:text-ink/70",
+          )}
+        >
+          {span}일+
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * 곡선 한 단 — 구획 이름 · 뜻 한 줄 · 오늘 값과 30일 동안 는 수 · 곡선.
  * 장기 기억을 안 보내는 예전 서버면 빈 곡선(기록이 쌓이면 그려진다는 문구)으로 둔다.
+ * 장기 기억 단은 기준(5일 · 14일 · 30일)을 칩으로 고른다.
  */
 function CurveColumn({
   id,
@@ -135,36 +239,44 @@ function CurveColumn({
   label,
   series,
   curve,
+  span: chosenSpan = 30,
+  onSpan,
 }: {
   id: string;
   title: string;
-  note: string;
+  note: string | ((span: MemorySpan) => string);
   label: string;
   series: MemorySeries;
   curve: MemoryPoint[] | null;
+  span?: MemorySpan;
+  onSpan?: (span: MemorySpan) => void;
 }) {
+  const spans = curve && series === "long" ? availableSpans(curve) : [];
+  // 고른 기준을 이 서버가 안 보내면(예전 서버) 보내는 기준으로 그린다.
+  const span = spans.includes(chosenSpan) ? chosenSpan : (spans.at(-1) ?? 30);
   const points =
-    curve &&
-    (series === "ok" || curve.some((point) => point.long !== undefined))
-      ? curve
-      : curve
-        ? []
-        : null;
+    curve && (series === "ok" || spans.length > 0) ? curve : curve ? [] : null;
   const value = (point: MemoryPoint) =>
-    series === "long" ? (point.long ?? 0) : point.ok;
+    series === "long" ? longCount(point, span) : point.ok;
   const latest = points?.at(-1);
   const gained =
     points && points.length > 1 ? value(latest!) - value(points[0]!) : null;
 
   return (
     <section aria-labelledby={id}>
-      <div className="flex items-baseline gap-3">
+      {/* 세 단이 좁은 폭(1024px 언저리)에서는 칩이 다음 줄 오른쪽으로 내려간다. */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <IndexLabel id={id} className={COLUMN_LABEL}>
           {title}
         </IndexLabel>
         <span className="text-[11px] text-ink/40">최근 {CURVE_DAYS}일</span>
+        {onSpan && spans.length > 1 ? (
+          <SpanChips spans={spans} value={span} onChange={onSpan} />
+        ) : null}
       </div>
-      <p className="mt-1 text-[11px] text-ink/45">{note}</p>
+      <p className="mt-1 text-[11px] text-ink/45">
+        {typeof note === "function" ? note(span) : note}
+      </p>
       {latest ? (
         <p className="mt-4 text-ink/70">
           {label}{" "}
@@ -183,7 +295,7 @@ function CurveColumn({
       ) : null}
       <div className="mt-4 pl-7">
         {points ? (
-          <MemoryCurve points={points} series={series} />
+          <MemoryCurve points={points} series={series} span={span} />
         ) : (
           <p className="flex h-40 items-center text-ink/45">불러오는 중…</p>
         )}
@@ -385,7 +497,7 @@ function AddedColumn({ added }: AddedNote) {
 /**
  * 미니멀 스킨의 메인 — doildev 같은 한 장짜리 노트. 선 · 상자 없이 여백으로 나눈다.
  * 맨 위 가운데: 왼쪽에 냐키, 오른쪽에 오늘 복습할 카드 수 · 문구 · 테스트 시작 · 연습 모드.
- * 그 아래 세 단: 장기 기억 곡선(다음 복습이 한 달 이상 남은 카드) |
+ * 그 아래 세 단: 장기 기억 곡선(다음 복습이 5일 · 14일 · 30일 이상 남은 카드, 칩으로 고름) |
  * 외운 카드 곡선(하루 이상 남은 카드) | 날짜별 추가한 단어. 모두 지난 30일.
  * 두 곡선은 같은 세로 기준(전체 카드)이다. 세 단이 좁아지지 않게 본문을 머리말(5xl)보다
  * 넓은 6xl로 둔다 — 머리말은 가운데 정렬이라 폭이 달라도 어긋나 보이지 않는다.
@@ -398,6 +510,7 @@ export function MinimalHomeView({
 }: Pick<TodayViewProps, "due"> & MemoryNote & AddedNote) {
   const done = due === 0;
   const nyaki = useNyakiImage();
+  const [span, setSpan] = useLongTermSpan();
 
   return (
     <main className="mx-auto w-full max-w-6xl break-keep px-6 pb-24 text-[13px] leading-relaxed">
@@ -461,10 +574,12 @@ export function MinimalHomeView({
         <CurveColumn
           id="long-term-title"
           title="Long-term memory"
-          note="다음 복습이 한 달 이상 남은 카드"
+          note={(days) => `다음 복습이 ${days}일 이상 남은 카드`}
           label="장기 기억"
           series="long"
           curve={curve}
+          span={span}
+          onSpan={setSpan}
         />
         <CurveColumn
           id="mastery-title"

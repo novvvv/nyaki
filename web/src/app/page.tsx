@@ -6,7 +6,13 @@ import { useEffect, type ReactNode } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatEarsMark } from "@/components/cat-ears-mark";
-import { MinimalLabel } from "@/components/minimal-ui";
+import {
+  AI_INTRO,
+  AI_SAMPLE,
+  LANDING_LEAD,
+  LANDING_TITLE,
+  MinimalLanding,
+} from "@/components/minimal-landing";
 import { NyakiFace } from "@/components/nyaki-chat";
 import { WebHome } from "@/components/web-home";
 import { pictureWords, WordCard } from "@/components/word-card";
@@ -130,14 +136,6 @@ function CustomChips() {
   );
 }
 
-/** 냐키 AI 해설(준비 중)의 예시 — 실제 답이 아니라 보여 주기용으로 적어 둔 것이다. */
-const AI_SAMPLE = {
-  sentence: "雨が降りそうだね。",
-  meaning: "비가 올 것 같네.",
-  reading: "あめがふりそうだね",
-  grammar: "降る(내리다) + そう — 모습을 보고 ‘곧 ~할 것 같다’고 짐작할 때",
-};
-
 /**
  * 냐키 AI 해설 미리보기 — 맥 냐키 앱 채팅과 같은 모양(연한 회색 바탕, 내 말은 검은
  * 말풍선, 냐키 답은 흰 말풍선과 그 아래 알약). 그림일 뿐 누를 수 없다.
@@ -190,10 +188,6 @@ function AiChatPreview() {
     </figure>
   );
 }
-
-/** 냐키 AI 해설을 소개하는 한 문단 — 두 스킨이 같이 쓴다. 아직 없는 기능이라 앞으로의 일로 쓴다. */
-const AI_INTRO =
-  "애니 대사도, 교재 예문도 그대로 넣으면 냐키가 읽는 법 · 뜻 · 문법을 풀어 주고, 마음에 드는 단어는 바로 내 단어장에 담을 수 있게 만들고 있어요. 웹과 맥 냐키 앱에서 함께 쓸 수 있어요.";
 
 /** 첫 화면의 새 소식 알약 — 누르면 AI 해설 섹션으로 내려간다. */
 function AiBadge() {
@@ -348,169 +342,6 @@ function PlansTeaser() {
 }
 
 /**
- * 미니멀 스킨의 소개 페이지(로그인 안 한 사람).
- * 맨 위 가운데 제목 · 한 문장 · 로그인과 냐키, 그 아래 기능 넷(번호 · 제목 · 설명),
- * 마지막 줄에 그림 단어장 미리보기와 요금제를 나란히. 문구는 냐키 스킨의 소개 페이지와 같다.
- */
-function MinimalLanding() {
-  const nyaki = useNyakiImage();
-  return (
-    <main className="mx-auto w-full max-w-5xl break-keep px-6 pb-20 text-sm">
-      {/* 첫 장 — 가운데 제목 · 한 문장 · 로그인. 그 아래 냐키가 첫 장의 밑줄 위로
-          상반신만 보인다(그림의 잘린 허리는 밑줄에 걸친다). */}
-      <section className="flex flex-col items-center border-b border-taupe pt-10 text-center">
-        <h1 className="text-2xl font-semibold leading-snug text-ink">
-          <span className="block">이미지 연상과 간격 반복으로 완성하는</span>
-          <span className="block">JLPT N5 · N4 단어장</span>
-        </h1>
-        <p className="mt-3 max-w-md text-ink/60">
-          뇌과학이 증명한 두 가지 암기법, 냐키가 제일 편하게 떠먹여 줄게요.
-        </p>
-        <a
-          href="#ai"
-          className="mt-3 text-xs text-ink/60 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
-        >
-          NEW · 냐키 AI 해설 준비 중
-        </a>
-        <Link
-          href="/login?next=%2Fword-books"
-          className="mt-6 inline-flex h-10 items-center bg-ink px-5 text-cream transition-colors hover:bg-ink/85"
-        >
-          로그인
-        </Link>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={nyaki("normal")}
-          alt=""
-          width={900}
-          height={1206}
-          className="pointer-events-none mt-8 h-40 w-36 object-cover object-top"
-        />
-      </section>
-
-      {/* 기능 넷 — 번호 · 제목 · 설명. 그림은 빼고 글만. */}
-      <ol className="mt-8 grid gap-x-12 gap-y-6 md:grid-cols-2">
-        {FEATURES.map((feature, index) => (
-          <li
-            key={feature.title}
-            className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2"
-          >
-            <span className="tabular-nums text-ink/40">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <div>
-              <h2 className="font-semibold text-ink">{feature.title}</h2>
-              <p className="mt-1.5 leading-relaxed text-ink/70">
-                {feature.body}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <section
-        id="ai"
-        aria-labelledby="ai-title"
-        className="mt-10 scroll-mt-24 border-t border-taupe pt-6"
-      >
-        <div className="flex items-baseline gap-3">
-          <MinimalLabel id="ai-title">냐키 AI 해설</MinimalLabel>
-          <span className="text-xs text-ink/50">준비 중</span>
-        </div>
-        <p className="mt-1.5 max-w-2xl text-ink/60">{AI_INTRO}</p>
-        <dl className="mt-3 border-t border-taupe">
-          {[
-            ["문장", AI_SAMPLE.sentence],
-            ["읽기", AI_SAMPLE.reading],
-            ["뜻", AI_SAMPLE.meaning],
-            ["문법", AI_SAMPLE.grammar],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-2 border-b border-taupe py-2"
-            >
-              <dt className="text-xs text-ink/45">{label}</dt>
-              <dd className={label === "문장" ? "text-base text-ink" : "text-ink/70"}>
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <div className="mt-10 grid gap-x-12 gap-y-10 border-t border-taupe pt-6 md:grid-cols-2">
-        <section aria-labelledby="cards-title">
-          <div className="flex items-baseline gap-3">
-            <MinimalLabel id="cards-title">
-              JLPT N5 · N4 그림 단어장
-            </MinimalLabel>
-            <span className="text-xs text-ink/50">준비 중</span>
-          </div>
-          <p className="mt-1.5 text-ink/60">
-            유튜브 쇼츠에서 하루 한 장씩 먼저 공개하고, 차곡차곡 모아서
-            단어장으로 올릴 예정이에요.
-          </p>
-          <ul className="mt-3 border-t border-taupe">
-            {SAMPLE_CARDS.map((word, index) => (
-              <li
-                key={word.term}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-2 border-b border-taupe py-2"
-              >
-                <span className="text-xs tabular-nums text-ink/45">
-                  No.{String(index + 1).padStart(3, "0")}
-                </span>
-                <span>
-                  <span className="text-base text-ink">{word.term}</span>{" "}
-                  <span className="text-ink/55">
-                    {word.reading} · {word.meaning}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-labelledby="plans-title">
-          <div className="flex items-baseline gap-3">
-            <MinimalLabel id="plans-title">요금제</MinimalLabel>
-            <span className="text-xs text-ink/50">준비 중</span>
-          </div>
-          <p className="mt-1.5 text-ink/60">
-            기본 기능은 무료예요. 유료 플랜은 준비 중이고, 가격은 바뀔 수
-            있어요.
-          </p>
-          <ul className="mt-3 border-t border-taupe">
-            {PLANS.map((plan) => (
-              <li
-                key={plan.id}
-                className="grid grid-cols-[4rem_6.5rem_minmax(0,1fr)] items-baseline gap-3 border-b border-taupe py-2"
-              >
-                <span className="text-ink">{plan.name}</span>
-                <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
-                  {plan.price}
-                  {plan.per ? (
-                    <span className="ml-1 text-xs font-normal text-ink/55">
-                      {plan.per}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-ink/65">{plan.summary}</span>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/pricing"
-            className="mt-3 inline-block text-ink/60 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
-          >
-            요금제 자세히 보기
-          </Link>
-        </section>
-      </div>
-    </main>
-  );
-}
-
-/**
  * 로그인 상태를 확인하는 동안, 그리고 앱에서 오늘 화면으로 넘어가는 동안 —
  * 고양이만 보여 준다(로그인한 사람에게 소개 페이지가 번쩍이지 않게).
  */
@@ -535,7 +366,7 @@ function CatOnly() {
  * 로그인 안 한 사람에게는 냐키가 무엇인지 알려주는 짧은 랜딩을 보여준다.
  * 첫 화면 — 왼쪽 글(명조 제목 · 한 문장 · 버튼), 오른쪽 냐키와 그 앞에 놓인 카드 한 장.
  * 1280×800에서 제목 · 문장 · 버튼이 스크롤 없이 모두 보인다.
- * 그다음 그림 카드 세 장, 냐키 AI 해설(준비 중), 기능 넷, 요금제.
+ * 그다음 냐키 AI 해설(준비 중), 기능 넷, 요금제.
  */
 export default function HomePage() {
   const { ready, user } = useAuth();
@@ -559,13 +390,11 @@ export default function HomePage() {
       <section className="grid items-center gap-12 py-16 lg:min-h-[min(calc(100vh-4rem),56rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-12">
         <div className="flex min-w-0 flex-col items-start">
           <h1 className="font-serif text-4xl font-bold leading-[1.2] tracking-[-0.02em] text-ink [overflow-wrap:break-word] sm:text-5xl lg:text-[56px]">
-            <span className="block text-balance">
-              이미지 연상과 간격 반복으로 완성하는
-            </span>
-            <span className="block">JLPT N5 · N4 단어장</span>
+            <span className="block text-balance">{LANDING_TITLE[0]}</span>
+            <span className="block text-balance">{LANDING_TITLE[1]}</span>
           </h1>
           <p className="mt-6 max-w-md text-balance text-lg leading-relaxed text-ink/75">
-            뇌과학이 증명한 두 가지 암기법, 냐키가 제일 편하게 떠먹여 줄게요.
+            {LANDING_LEAD}
           </p>
           <AiBadge />
           {/* 테스트 화면의 외움 버튼과 같은 모양 — 귀 · 눈이 달린 것이 주요 버튼이다. */}
@@ -577,12 +406,6 @@ export default function HomePage() {
               <CatEarsMark />
               로그인
             </Link>
-            <a
-              href="#cards"
-              className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-lg border border-ink/80 px-6 text-base font-medium text-ink transition-colors hover:bg-subtle"
-            >
-              단어 카드 미리보기
-            </a>
           </div>
         </div>
 
@@ -604,25 +427,6 @@ export default function HomePage() {
             />
           ) : null}
         </div>
-      </section>
-
-      <section id="cards" className="scroll-mt-24 border-t border-ink/10 py-24">
-        <SectionHead title="JLPT N5 · N4 그림 단어장" status="준비 중">
-          유튜브 쇼츠에서 하루 한 장씩 먼저 공개하고, 차곡차곡 모아서 단어장으로
-          올릴 예정이에요.
-        </SectionHead>
-        {/* 카드를 겹치지 않고 크게 나란히 — 한 장씩 들여다볼 수 있게. */}
-        <ul className="mt-14 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-4 sm:gap-8">
-          {SAMPLE_CARDS.map((word, index) => (
-            <li key={word.term}>
-              <WordCard
-                word={word}
-                no={index + 1}
-                className="transition-transform duration-200 hover:-translate-y-1 motion-reduce:transition-none"
-              />
-            </li>
-          ))}
-        </ul>
       </section>
 
       <AiSection />

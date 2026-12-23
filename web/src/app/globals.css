@@ -532,3 +532,251 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
+
+/* ── 소개 화면(로그인 전 메인, 미니멀)의 움직임 — components/minimal-landing.tsx ──
+   동작 줄이기를 켜면 맨 아래 규칙이 모두 멈춰 보이게 한다. */
+
+/* 첫 화면 — 제목 · 문장 · 단추 · 카드가 차례로 떠오른다. */
+.land-rise {
+  animation: land-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--land-delay, 0ms) both;
+}
+@keyframes land-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* 내리면서 나타나기 — 화면에 들어오면 is-visible이 붙는다. */
+.land-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s ease var(--land-delay, 0ms),
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--land-delay, 0ms);
+}
+.land-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* 그 안의 작은 것들이 하나씩 — 꼬리표 · 간격 · 점 · 말풍선. */
+.land-pop {
+  opacity: 0;
+}
+.is-visible .land-pop {
+  animation: land-pop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) var(--land-pop-delay, 0ms) both;
+}
+@keyframes land-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.land-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* 망각곡선 — 실선이 그려지고 점선은 옅게 드러난다. */
+.land-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.is-visible .land-draw {
+  animation: land-draw 1.8s ease-in-out 0.2s forwards;
+}
+@keyframes land-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.land-fade {
+  opacity: 0;
+  transition: opacity 0.9s ease 0.2s;
+}
+.is-visible .land-fade {
+  opacity: 1;
+}
+
+/* 단어 카드 — 종이 한 장, 뒤집기, 들어오고 나가기. 미니멀은 모서리를 없애지만
+   카드와 말풍선만은 둥글게 둔다(토큰이 아닌 값이라 0이 되지 않는다). */
+.land-card-scene {
+  perspective: 900px;
+}
+.land-card-paper {
+  border-radius: 16px;
+  border: 1px solid var(--nyaki-taupe);
+  background: var(--nyaki-card);
+}
+.land-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.land-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.land-card-face {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 22px 34px -24px rgba(29, 28, 26, 0.35);
+}
+.land-card-back {
+  transform: rotateY(180deg);
+}
+/* 들어올 때만 움직임을 쓰고(backwards), 나갈 때는 transition이 맡는다. */
+.land-deal {
+  animation: land-deal-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  transition:
+    transform 0.45s ease,
+    opacity 0.45s ease;
+}
+.land-deal.is-leaving {
+  transform: translate(-40px, 6px) rotate(-8deg);
+  opacity: 0;
+}
+@keyframes land-deal-in {
+  from {
+    opacity: 0;
+    transform: translate(30px, 10px) rotate(6deg);
+  }
+}
+
+/* 모름 / 외움 — 눌리면 먹색으로. 그 아래 다음 복습일. */
+.land-grade {
+  display: inline-flex;
+  height: 2.25rem;
+  min-width: 5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--nyaki-taupe);
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  color: color-mix(in srgb, var(--nyaki-ink) 70%, transparent);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.25s ease;
+}
+.land-grade.is-pressed {
+  border-color: var(--nyaki-ink);
+  background: var(--nyaki-ink);
+  color: var(--nyaki-cream);
+  transform: scale(0.96);
+}
+.land-note {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+.land-note.is-shown {
+  opacity: 1;
+  transform: none;
+}
+
+/* 냐키 — 외움이면 깡충. */
+.land-cat.is-happy {
+  animation: land-hop 0.6s ease;
+}
+@keyframes land-hop {
+  35% {
+    transform: translateY(-12px);
+  }
+  60% {
+    transform: none;
+  }
+  78% {
+    transform: translateY(-3px);
+  }
+}
+
+/* AI 해설 채팅 — 둥근 판과 말풍선, 입력 중 점 셋. */
+.land-chat {
+  border-radius: 22px;
+}
+.land-bubble {
+  border-radius: 16px;
+}
+.land-bubble-me {
+  border-bottom-right-radius: 6px;
+}
+.land-bubble-nyaki {
+  border-top-left-radius: 6px;
+}
+.land-typing {
+  opacity: 0;
+}
+.is-visible .land-typing {
+  animation: land-typing 1s ease var(--land-pop-delay, 0ms) both;
+}
+@keyframes land-typing {
+  0% {
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.land-typing i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--nyaki-ink) 45%, transparent);
+  animation: land-blink 0.9s ease-in-out infinite;
+}
+.land-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.land-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes land-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .land-rise,
+  .land-deal,
+  .land-cat.is-happy,
+  .is-visible .land-pop,
+  .is-visible .land-draw {
+    animation: none;
+  }
+  .land-reveal,
+  .land-pop,
+  .land-fade {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .land-draw {
+    stroke-dashoffset: 0;
+  }
+  .land-typing {
+    display: none;
+  }
+  .land-card,
+  .land-deal,
+  .land-grade,
+  .land-note {
+    transition: none;
+  }
+}

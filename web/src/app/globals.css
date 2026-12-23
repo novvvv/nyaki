@@ -232,6 +232,88 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   display: none;
 }
 
+/* 채팅 창 — 버튼 쪽(오른쪽 아래)에서 부드럽게 열리고, 닫힐 때도 같은 쪽으로 접힌다.
+   말풍선은 아래에서 살짝 올라오며 붙는다. 동작 줄이기면 모두 멈춘다. */
+.nyaki-chat-panel {
+  transform-origin: calc(100% - 1.75rem) calc(100% + 2.5rem);
+  animation: nyaki-chat-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.nyaki-chat-panel[data-state="closing"] {
+  animation: nyaki-chat-out 0.16s ease-in both;
+}
+@keyframes nyaki-chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+}
+@keyframes nyaki-chat-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+.nyaki-chat-pop {
+  animation: nyaki-chat-pop 0.26s ease-out both;
+}
+@keyframes nyaki-chat-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+.nyaki-chat-dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: nyaki-chat-bounce 1s ease-in-out infinite;
+}
+.nyaki-chat-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.nyaki-chat-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes nyaki-chat-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+/* 냐키 머리(components/nyaki-face.tsx CatHead)의 눈 — 가끔 깜빡인다. */
+.nyaki-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nyaki-blink 5.5s ease-in-out infinite;
+}
+@keyframes nyaki-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nyaki-chat-panel,
+  .nyaki-chat-panel[data-state="closing"],
+  .nyaki-chat-pop,
+  .nyaki-chat-dots i,
+  .nyaki-blink {
+    animation: none;
+  }
+}
+
 /* 빈칸 노트 서식 편집기(components/cloze-rich-editor.tsx) — 기호 없이 보이는
    그대로 쓴다. 테두리는 바깥 상자가 그린다. */
 .cloze-rich {

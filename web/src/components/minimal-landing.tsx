@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { MinimalLabel } from "@/components/minimal-ui";
-import { NyakiFace } from "@/components/nyaki-chat";
+import { NyakiFace } from "@/components/nyaki-face";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { PLANS } from "@/lib/pricing-plans";
 import { cn } from "@/lib/utils";

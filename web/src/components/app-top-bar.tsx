@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { appTabFor, isAppTabRoot } from "@/components/mobile-tab-bar";
+import { NyakiFace } from "@/components/nyaki-face";
 import { fetchDueCounts } from "@/lib/api-client";
 import { useAppMode } from "@/lib/app-mode";
 
@@ -81,14 +82,7 @@ export function AppTopBar() {
           </button>
         ) : (
           <Link href="/today" aria-label="오늘" className="shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/icon-192.png"
-              alt=""
-              width={192}
-              height={192}
-              className="size-8 rounded-full ring-1 ring-ink/10"
-            />
+            <NyakiFace className="size-8 ring-1 ring-ink/10" />
           </Link>
         )}
 

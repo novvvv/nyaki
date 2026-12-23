@@ -73,7 +73,10 @@ export const metadata: Metadata = {
   // 홈 화면에 설치했을 때 — 아이폰은 manifest 대신 이 값을 읽는다.
   applicationName: "Nyaki",
   appleWebApp: { capable: true, title: "Nyaki", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // 파비콘 · 앱 아이콘은 하얀 고양이 냐키. SVG 파비콘 · 애플 아이콘 · manifest는 스킨마다
+  // 달라서 SkinIcons(components/skin-icons.tsx)가 그리고, 여기에는 SVG를 못 읽는 브라우저용
+  // ico만 둔다. sizes를 32x32로 — "any"면 크롬이 SVG 대신 ico를 고른다.
+  icons: { icon: [{ url: "/favicon.ico", sizes: "32x32" }] },
   twitter: {
     card: "summary_large_image",
     title: TITLE,

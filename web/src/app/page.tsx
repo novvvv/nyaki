@@ -13,11 +13,11 @@ import {
   LANDING_TITLE,
   MinimalLanding,
 } from "@/components/minimal-landing";
-import { NyakiFace } from "@/components/nyaki-chat";
+import { NyakiFace } from "@/components/nyaki-face";
 import { WebHome } from "@/components/web-home";
 import { pictureWords, WordCard } from "@/components/word-card";
 import { useAppMode } from "@/lib/app-mode";
-import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useNyakiImage, useNyakiSkin } from "@/lib/nyaki-skin";
 import { useSiteSkin } from "@/lib/site-skin";
 import { LANDING_CARDS } from "@/lib/packs";
 import { PLANS } from "@/lib/pricing-plans";
@@ -373,6 +373,8 @@ export default function HomePage() {
   const appMode = useAppMode();
   const router = useRouter();
   const nyaki = useNyakiImage();
+  // 하얀 고양이는 머리가 왼쪽이라, 카드를 꼬리 쪽(오른쪽)에 놓는다 — 머리를 가리지 않게.
+  const cat = useNyakiSkin() === "cat";
   const siteSkin = useSiteSkin();
   // 앱에서는 메인(소개 · 미리보기) 대신 오늘 화면이 첫 화면이다.
   useEffect(() => {
@@ -417,13 +419,13 @@ export default function HomePage() {
             alt="Nyaki"
             width={1792}
             height={2400}
-            className="ml-auto block h-auto w-[82%]"
+            className={`block h-auto w-[82%] ${cat ? "mr-auto" : "ml-auto"}`}
           />
           {first ? (
             <WordCard
               word={first}
               no={1}
-              className="absolute bottom-6 left-0 w-[44%] -rotate-6"
+              className={`absolute bottom-6 w-[44%] ${cat ? "right-0 rotate-6" : "left-0 -rotate-6"}`}
             />
           ) : null}
         </div>

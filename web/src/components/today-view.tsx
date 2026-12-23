@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { NyakiFace } from "@/components/nyaki-face";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { cn } from "@/lib/utils";
 
@@ -301,14 +302,7 @@ export function TodayView({
           </h1>
         </div>
         <Link href="/my" aria-label="마이페이지" className="shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icons/icon-192.png"
-            alt=""
-            width={192}
-            height={192}
-            className="size-11 rounded-full ring-1 ring-ink/10"
-          />
+          <NyakiFace className="size-11 ring-1 ring-ink/10" />
         </Link>
       </header>
 

@@ -7,6 +7,7 @@ import { Footer } from "./footer";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { NyakiChat } from "./nyaki-chat";
 import { SiteHeader } from "./site-header";
+import { SkinIcons } from "./skin-icons";
 import { MinimalFooter, MinimalMasthead } from "./minimal-frame";
 import { useServiceWorker } from "@/lib/pwa";
 import { useSiteSkin } from "@/lib/site-skin";
@@ -19,6 +20,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthProvider>
+      {/* 파비콘 · 홈 화면 앱 아이콘 — 고른 스킨 것으로(리액트가 head로 올린다). */}
+      <SkinIcons />
       <VocabProvider>
         {/* 폰 크기에서는 아래 탭 바만큼 띄운다 — 마지막 줄이 가려지지 않게.
             app-shell · web-only · app-only — 앱 모드의 틀(globals.css). */}

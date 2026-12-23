@@ -17,8 +17,9 @@ export type PhotoChange =
   { kind: "set"; blob: Blob; preview: string } | { kind: "remove" } | null;
 
 /**
- * 단어 입력 화면의 사진 칸 — 유료 기능. 열린 계정은 사진을 고르고, 잠긴 계정은
- * 안내만 본다. 고른 사진은 줄여 두었다가 단어를 저장할 때 올린다(word-form.tsx).
+ * 단어 입력 화면의 사진 칸. 무료는 사진이 붙은 카드 100장까지(남은 장수를 보여 준다),
+ * Pro는 무제한. 다 쓰면 사진이 없는 카드에는 못 넣고 요금제 안내를 본다 — 이미 사진이
+ * 있는 카드는 바꿀 수 있다. 고른 사진은 줄여 두었다가 단어를 저장할 때 올린다(word-form.tsx).
  */
 export function WordPhotoField({
   savedUrl,
@@ -43,28 +44,29 @@ export function WordPhotoField({
     [change],
   );
 
-  // 모르는 동안은 아무것도 안 보인다 — 잠금 안내가 번쩍이지 않게.
-  if (features === null) return null;
+  // 모르는 동안은 아무것도 안 보인다 — 안내가 번쩍이지 않게. 사진 저장소가 꺼진
+  // 서버(cardPhotos false)에서도 칸을 숨긴다.
+  if (features === null || !features.cardPhotos) return null;
 
-  if (!features.cardPhotos) {
+  const { photoLimit: limit, photosUsed: used } = features;
+  // 무료 한도를 다 썼다 — 이미 사진이 있는 카드는 바꿔 넣어도 장수가 그대로라 막지 않는다.
+  const full = limit !== null && used >= limit && !savedUrl;
+
+  if (full && change?.kind !== "set") {
     return (
-      <div className="rounded-2xl border border-dashed border-taupe/60 p-4">
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[#efd6d6] px-2 py-0.5 text-[11px] font-semibold text-ink">
-            프리미엄
-          </span>
-          <p className="text-sm font-semibold text-ink">카드에 사진 넣기</p>
-        </div>
-        <p className="mt-1.5 text-xs text-umber/55">
-          단어마다 사진을 붙여 그림으로 외워요. 곧 프리미엄으로 열려요.
-        </p>
-        <div className="mt-3 flex items-center gap-3">
-          <SubtleButton disabled className="rounded-full px-3 py-1.5 text-xs">
-            준비 중
-          </SubtleButton>
+      <div>
+        <FieldLabel>사진</FieldLabel>
+        <div className="rounded-2xl border border-dashed border-taupe/60 p-4">
+          <p className="text-sm font-semibold text-ink">
+            무료로 넣을 수 있는 사진 {limit.toLocaleString()}장을 다 썼어요
+          </p>
+          <p className="mt-1 text-xs text-umber/55">
+            Pro에서는 사진을 무제한으로 넣을 수 있어요. 다른 카드의 사진을 빼도
+            자리가 생겨요.
+          </p>
           <Link
             href="/pricing"
-            className="text-xs text-umber/55 underline-offset-2 transition hover:text-ink hover:underline"
+            className="mt-3 inline-flex rounded-full bg-ink px-3 py-1.5 text-xs font-medium text-cream transition hover:bg-ink/85"
           >
             요금제 보기
           </Link>
@@ -151,6 +153,12 @@ export function WordPhotoField({
       ) : (
         <p className="mt-1.5 text-xs text-umber/45">
           카드 앞면과 뒷면에 함께 보여요. JPG · PNG · WebP, 10MB 이하
+          {limit !== null ? (
+            <>
+              {" · "}무료 사진 {used.toLocaleString()} /{" "}
+              {limit.toLocaleString()}장
+            </>
+          ) : null}
         </p>
       )}
     </div>

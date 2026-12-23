@@ -34,29 +34,6 @@ function Mark({ children }: { children: ReactNode }) {
   );
 }
 
-/** 이미지 연상 — 그림 한 장이 단어 하나로 이어진다. */
-function PictureToWord() {
-  return (
-    <div className="flex items-center gap-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/cards/N5_1_aki.webp"
-        alt=""
-        width={720}
-        height={793}
-        loading="lazy"
-        className="size-16 rounded-lg bg-white object-cover object-top ring-1 ring-ink/10"
-      />
-      <div className="text-center">
-        <p className="text-xs leading-none text-ink/60">あき</p>
-        <p className="mt-1 font-serif text-4xl font-bold leading-none text-ink">
-          秋
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /** 쇼츠 — 유튜브 재생 아이콘 하나. 유튜브의 표시라 그 빨강을 그대로 쓴다. */
 function ShortsIcon() {
   return (
@@ -222,19 +199,8 @@ function AiSection() {
   );
 }
 
-// 그림 단어장(준비 중)과 지금 쓸 수 있는 복습 · 내 단어장을 함께 소개한다.
+// 지금 쓸 수 있는 것 — 쇼츠에서 본 단어 담기, 간격 반복 복습, 내 단어장.
 const FEATURES: { title: string; visual: ReactNode; body: ReactNode }[] = [
-  {
-    title: "그림 한 장, 단어 하나 — 이미지 연상 학습",
-    visual: <PictureToWord />,
-    body: (
-      <>
-        글자 뜻만 빽빽하게 외우면 금방 잊어버리잖아요. 시각 정보와 단어를 함께
-        기억하는 이미지 연상법으로,{" "}
-        <Mark>뜻을 떠올리기 전에 장면부터 먼저 생각나게</Mark> 만들었어요.
-      </>
-    ),
-  },
   {
     title: "쇼츠로 가볍게, 복습은 꼼꼼하게",
     visual: <ShortsIcon />,
@@ -366,7 +332,7 @@ function CatOnly() {
  * 로그인 안 한 사람에게는 냐키가 무엇인지 알려주는 짧은 랜딩을 보여준다.
  * 첫 화면 — 왼쪽 글(명조 제목 · 한 문장 · 버튼), 오른쪽 냐키와 그 앞에 놓인 카드 한 장.
  * 1280×800에서 제목 · 문장 · 버튼이 스크롤 없이 모두 보인다.
- * 그다음 냐키 AI 해설(준비 중), 기능 넷, 요금제.
+ * 그다음 냐키 AI 해설(준비 중), 기능 셋, 요금제.
  */
 export default function HomePage() {
   const { ready, user } = useAuth();
@@ -433,7 +399,7 @@ export default function HomePage() {
 
       <AiSection />
 
-      {/* 기능 넷 — 같은 모양의 카드 네 장 대신, 그림 · 제목 · 글을 한 줄씩 선으로 가른다. */}
+      {/* 기능 셋 — 같은 모양의 카드 대신, 그림 · 제목 · 글을 한 줄씩 선으로 가른다. */}
       <section className="border-t border-ink/10">
         <dl className="divide-y divide-ink/10">
           {FEATURES.map((feature) => (

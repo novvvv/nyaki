@@ -44,7 +44,7 @@
 | Method | Path | 설명 |
 |---|---|---|
 | GET | `/health` | 서버 확인 (인증 없음) |
-| GET | `/v1/me/features` | 이 계정이 쓸 수 있는 유료 기능 (`card_photos`) |
+| GET | `/v1/me/features` | 이 계정이 쓸 수 있는 기능 — `{card_photos, photo_limit, photos_used}`. `card_photos` false면 사진 저장소가 꺼진 서버. `photo_limit` null이면 무제한으로 보여 준다(유료) |
 | DELETE | `/v1/account` | 회원 탈퇴. 내 데이터 전부를 실제로 지우고 Firebase 계정까지 삭제. 되돌릴 수 없음 |
 
 ### 맥 냐키 앱 로그인
@@ -101,7 +101,7 @@ custom token을 만들려면 서버에 서비스 계정(`GOOGLE_APPLICATION_CRED
 | PUT | `/v1/word-books/{word_book_id}/words/{word_id}` | 생성 · 수정 |
 | DELETE | `/v1/word-books/{word_book_id}/words/{word_id}` | 삭제 |
 
-### 카드 사진 (유료)
+### 카드 사진 (무료 100장 · 유료 무제한)
 
 사진 파일은 서버를 거치지 않는다. 서버는 R2 서명 URL만 만들어 준다. 구조는 [ARCHITECTURE.md §6](ARCHITECTURE.md#6-카드-사진-유료).
 
@@ -111,7 +111,9 @@ custom token을 만들려면 서버에 서비스 계정(`GOOGLE_APPLICATION_CRED
 | PUT | `/v1/words/{word_id}/photo` | 올린 사진을 단어에 붙인다. 서버가 크기를 확인하고 정식 자리로 복사 |
 | DELETE | `/v1/words/{word_id}/photo` | 사진 떼기 |
 
-유료 기능이 없는 계정은 403.
+누구나 쓴다. 사진이 붙어 있는 카드 수로 센다 — 무료 100장, 유료는 화면에 무제한(장난 방지 한도 10,000장).
+한도에 닿으면 사진이 없는 카드에 올리기 · 붙이기가 403이고, 이미 사진이 있는 카드는 바꿔 붙일 수 있다.
+하루(최근 24시간)에 붙이는 장수는 모두 300장까지 — 넘으면 429. 사진 저장소가 꺼진 서버면 403.
 
 ### 단어 묶음 담기
 

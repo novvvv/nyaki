@@ -70,7 +70,9 @@ const LINES = {
     formError: (message) => `단어장을 불러오지 못했어요.\n${message}`,
     formNoBooks: "단어장이 아직 없어요.\nnyaki.kr에서 먼저 만들어 주세요.",
     photoHelp: "카드 앞면과 뒷면에 같이 보여 드려요. JPG · PNG · WebP, 10MB까지예요.",
-    photoLocked: "단어마다 사진을 붙여 그림으로 외울 수 있어요. 곧 프리미엄으로 열려요.",
+    photoOff: "지금은 사진을 넣을 수 없어요.",
+    photoFull: (limit) => `무료로 넣을 수 있는 사진 ${limit}장을 다 썼어요`,
+    photoFullHelp: "Pro에서는 사진을 무제한으로 넣을 수 있어요. 다른 카드의 사진을 빼도 자리가 생겨요.",
     photoOpenError: "사진을 열지 못했어요.",
     captureError: "화면을 찍지 못했어요.",
     needBook: "단어장을 골라 주세요",
@@ -125,7 +127,9 @@ const LINES = {
     formError: (message) => `단어장을 못 불러왔다냥.\n${message}`,
     formNoBooks: "단어장이 아직 없다냥.\nnyaki.kr에서 먼저 만들어 달라냥.",
     photoHelp: "카드 앞면과 뒷면에 같이 보여 준다냥. JPG · PNG · WebP, 10MB까지다냥.",
-    photoLocked: "단어마다 사진을 붙여 그림으로 외울 수 있다냥. 곧 프리미엄으로 열린다냥.",
+    photoOff: "지금은 사진을 못 넣는다냥.",
+    photoFull: (limit) => `무료로 넣을 수 있는 사진 ${limit}장을 다 썼다냥`,
+    photoFullHelp: "Pro면 사진을 무제한으로 넣을 수 있다. 다른 카드에서 사진을 빼도 자리가 생긴다냥.",
     photoOpenError: "사진을 못 열었다냥.",
     captureError: "화면을 못 찍었다냥.",
     needBook: "단어장을 골라 달라냥",
@@ -916,8 +920,8 @@ async function clearAllHistory(state) {
 // 냐키 답의 "단어장에 추가" → 채팅을 덮는 폼. 웹 단어 추가 폼(web/src/components/word-form.tsx)과
 // 같은 칸 · 같은 검사이고, 원문은 단어, 번역은 의미에 미리 채운다(모두 고칠 수 있다). 사진은 고른
 // 화면이 먼저 들어 있고, 웹처럼 바꾸기(맥에서 파일 고르기) · 빼기 · 넣기, 그리고 화면 캡처(글자 읽기와
-// 같은 선택 화면으로 찍기)를 한다. 넣고 나면 냐키가 메시지로 알려 준다(addedRow) — 카드 사진은
-// 프리미엄이라 잠긴 계정은 웹처럼 안내만 본다. 폼은 늘 어둡게 그린다(style.css .save-sheet).
+// 같은 선택 화면으로 찍기)를 한다. 넣고 나면 냐키가 메시지로 알려 준다(addedRow) — 무료 사진을 다
+// 쓴 계정은 웹처럼 요금제 안내만 본다(photosFull). 폼은 늘 어둡게 그린다(style.css .save-sheet).
 // 서식(굵게 · 형광 · 밑줄)은 아직 없다 — 웹에서 고칠 수 있다.
 // 로그인 전이면 로그인부터(로그인하면 기록을 다시 불러오면서 이 폼도 다시 그린다).
 // 캡처 없이 "단어 추가"(아래 칸의 단어 단추 · 메뉴 막대)로 열면 빈 칸에 사진 없이 시작하고, 넣으면
@@ -975,7 +979,7 @@ function openWordForm(entry) {
     focusTerm: !entry || asExample,
     /** 폼 자료(단어장 · 사진 가능 여부 · 한도)를 받는 중 */
     loading: true,
-    /** { loggedIn, books, cardPhotos, lastBookId, limits, error? } */
+    /** { loggedIn, books, cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? } */
     data: null,
     bookId: null,
     fields: {
@@ -1063,7 +1067,15 @@ function textControl(multiline, value, placeholder, onInput) {
   return control;
 }
 
-/** 사진 칸 — 웹처럼 미리보기 · 바꾸기 · 빼기. 잠긴 계정은 웹처럼 프리미엄 안내. */
+/**
+ * 무료 사진을 다 썼는지 — 서버가 센 장수(photosUsed)가 무료 장수(photoLimit)에 닿았다.
+ * 유료는 photoLimit이 null이라 늘 false. 새 단어라 '이미 있는 사진 바꾸기'는 없다.
+ */
+function photosFull(data) {
+  return typeof data?.photoLimit === "number" && (data.photosUsed ?? 0) >= data.photoLimit;
+}
+
+/** 사진 칸 — 웹처럼 미리보기 · 바꾸기 · 빼기. 무료 사진을 다 쓰면 웹처럼 요금제 안내. */
 function photoField(state) {
   const field = document.createElement("div");
   field.className = "form-field";
@@ -1072,18 +1084,18 @@ function photoField(state) {
   name.textContent = "사진";
   field.append(name);
 
+  // 사진 저장소가 꺼졌거나 사진을 쓸 수 있는지 못 알아냈다 — 단어만 넣는다.
   if (!state.data?.cardPhotos) {
+    field.append(sheetText(lines().photoOff, "form-help"));
+    return field;
+  }
+
+  if (photosFull(state.data)) {
     const locked = document.createElement("div");
     locked.className = "form-locked";
-    const top = document.createElement("div");
-    top.className = "form-locked-top";
-    const badge = document.createElement("span");
-    badge.className = "form-badge";
-    badge.textContent = "프리미엄";
-    top.append(badge, sheetText("카드에 사진 넣기", "form-locked-title"));
     locked.append(
-      top,
-      sheetText(lines().photoLocked, "form-help"),
+      sheetText(lines().photoFull(state.data.photoLimit), "form-locked-title"),
+      sheetText(lines().photoFullHelp, "form-help"),
       actionsRow([["요금제 보기", () => window.nyaki.openPricing()]]),
     );
     field.append(locked);
@@ -1121,6 +1133,10 @@ function photoField(state) {
       ? sheetText(state.photoError, "form-error")
       : sheetText(lines().photoHelp, "form-help"),
   );
+  // 무료 계정은 몇 장 썼는지 — 유료는 무제한이라 보이지 않는다.
+  if (typeof state.data.photoLimit === "number") {
+    field.append(sheetText(`무료 사진 ${state.data.photosUsed ?? 0} / ${state.data.photoLimit}장`, "form-help"));
+  }
   return field;
 }
 
@@ -1244,7 +1260,8 @@ function renderWordForm() {
     bookmark.append(box, document.createTextNode("북마크"));
     body.append(bookmark);
 
-    const label = state.saving ? (state.photo && state.data?.cardPhotos ? "올리는 중…" : "추가하는 중…") : "추가";
+    const uploading = state.photo && state.data?.cardPhotos && !photosFull(state.data);
+    const label = state.saving ? (uploading ? "올리는 중…" : "추가하는 중…") : "추가";
     const add = button(label, () => void submitWordForm(), true);
     add.disabled = state.saving;
     foot.append(cancel, add);
@@ -1307,7 +1324,7 @@ async function submitWordForm() {
       bookTitle: book?.title ?? "",
       fields: { ...state.fields, tags: splitTags(state.tags), isBookmarked: state.isBookmarked },
       photo:
-        state.photo && state.data?.cardPhotos
+        state.photo && state.data?.cardPhotos && !photosFull(state.data)
           ? state.photo.kind === "picked"
             ? { kind: "picked", token: state.photo.token }
             : { kind: "capture" }

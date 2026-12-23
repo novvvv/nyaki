@@ -477,17 +477,27 @@ export async function removeWord(
   });
 }
 
-/** 이 계정이 쓸 수 있는 유료 기능. 화면은 이 값으로만 연다 — 막는 건 서버다. */
+/** 이 계정이 쓸 수 있는 기능. 화면은 이 값으로만 연다 — 막는 건 서버다. */
 export interface Features {
+  /** 카드 사진 — false면 사진 저장소가 꺼진 서버다. */
   cardPhotos: boolean;
+  /** 사진을 붙일 수 있는 카드 수. null이면 무제한(유료). */
+  photoLimit: number | null;
+  /** 지금 사진이 붙어 있는 카드 수 */
+  photosUsed: number;
 }
 
 export async function fetchFeatures(token: string): Promise<Features> {
-  const value = await request<{ card_photos: boolean }>(
-    "/v1/me/features",
-    token,
-  );
-  return { cardPhotos: value.card_photos };
+  const value = await request<{
+    card_photos: boolean;
+    photo_limit?: number | null;
+    photos_used?: number;
+  }>("/v1/me/features", token);
+  return {
+    cardPhotos: value.card_photos,
+    photoLimit: value.photo_limit ?? null,
+    photosUsed: value.photos_used ?? 0,
+  };
 }
 
 /**

@@ -33,6 +33,12 @@ UPLOAD_URL_SECONDS = 5 * 60
 VIEW_URL_SECONDS = 24 * 60 * 60
 # 올리기는 여기 아래로만. R2 버킷에 "tmp/ 하루 뒤 삭제" 수명 규칙을 걸어 둔다.
 TMP_PREFIX = "tmp/"
+# 사진이 붙어 있는 카드 수 한도. 무료는 맛보기, 유료는 화면에 "무제한"이라고 쓰고
+# 장난(스크립트로 마구 올리기)만 막는다. 한 장 200KB면 10,000장이 2GB — 한 달 몇십 원이다.
+FREE_PHOTO_LIMIT = 100
+PAID_PHOTO_LIMIT = 10_000
+# 하루(최근 24시간)에 붙이는 장수 — 무료 · 유료 모두. 바꿔 붙이는 것도 센다.
+DAILY_PHOTO_LIMIT = 300
 
 
 class PhotoStore(Protocol):
@@ -134,11 +140,21 @@ def get_photo_store() -> PhotoStore | None:
 
 
 def has_card_photos(user_id: str) -> bool:
-    """카드 사진을 쓸 수 있는가 — 유료 계정이고 저장소가 설정돼 있어야 한다.
+    """카드 사진을 쓸 수 있는가 — 누구나, 저장소가 설정돼 있으면. 장수는 photo_limit."""
+    return get_photo_store() is not None
+
+
+def has_paid_photos(user_id: str) -> bool:
+    """유료 계정인가 — 사진을 화면에는 무제한으로 보여 준다.
 
     결제를 붙이면 여기만 바꾼다(PREMIUM_UIDS 대신 결제 상태).
     """
-    return user_id in get_settings().premium_uid_list and get_photo_store() is not None
+    return user_id in get_settings().premium_uid_list
+
+
+def photo_limit(user_id: str) -> int:
+    """사진이 붙어 있는 카드를 몇 장까지 둘 수 있는가."""
+    return PAID_PHOTO_LIMIT if has_paid_photos(user_id) else FREE_PHOTO_LIMIT
 
 
 def word_prefix(user_id: str, word_id: str) -> str:

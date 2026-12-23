@@ -862,3 +862,90 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
     transition: none;
   }
 }
+
+/* 요금제 — Pro 카드 귀 움찔, 버튼 위를 지나가는 빛, 채우기 커서, '지금' 점. */
+.pricing-ear {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pricing-ear 5s ease-in-out infinite;
+}
+.pricing-ear-right {
+  animation-delay: 2.4s;
+}
+.group:hover .pricing-ear {
+  animation-duration: 1.2s;
+}
+@keyframes pricing-ear {
+  0%,
+  86%,
+  100% {
+    transform: rotate(0deg);
+  }
+  90% {
+    transform: rotate(-14deg);
+  }
+  94% {
+    transform: rotate(6deg);
+  }
+}
+.pricing-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.pricing-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    color-mix(in srgb, var(--nyaki-blush) 70%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: pricing-sheen 3.6s ease-in-out 1.2s infinite;
+}
+@keyframes pricing-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  45%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+.pricing-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.12em;
+  background: var(--nyaki-ink);
+  animation: land-blink 0.9s steps(1) infinite;
+}
+.pricing-live {
+  animation: pricing-live 2s ease-in-out infinite;
+}
+@keyframes pricing-live {
+  50% {
+    opacity: 0.25;
+  }
+}
+.pricing-faq[open] summary + p {
+  animation: land-pop 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pricing-ear,
+  .pricing-sheen::after,
+  .pricing-caret,
+  .pricing-live,
+  .pricing-faq[open] summary + p {
+    animation: none;
+  }
+  .pricing-sheen::after {
+    display: none;
+  }
+}

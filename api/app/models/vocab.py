@@ -88,6 +88,10 @@ class WordModel(Base):
     image_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 카드 사진(R2 키). 서버만 쓴다 — 클라이언트가 보내는 image_path(앱 내장 그림)와 다르다.
     photo_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # 사진을 마지막으로 붙인 시각 — 하루에 붙이는 장수를 센다(core/photos.py). 떼어도 남긴다.
+    photo_attached_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     memorization_status: Mapped[str] = mapped_column(String(20), default="unmemorized")
     is_bookmarked: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"

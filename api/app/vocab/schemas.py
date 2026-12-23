@@ -125,9 +125,14 @@ class PhotoAttachRequest(BaseModel):
 
 
 class FeaturesResponse(BaseModel):
-    """이 계정이 쓸 수 있는 유료 기능. 화면은 이 값으로만 연다 — 막는 건 서버다."""
+    """이 계정이 쓸 수 있는 기능. 화면은 이 값으로만 연다 — 막는 건 서버다."""
 
+    # 카드 사진 — 저장소가 설정된 서버면 누구나. false면 사진 칸을 숨긴다.
     card_photos: bool
+    # 사진을 붙일 수 있는 카드 수. None이면 무제한으로 보여 준다(유료).
+    photo_limit: int | None = None
+    # 지금 사진이 붙어 있는 카드 수
+    photos_used: int = 0
 
 
 class WordBookSummaryResponse(BaseModel):

@@ -1,15 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Fragment,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 
+import { delay, pop, Reveal, useInView } from "@/components/land-motion";
 import { MinimalLabel } from "@/components/minimal-ui";
 import { NyakiFace } from "@/components/nyaki-face";
 import { useNyakiImage } from "@/lib/nyaki-skin";
@@ -32,58 +26,6 @@ export const AI_INTRO =
 export const LANDING_TITLE = ["잊어버리기 직전에,", "냐키가 다시 꺼내 줄게요"] as const;
 export const LANDING_LEAD =
   "애니 대사도, 노래 가사도 내 단어장에 담아 두면 간격 반복으로 오래 기억하게 도와줘요.";
-
-/** 움직임이 시작되는 때를 늦추는 값 — CSS가 var(--land-delay)로 읽는다. */
-function delay(ms: number): CSSProperties {
-  return { "--land-delay": `${ms}ms` } as CSSProperties;
-}
-
-/**
- * 화면에 들어오면 한 번 true가 된다 — 내리면서 나타나는 움직임의 시작 신호.
- * 동작 줄이기를 켠 사람은 CSS가 처음부터 다 보여 주므로 여기서 따로 다루지 않는다.
- */
-function useInView<T extends Element>(threshold = 0.25) {
-  const ref = useRef<T>(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { threshold },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [threshold]);
-  return [ref, inView] as const;
-}
-
-/** 내리다 화면에 들어오면 아래에서 살짝 떠오른다. 안의 .land-pop은 이때 차례로 나타난다. */
-function Reveal({
-  children,
-  className,
-  wait = 0,
-}: {
-  children: ReactNode;
-  className?: string;
-  wait?: number;
-}) {
-  const [ref, inView] = useInView<HTMLDivElement>();
-  return (
-    <div
-      ref={ref}
-      className={cn("land-reveal", inView && "is-visible", className)}
-      style={delay(wait)}
-    >
-      {children}
-    </div>
-  );
-}
 
 // ── 첫 화면: 저절로 넘어가는 단어 카드 ──────────────────────────────
 
@@ -191,11 +133,6 @@ function FlipDeck() {
 }
 
 // ── 이렇게 외워요: 담기 · 복습 · 기억 ────────────────────────────────
-
-/** .land-pop이 나타나는 차례 — Reveal이 화면에 들어온 뒤로부터. */
-function pop(ms: number): CSSProperties {
-  return { "--land-pop-delay": `${ms}ms` } as CSSProperties;
-}
 
 /** 담기 — 어디서 온 단어든 같은 단어장으로. 꼬리표가 하나씩 떨어진다. */
 function CollectVisual() {
@@ -325,7 +262,7 @@ const STEPS: { title: string; body: string; visual: ReactNode }[] = [
  * 맥 냐키 앱 채팅과 같은 모양 — 내 문장(검은 말풍선)을 보내면 냐키가 잠깐 입력 중이다가
  * 읽기 · 뜻, 문법 말풍선을 차례로 보내고, 마지막에 단어장에 추가 알약이 뜬다.
  */
-function AiChat() {
+export function AiChat() {
   const [ref, inView] = useInView<HTMLElement>(0.35);
   return (
     <figure

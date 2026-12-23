@@ -31,7 +31,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="font-medium text-ink">카드 사진</strong> —
-            프리미엄 이용자가 단어에 넣은 사진. 본인 계정에서만 볼 수 있습니다.
+            이용자가 단어에 넣은 사진(무료 계정은 100장까지). 본인 계정에서만 볼
+            수 있습니다.
           </li>
           <li>
             <strong className="font-medium text-ink">맥 냐키 앱 기록</strong> —

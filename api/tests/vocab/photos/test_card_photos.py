@@ -1,7 +1,9 @@
-"""카드 사진 — 유료 기능. R2 대신 가짜 저장소로 돈다.
+"""카드 사진 — 무료 100장 · 유료 무제한(숨은 한도). R2 대신 가짜 저장소로 돈다.
 
 여기서 지키는 것
-- 유료 계정이 아니면 올리기 · 붙이기를 못 한다(403). 기능 표시도 false
+- 무료 계정도 쓴다. 사진이 붙은 카드가 한도에 닿으면 더 못 붙인다(403) — 바꿔 붙이기는 된다
+- 유료는 기능 표시에 한도가 없다(null). 숨은 한도는 따로 막는다
+- 하루에 붙이는 장수는 무료 · 유료 모두 막는다(429)
 - 저장소가 설정 안 된 서버면 유료 계정이어도 꺼져 있다
 - 브라우저는 tmp/에 올리고, 붙이면 서버가 정식 자리(u/…)로 옮긴다. 응답엔 photo_url만
 - 다른 사람 · 다른 단어 앞으로 만든 키, 모양이 다른 키(`../`, 대문자 확장자, tmp/ 아닌 키),
@@ -22,6 +24,7 @@ from firebase_admin import auth
 from app.core.auth import get_current_user_id
 from app.core.config import get_settings
 from app.core.database import Base, engine
+from app.core import photos as photo_rules
 from app.core.photos import MAX_PHOTO_BYTES, reset_photo_store, set_photo_store, word_prefix
 from app.main import app
 
@@ -71,7 +74,7 @@ def _client(monkeypatch: pytest.MonkeyPatch, *, premium: bool) -> tuple[TestClie
     client = TestClient(app)
     stamp = {"created_at": _now(), "updated_at": _now()}
     assert client.put("/v1/word-books/b1", json={"id": "b1", "title": "책", **stamp}).status_code == 200
-    for word_id in ("w1", "w2"):
+    for word_id in ("w1", "w2", "w3"):
         assert client.put(
             f"/v1/word-books/b1/words/{word_id}",
             json={"id": word_id, "word_book_id": "b1", "term": "猫", "meaning": "고양이", **stamp},
@@ -103,22 +106,83 @@ def _words(client: TestClient) -> dict[str, dict]:
     return {w["id"]: w for w in client.get("/v1/word-books/b1/words").json()}
 
 
-def test_free_account_is_locked(store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_free_account_gets_photos_up_to_the_limit(
+    store: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
     client, _ = _client(monkeypatch, premium=False)
-    assert client.get("/v1/me/features").json() == {"card_photos": False}
-    res = client.post("/v1/words/w1/photo/upload-url", json={"content_type": "image/webp", "size": 10})
+    assert client.get("/v1/me/features").json() == {
+        "card_photos": True,
+        "photo_limit": 100,
+        "photos_used": 0,
+    }
+    monkeypatch.setattr(photo_rules, "FREE_PHOTO_LIMIT", 2)
+    _attach(client, store, "w1")
+    _attach(client, store, "w2")
+    assert client.get("/v1/me/features").json()["photos_used"] == 2
+
+    # 세 번째 카드는 올리기 주소부터 막힌다.
+    res = client.post("/v1/words/w3/photo/upload-url", json={"content_type": "image/webp", "size": 10})
     assert res.status_code == 403
-    assert res.json()["detail"] == "프리미엄에서 쓸 수 있는 기능이에요."
-    assert client.put("/v1/words/w1/photo", json={"key": "tmp/u/x/w/y/z.webp"}).status_code == 403
+    assert res.json()["detail"] == (
+        "무료로 넣을 수 있는 사진 2장을 다 썼어요. Pro에서는 사진을 무제한으로 넣을 수 있어요."
+    )
+    # 이미 사진이 있는 카드의 사진은 바꿀 수 있다 — 장수가 늘지 않는다.
+    _attach(client, store, "w1")
+
+    # 하나를 떼면 자리가 다시 생긴다.
+    assert client.delete("/v1/words/w2/photo").status_code == 200
+    _attach(client, store, "w3")
+    assert client.get("/v1/me/features").json()["photos_used"] == 2
+
+
+def test_limit_is_checked_again_when_attaching(store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 주소를 두 장 받아 두고 하나를 붙이면, 나머지는 붙일 때 막힌다.
+    client, _ = _client(monkeypatch, premium=False)
+    monkeypatch.setattr(photo_rules, "FREE_PHOTO_LIMIT", 1)
+    first = _upload(client, store, "w1")
+    second = _upload(client, store, "w2")
+    assert client.put("/v1/words/w1/photo", json={"key": first}).status_code == 200
+    assert client.put("/v1/words/w2/photo", json={"key": second}).status_code == 403
+
+
+def test_paid_account_shows_no_limit_but_has_a_hidden_cap(
+    store: FakeStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = _client(monkeypatch, premium=True)
+    assert client.get("/v1/me/features").json() == {
+        "card_photos": True,
+        "photo_limit": None,
+        "photos_used": 0,
+    }
+    monkeypatch.setattr(photo_rules, "PAID_PHOTO_LIMIT", 1)
+    _attach(client, store, "w1")
+    res = client.post("/v1/words/w2/photo/upload-url", json={"content_type": "image/webp", "size": 10})
+    assert res.status_code == 403
+    assert res.json()["detail"] == "사진은 한 계정에 1장까지 넣을 수 있어요."
+
+
+def test_daily_limit_counts_replacements_too(store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _ = _client(monkeypatch, premium=True)
+    monkeypatch.setattr(photo_rules, "DAILY_PHOTO_LIMIT", 2)
+    _attach(client, store, "w1")
+    _attach(client, store, "w2")
+    res = client.post("/v1/words/w1/photo/upload-url", json={"content_type": "image/webp", "size": 10})
+    assert res.status_code == 429
+    assert res.json()["detail"] == "사진은 하루에 2장까지 넣을 수 있어요. 내일 다시 넣어 주세요."
 
 
 def test_no_storage_means_off_even_for_premium(monkeypatch: pytest.MonkeyPatch) -> None:
     set_photo_store(None)
     try:
         client, _ = _client(monkeypatch, premium=True)
-        assert client.get("/v1/me/features").json() == {"card_photos": False}
+        assert client.get("/v1/me/features").json() == {
+            "card_photos": False,
+            "photo_limit": 0,
+            "photos_used": 0,
+        }
         res = client.post("/v1/words/w1/photo/upload-url", json={"content_type": "image/webp", "size": 10})
         assert res.status_code == 403
+        assert res.json()["detail"] == "지금은 사진을 넣을 수 없어요."
     finally:
         reset_photo_store()
         app.dependency_overrides.pop(get_current_user_id, None)
@@ -126,7 +190,6 @@ def test_no_storage_means_off_even_for_premium(monkeypatch: pytest.MonkeyPatch) 
 
 def test_upload_goes_to_tmp_and_attach_moves_it(store: FakeStore, monkeypatch: pytest.MonkeyPatch) -> None:
     client, user = _client(monkeypatch, premium=True)
-    assert client.get("/v1/me/features").json() == {"card_photos": True}
     upload_key = _upload(client, store)
     assert upload_key.startswith(f"tmp/u/{user}/w/") and upload_key.endswith(".webp")
 

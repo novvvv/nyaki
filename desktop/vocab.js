@@ -2,7 +2,7 @@
 //
 // 웹 단어 추가 폼(web/src/components/word-form.tsx)과 같은 API · 같은 칸이다.
 // - 단어장 목록: GET /v1/word-books(지운 것 빼고, 사용자가 정한 순서)
-// - 카드 사진을 쓸 수 있는지: GET /v1/me/features(card_photos — 프리미엄)
+// - 카드 사진을 쓸 수 있는지 · 몇 장까지인지: GET /v1/me/features(card_photos · photo_limit · photos_used)
 // - 단어 저장: PUT /v1/word-books/{단어장}/words/{단어}(id는 앱이 정한다 — word-<uuid>)
 // - 카드 사진: upload-url로 받은 주소(R2)에 바로 올리고 PUT /v1/words/{단어}/photo로 붙인다.
 //   단어가 생긴 뒤라야 붙일 수 있다. 사진만 실패하면 단어는 저장된 채로 알려 준다.
@@ -51,8 +51,9 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
   }
 
   /**
-   * 폼을 그릴 것 — { books: [{ id, title }], cardPhotos }.
-   * 사진을 쓸 수 있는지 못 알아내면 잠근다(단어 추가는 그대로 된다).
+   * 폼을 그릴 것 — { books: [{ id, title }], cardPhotos, photoLimit, photosUsed }.
+   * photoLimit은 무료 장수(유료는 null — 무제한으로 보여 준다).
+   * 사진을 쓸 수 있는지 못 알아내면 사진 칸을 닫는다(단어 추가는 그대로 된다).
    */
   async function formData() {
     const [books, features] = await Promise.all([
@@ -62,6 +63,8 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     return {
       books: books.map((book) => ({ id: book.id, title: book.title })),
       cardPhotos: features?.card_photos === true,
+      photoLimit: typeof features?.photo_limit === "number" ? features.photo_limit : null,
+      photosUsed: typeof features?.photos_used === "number" ? features.photos_used : 0,
     };
   }
 
@@ -122,8 +125,8 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
       await attachPhoto(id, photo);
       return { wordId: id, photoSaved: true };
     } catch (error) {
-      // 403(프리미엄이 아님)만 서버가 준 까닭을 덧붙인다. 말은 main.js가 캐릭터 말투로 만든다.
-      const reason = error instanceof ApiError && error.status === 403 ? error.message : "";
+      // 사진 한도(403 · 하루 한도 429)만 서버가 준 까닭을 덧붙인다. 말은 main.js가 캐릭터 말투로 만든다.
+      const reason = error instanceof ApiError && [403, 429].includes(error.status) ? error.message : "";
       return { wordId: id, photoSaved: false, photoError: reason };
     }
   }

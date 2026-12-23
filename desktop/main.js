@@ -814,9 +814,17 @@ ipcMain.handle("nyaki:history", async () => {
   }
 });
 
-// 단어장에 추가 화면을 열 때 — { loggedIn, books, cardPhotos, lastBookId, limits, error? }.
+// 단어장에 추가 화면을 열 때 — { loggedIn, books, cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? }.
 ipcMain.handle("nyaki:word-form", async () => {
-  const base = { loggedIn: Boolean(auth?.account()), books: [], cardPhotos: false, lastBookId, limits: WORD_LIMITS };
+  const base = {
+    loggedIn: Boolean(auth?.account()),
+    books: [],
+    cardPhotos: false,
+    photoLimit: null,
+    photosUsed: 0,
+    lastBookId,
+    limits: WORD_LIMITS,
+  };
   if (!base.loggedIn || !vocab) return base;
   try {
     return { ...base, ...(await vocab.formData()) };
@@ -1017,7 +1025,7 @@ ipcMain.on("nyaki:open-word-books", () => {
   void shell.openExternal(`${config?.webBase ?? "https://nyaki.kr"}/word-books`);
 });
 
-// 요금제 — 단어장에 추가 화면의 "카드 사진은 프리미엄" 안내에서.
+// 요금제 — 단어장에 추가 화면에서 무료 사진을 다 썼을 때.
 ipcMain.on("nyaki:open-pricing", () => {
   void shell.openExternal(`${config?.webBase ?? "https://nyaki.kr"}/pricing`);
 });

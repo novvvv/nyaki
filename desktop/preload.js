@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld("nyaki", {
   hide: () => ipcRenderer.send("nyaki:hide"),
   /** 채팅 기록 — { loggedIn, items, error? }. 오래된 것부터. */
   loadHistory: () => ipcRenderer.invoke("nyaki:history"),
-  /** 단어장에 추가 화면 — { loggedIn, books: [{ id, title }], cardPhotos, lastBookId, limits, error? }. */
+  /** 단어장에 추가 화면 — { loggedIn, books: [{ id, title }], cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? }. */
   loadWordForm: () => ipcRenderer.invoke("nyaki:word-form"),
   /** 카드 사진 고르기(맥의 파일 고르기 창) — { token, preview } · { canceled } · { error }. */
   pickPhoto: () => ipcRenderer.invoke("nyaki:pick-photo"),

@@ -449,10 +449,10 @@ export function MinimalLanding() {
               >
                 <span className="text-ink">{plan.name}</span>
                 <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
-                  {plan.price}
                   {plan.per ? (
-                    <span className="ml-1 text-xs font-normal text-ink/55">{plan.per}</span>
+                    <span className="mr-1 text-xs font-normal text-ink/55">{plan.per}</span>
                   ) : null}
+                  {plan.price}
                 </span>
                 <span className="text-ink/65">{plan.summary}</span>
               </li>

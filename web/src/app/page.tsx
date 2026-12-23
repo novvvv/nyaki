@@ -290,12 +290,13 @@ function PlansTeaser() {
           >
             <p className="text-sm font-medium text-ink">{plan.name}</p>
             <p className="mt-4 whitespace-nowrap text-ink">
+              {/* "월 3,900원" — 기간을 앞에 */}
+              {plan.per ? (
+                <span className="mr-1 text-sm text-ink/60">{plan.per}</span>
+              ) : null}
               <span className="font-serif text-3xl font-bold tabular-nums">
                 {plan.price}
               </span>
-              {plan.per ? (
-                <span className="ml-1 text-sm text-ink/60">{plan.per}</span>
-              ) : null}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-ink/75">
               {plan.summary}

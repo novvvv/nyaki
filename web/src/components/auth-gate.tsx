@@ -39,8 +39,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
   // 약관 · 방침은 가입 전에 읽을 수 있어야 한다.
   if (pathname === "/terms" || pathname === "/privacy") return true;
-  // 요금제는 가입 전에 보고 고른다.
-  if (pathname === "/pricing") return true;
+  // 요금제는 가입 전에 보고 고른다. 맥 앱 소개 · 쓰는 법도 내려받기 전에 본다.
+  if (pathname === "/pricing" || pathname === "/mac") return true;
   return pathname === "/downloads" || /^\/downloads\/[^/]+$/.test(pathname);
 }
 

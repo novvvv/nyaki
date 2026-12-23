@@ -8,6 +8,7 @@ const links = [
     external: true,
   },
   { href: "/pricing", label: "요금제" },
+  { href: "/mac", label: "맥 앱" },
   { href: "/terms", label: "이용약관" },
   { href: "/privacy", label: "개인정보처리방침" },
 ] as const;

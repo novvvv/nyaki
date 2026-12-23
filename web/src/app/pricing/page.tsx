@@ -9,7 +9,7 @@ import {
 } from "react";
 
 import { useAuth } from "@/components/auth-provider";
-import { delay, pop, Reveal, useInView } from "@/components/land-motion";
+import { delay, Reveal, useInView } from "@/components/land-motion";
 import { AiChat } from "@/components/minimal-landing";
 import { useAppMode } from "@/lib/app-mode";
 import {
@@ -22,7 +22,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * 요금제 — 결제는 아직 없고, 가격 · 구성은 정식으로 열기 전에 바뀐다.
- * 첫 화면(한 문장 · 세 플랜), Pro 미리 보기(AI 해설 · AI 단어 채우기), 한눈에 비교, 자주 묻는 것.
+ * 순서: 제목과 세 플랜 → Pro 기능 미리 보기(AI 해설 · AI 단어 채우기) → 플랜 비교 → 자주 묻는 질문.
+ * 문장은 짧고 평범하게, 작은 회색 글씨는 줄인다(읽기 쉽게).
  * 움직임은 globals.css의 land-* · pricing-* 규칙이고, 동작 줄이기를 켜면 멈춰 보인다.
  * 사진 장수는 서버가 센다(api/app/core/photos.py) — 무료 100장, 유료는 무제한으로 보여 준다.
  */
@@ -45,6 +46,19 @@ function Check({ className }: { className?: string }) {
     >
       <path d="m5 12.5 4.5 4.5L19 7.5" />
     </svg>
+  );
+}
+
+function SoonTag({ onInk = false }: { onInk?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "ml-1.5 inline-block whitespace-nowrap rounded-full px-1.5 py-px align-[1px] text-[11px]",
+        onInk ? "bg-cream/15 text-cream/80" : "bg-ink/[0.07] text-ink/65",
+      )}
+    >
+      준비 중
+    </span>
   );
 }
 
@@ -75,33 +89,22 @@ function FeatureLine({
   feature: PlanFeature;
   onInk: boolean;
 }) {
+  const text = onInk ? "text-cream" : "text-ink";
   return (
     <li className="flex gap-2.5">
-      <Check className={onInk ? "text-cream" : "text-ink"} />
-      <span className="min-w-0">
-        <span className={onInk ? "text-cream" : "text-ink"}>
-          {feature.label}
-        </span>
-        {feature.soon ? (
-          <span
-            className={cn(
-              "ml-1.5 inline-block rounded-full px-1.5 py-px align-[1px] text-[10px] font-medium",
-              onInk ? "bg-cream/15 text-cream/80" : "bg-ink/[0.07] text-ink/60",
-            )}
+      <Check className={text} />
+      <span className={cn("min-w-0", text)}>
+        {feature.href ? (
+          <Link
+            href={feature.href}
+            className="underline decoration-current/30 underline-offset-4 hover:decoration-current"
           >
-            준비 중
-          </span>
-        ) : null}
-        {feature.note ? (
-          <span
-            className={cn(
-              "mt-0.5 block text-xs",
-              onInk ? "text-cream/55" : "text-ink/50",
-            )}
-          >
-            {feature.note}
-          </span>
-        ) : null}
+            {feature.label}
+          </Link>
+        ) : (
+          feature.label
+        )}
+        {feature.soon ? <SoonTag onInk={onInk} /> : null}
       </span>
     </li>
   );
@@ -123,14 +126,14 @@ function PlanCard({
   return (
     <li
       className="land-rise group relative flex"
-      style={delay(260 + index * 120)}
+      style={delay(200 + index * 110)}
     >
       <div
         className={cn(
           "relative flex w-full flex-col rounded-[26px] p-6 transition-transform duration-300 ease-out hover:-translate-y-1 motion-reduce:transition-none sm:p-7",
           pro
             ? "bg-ink text-cream md:-my-4 md:py-10"
-            : "border border-ink/[0.12] bg-card",
+            : "border border-ink/[0.14] bg-card",
         )}
         style={pro ? { boxShadow: PRO_SHADOW } : undefined}
       >
@@ -138,7 +141,7 @@ function PlanCard({
         <div className="flex items-center gap-2">
           <h2
             className={cn(
-              "text-lg font-semibold tracking-tight",
+              "text-xl font-semibold",
               pro ? "text-cream" : "text-ink",
             )}
           >
@@ -150,27 +153,22 @@ function PlanCard({
             </span>
           ) : null}
         </div>
-        <p
-          className={cn(
-            "mt-1.5 min-h-10 text-sm leading-relaxed",
-            pro ? "text-cream/65" : "text-ink/55",
-          )}
-        >
+        <p className={cn("mt-1", pro ? "text-cream/70" : "text-ink/65")}>
           {plan.summary}
         </p>
-        <p className="mt-5 flex items-baseline gap-1">
+        <p className="mt-5 flex items-baseline gap-1.5">
+          {plan.per ? (
+            <span className={pro ? "text-cream/70" : "text-ink/65"}>
+              {plan.per}
+            </span>
+          ) : null}
           <span
             className={cn(
-              "text-[2.6rem] font-semibold leading-none tracking-tight tabular-nums",
+              "text-[2.25rem] font-semibold leading-none tabular-nums",
               pro ? "text-cream" : "text-ink",
             )}
           >
             {plan.price}
-          </span>
-          <span
-            className={cn("text-sm", pro ? "text-cream/55" : "text-ink/45")}
-          >
-            {plan.per}
           </span>
         </p>
 
@@ -189,14 +187,14 @@ function PlanCard({
               "mt-6 inline-flex h-11 items-center justify-center rounded-full text-[15px] font-medium",
               pro
                 ? "pricing-sheen bg-cream text-ink"
-                : "border border-ink/20 text-ink/50",
+                : "border border-ink/20 text-ink/55",
             )}
           >
-            곧 열려요
+            준비 중
           </button>
         )}
 
-        <ul className="mt-7 flex flex-1 flex-col gap-3 text-sm">
+        <ul className="mt-7 flex flex-1 flex-col gap-3 text-[15px] leading-snug">
           {plan.features.map((feature) => (
             <FeatureLine key={feature.label} feature={feature} onInk={pro} />
           ))}
@@ -279,8 +277,8 @@ function FillDemo() {
       className="land-chat w-full max-w-md bg-subtle p-5 sm:p-6"
     >
       <figcaption className="sr-only">
-        AI 단어 채우기 미리보기 — 단어 {FILL[0].value}를 넣으면 읽기 · 뜻 ·
-        예문이 채워진다
+        AI 단어 채우기 미리 보기: {FILL[0].value}를 넣으면 읽기, 뜻, 예문이
+        채워져요
       </figcaption>
       <div aria-hidden className="space-y-2.5">
         {FILL.map((field, index) => {
@@ -296,7 +294,7 @@ function FillDemo() {
                   : "border-ink/10",
               )}
             >
-              <span className="text-xs text-ink/50">{field.label}</span>
+              <span className="text-xs text-ink/55">{field.label}</span>
               <span
                 lang={field.ja ? "ja" : undefined}
                 className={cn(
@@ -344,17 +342,14 @@ function FillDemo() {
   );
 }
 
-// ── 한눈에 비교 · 자주 묻는 것 ───────────────────────────────────────
+// ── 플랜 비교 · 자주 묻는 질문 ───────────────────────────────────────
 
 type Cell = string | boolean;
 const COMPARE: { label: string; soon?: boolean; cells: [Cell, Cell, Cell] }[] =
   [
-    { label: "단어장 · 빈칸 노트", cells: [true, true, true] },
-    { label: "간격 반복 복습 · 통계", cells: [true, true, true] },
-    {
-      label: "맥 냐키 — 읽기 · 번역 · 단어장에 추가",
-      cells: [true, true, true],
-    },
+    { label: "단어장, 빈칸 노트", cells: [true, true, true] },
+    { label: "복습, 통계", cells: [true, true, true] },
+    { label: "맥 앱 (읽기, 번역)", cells: [true, true, true] },
     { label: "카드 사진", cells: [`${FREE_PHOTOS}장`, "무제한", "무제한"] },
     {
       label: "AI 해설",
@@ -362,8 +357,8 @@ const COMPARE: { label: string; soon?: boolean; cells: [Cell, Cell, Cell] }[] =
       cells: ["하루 1회", "월 300회", "월 1,000회"],
     },
     { label: "AI 단어 채우기", soon: true, cells: [false, true, true] },
-    { label: "맥 냐키와 채팅", soon: true, cells: [false, true, true] },
-    { label: "새 기능 먼저 써 보기", cells: [false, false, true] },
+    { label: "맥 앱 채팅", soon: true, cells: [false, true, true] },
+    { label: "새 기능 먼저 쓰기", cells: [false, false, true] },
   ];
 
 function CompareCell({ value }: { value: Cell }) {
@@ -377,7 +372,7 @@ function CompareCell({ value }: { value: Cell }) {
   if (value === false)
     return (
       <>
-        <span aria-hidden className="text-ink/25">
+        <span aria-hidden className="text-ink/30">
           —
         </span>
         <span className="sr-only">없음</span>
@@ -388,46 +383,46 @@ function CompareCell({ value }: { value: Cell }) {
 
 const FAQ: { q: string; a: ReactNode }[] = [
   {
-    q: "지금 결제할 수 있어요?",
-    a: "아직이에요. 지금은 모두 무료로 쓰고, 유료 플랜을 열 때 알려 드릴게요. 가격과 구성은 그때 바뀔 수 있어요.",
+    q: "지금 결제할 수 있나요?",
+    a: "아직은 안 돼요. 유료 플랜을 열면 알려 드릴게요. 가격과 구성은 그때 바뀔 수 있어요.",
   },
   {
-    q: `무료 사진 ${FREE_PHOTOS}장을 다 쓰면요?`,
-    a: "사진이 없는 카드에는 더 넣을 수 없어요. 다른 카드의 사진을 빼면 그만큼 다시 넣을 수 있고, 이미 사진이 있는 카드는 언제든 사진을 바꿀 수 있어요.",
+    q: `무료 사진 ${FREE_PHOTOS}장을 다 쓰면 어떻게 되나요?`,
+    a: "사진이 없는 카드에는 더 넣을 수 없어요. 다른 카드에서 사진을 빼면 다시 넣을 수 있고, 이미 사진이 있는 카드는 언제든 바꿀 수 있어요.",
   },
   {
-    q: "AI 해설 횟수는 언제 다시 차요?",
-    a: "결제한 날을 기준으로 한 달마다 다시 채워져요. 쓰지 않고 남은 횟수는 다음 달로 넘어가지 않아요.",
+    q: "AI 해설 횟수는 언제 다시 채워지나요?",
+    a: "결제한 날을 기준으로 매달 다시 채워져요. 남은 횟수는 다음 달로 넘어가지 않아요.",
   },
   {
-    q: "Pro를 그만두면 넣은 사진은요?",
+    q: "Pro를 해지하면 넣은 사진은 어떻게 되나요?",
     a: `그대로 남아요. 사진이 ${FREE_PHOTOS}장보다 많으면 새 사진만 넣을 수 없어요.`,
   },
   {
-    q: "맥 냐키 앱도 무료예요?",
-    a: "네. 화면 글자 읽기와 번역은 맥 안에서 처리해서 무료로 쓸 수 있어요. 냐키와 채팅만 Pro부터예요.",
+    q: "맥 앱도 무료인가요?",
+    a: (
+      <>
+        네. 화면 글자 읽기와 번역은 무료예요. 냐키와 채팅만 Pro에서 쓸 수
+        있어요.{" "}
+        <Link
+          href="/mac"
+          className="text-ink underline decoration-ink/30 underline-offset-4 hover:decoration-ink"
+        >
+          맥 앱 쓰는 법
+        </Link>
+      </>
+    ),
   },
 ];
 
-function SectionTitle({
-  id,
-  eyebrow,
-  children,
-}: {
-  id: string;
-  eyebrow: string;
-  children: ReactNode;
-}) {
+function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <div>
-      <p className="text-xs tracking-[0.18em] text-ink/45">{eyebrow}</p>
-      <h2
-        id={id}
-        className="mt-2 text-[1.5rem] font-semibold leading-snug tracking-[-0.01em] text-ink sm:text-[1.75rem]"
-      >
-        {children}
-      </h2>
-    </div>
+    <h2
+      id={id}
+      className="text-[1.6rem] font-semibold leading-snug tracking-[-0.01em] text-ink sm:text-[1.9rem]"
+    >
+      {children}
+    </h2>
   );
 }
 
@@ -435,48 +430,42 @@ export default function PricingPage() {
   const appMode = useAppMode();
   const { user } = useAuth();
   const startHref = user ? "/word-books" : "/login?next=%2Fword-books";
-  const startLabel = user ? "내 단어장으로" : "무료로 시작하기";
+  const startLabel = user ? "내 단어장으로" : "시작하기";
 
   return (
     <main
       className={cn(
-        "mx-auto w-full max-w-5xl overflow-x-clip break-keep text-sm",
+        "mx-auto w-full max-w-5xl overflow-x-clip break-keep text-[15px]",
         appMode ? "px-5 pb-12 pt-6" : "px-6 pb-24",
       )}
     >
-      {/* 첫 화면 — 한 문장과 세 플랜 */}
+      {/* 제목과 세 플랜 */}
       <section
         className={cn("text-center", appMode ? "pb-8" : "pb-12 pt-10 md:pt-16")}
       >
-        <p
-          className="land-rise text-xs tracking-[0.2em] text-ink/45"
+        <h1
+          className="land-rise text-[2.2rem] font-semibold text-ink sm:text-[2.8rem]"
           style={delay(0)}
         >
           요금제
-        </p>
-        <h1
-          className="land-rise mt-4 text-[1.9rem] font-semibold leading-[1.3] tracking-[-0.01em] text-ink sm:text-[2.6rem]"
-          style={delay(80)}
-        >
-          <span className="block">단어는 무료로 모으고,</span>
-          <span className="block">막히는 문장은 냐키에게</span>
         </h1>
         <p
-          className="land-rise mx-auto mt-5 max-w-lg text-base leading-relaxed text-ink/65"
-          style={delay(160)}
+          className="land-rise mx-auto mt-4 max-w-md text-[17px] leading-relaxed text-ink/75"
+          style={delay(80)}
         >
-          단어장 · 복습 · 맥 냐키 앱은 모두 무료예요. Pro는 AI가 모르는 문장을
-          풀어 주고, 카드 칸까지 채워 줘요.
+          단어장과 복습은 무료예요.
+          <br />
+          AI 기능은 Pro에서 쓸 수 있어요.
         </p>
         <p
-          className="land-rise mt-6 inline-flex items-center gap-2 rounded-full border border-ink/15 px-3.5 py-1.5 text-xs text-ink/60"
-          style={delay(220)}
+          className="land-rise mt-6 inline-flex items-center gap-2 rounded-full border border-ink/15 px-3.5 py-1.5 text-sm text-ink/70"
+          style={delay(140)}
         >
           <span
             aria-hidden
             className="pricing-live size-1.5 rounded-full bg-ink/70"
           />
-          지금은 모두 무료로 쓰고 있어요 · 유료 플랜은 준비 중
+          유료 플랜은 준비 중이에요
         </p>
       </section>
 
@@ -492,27 +481,30 @@ export default function PricingPage() {
         ))}
       </ul>
       <p
-        className="land-rise mt-6 text-center text-xs text-ink/40"
-        style={delay(640)}
+        className="land-rise mt-7 text-center text-sm text-ink/55"
+        style={delay(560)}
       >
-        표시된 가격은 부가세 포함 예정가예요.
+        가격은 부가세 포함이며, 정식으로 열 때 바뀔 수 있어요.
       </p>
 
-      {/* Pro 미리 보기 */}
+      {/* Pro 기능 미리 보기 */}
       <section
         aria-labelledby="pro-preview"
         className="mt-20 border-t border-taupe pt-16"
       >
         <Reveal>
-          <SectionTitle id="pro-preview" eyebrow="PRO 미리 보기 · 준비 중">
-            냐키에게 맡기면 이렇게 돼요
+          <SectionTitle id="pro-preview">
+            Pro 기능 미리 보기
+            <span className="ml-2 inline-block rounded-full bg-ink/[0.07] px-2 py-0.5 align-middle text-xs font-normal text-ink/65">
+              준비 중
+            </span>
           </SectionTitle>
         </Reveal>
         <div className="mt-10 grid items-start gap-12 md:grid-cols-2 md:gap-10">
           <Reveal>
-            <p className="font-semibold text-ink">AI 해설</p>
-            <p className="mt-1 text-ink/60">
-              모르는 문장을 보내면 읽는 법 · 뜻 · 문법을 풀어 줘요.
+            <h3 className="text-lg font-semibold text-ink">AI 해설</h3>
+            <p className="mt-1 text-ink/70">
+              모르는 문장을 보내면 읽는 법, 뜻, 문법을 알려 줘요.
             </p>
             {/* AiChat은 소개 화면에서 오른쪽에 붙는다 — 여기서는 제목 아래 왼쪽에 둔다. */}
             <div className="mt-5 max-w-md">
@@ -520,9 +512,9 @@ export default function PricingPage() {
             </div>
           </Reveal>
           <Reveal wait={140}>
-            <p className="font-semibold text-ink">AI 단어 채우기</p>
-            <p className="mt-1 text-ink/60">
-              단어만 넣으면 읽기 · 뜻 · 예문까지 채워 줘요.
+            <h3 className="text-lg font-semibold text-ink">AI 단어 채우기</h3>
+            <p className="mt-1 text-ink/70">
+              단어만 넣으면 읽기, 뜻, 예문을 채워 줘요.
             </p>
             <div className="mt-5">
               <FillDemo />
@@ -531,24 +523,19 @@ export default function PricingPage() {
         </div>
       </section>
 
-      {/* 한눈에 비교 */}
+      {/* 플랜 비교 */}
       <section
         aria-labelledby="compare"
         className="mt-20 border-t border-taupe pt-16"
       >
         <Reveal>
-          <SectionTitle id="compare" eyebrow="한눈에 비교">
-            무엇이 달라요?
-          </SectionTitle>
+          <SectionTitle id="compare">플랜 비교</SectionTitle>
         </Reveal>
         <Reveal wait={120} className="mt-8 overflow-x-auto">
-          <table className="w-full table-fixed border-collapse text-left text-[13px] sm:text-sm">
+          <table className="w-full table-fixed border-collapse text-left text-sm sm:text-[15px]">
             <thead>
               <tr className="border-b border-ink/15 text-ink">
-                <th
-                  scope="col"
-                  className="w-[37%] py-3 pr-3 font-normal text-ink/50 sm:w-auto"
-                >
+                <th scope="col" className="w-[37%] py-3 pr-3 sm:w-auto">
                   <span className="sr-only">기능</span>
                 </th>
                 {PLANS.map((plan) => (
@@ -570,14 +557,10 @@ export default function PricingPage() {
                 <tr key={row.label} className="border-b border-ink/[0.08]">
                   <th
                     scope="row"
-                    className="py-3.5 pr-3 font-normal text-ink/75"
+                    className="py-3.5 pr-3 font-normal text-ink/80"
                   >
                     {row.label}
-                    {row.soon ? (
-                      <span className="ml-1.5 inline-block rounded-full bg-ink/[0.07] px-1.5 py-px align-[1px] text-[10px] font-medium text-ink/60">
-                        준비 중
-                      </span>
-                    ) : null}
+                    {row.soon ? <SoonTag /> : null}
                   </th>
                   {row.cells.map((cell, index) => (
                     <td
@@ -597,18 +580,16 @@ export default function PricingPage() {
         </Reveal>
       </section>
 
-      {/* 자주 묻는 것 */}
+      {/* 자주 묻는 질문 */}
       <section
         aria-labelledby="faq"
         className="mt-20 border-t border-taupe pt-16"
       >
         <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-12">
           <Reveal>
-            <SectionTitle id="faq" eyebrow="자주 묻는 것">
-              궁금한 게 있나요?
-            </SectionTitle>
-            <p className="mt-3 text-ink/55">
-              더 궁금한 건 오른쪽 아래 냐키에게 물어봐요.
+            <SectionTitle id="faq">자주 묻는 질문</SectionTitle>
+            <p className="mt-3 text-ink/65">
+              더 궁금한 점은 오른쪽 아래 냐키에게 물어보세요.
             </p>
           </Reveal>
           <Reveal wait={120}>
@@ -616,16 +597,16 @@ export default function PricingPage() {
               {FAQ.map((item) => (
                 <li key={item.q} className="border-b border-ink/15">
                   <details className="pricing-faq group">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] text-ink [&::-webkit-details-marker]:hidden">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-base text-ink [&::-webkit-details-marker]:hidden">
                       {item.q}
                       <span
                         aria-hidden
-                        className="text-lg leading-none text-ink/40 transition-transform duration-200 group-open:rotate-45"
+                        className="text-lg leading-none text-ink/45 transition-transform duration-200 group-open:rotate-45"
                       >
                         +
                       </span>
                     </summary>
-                    <p className="pb-5 pr-8 leading-relaxed text-ink/65">
+                    <p className="pb-5 pr-8 leading-relaxed text-ink/75">
                       {item.a}
                     </p>
                   </details>
@@ -635,22 +616,6 @@ export default function PricingPage() {
           </Reveal>
         </div>
       </section>
-
-      {/* 끝 — 다시 한 번 시작하기 */}
-      <Reveal className="mt-20 text-center">
-        <p className="text-[1.35rem] font-semibold text-ink sm:text-[1.6rem]">
-          오늘 본 단어부터 담아 볼까요?
-        </p>
-        <Link
-          href={startHref}
-          className="mt-6 inline-flex h-11 items-center rounded-full bg-ink px-6 text-[15px] text-cream transition-colors hover:bg-ink/85"
-        >
-          {startLabel}
-        </Link>
-        <p className="land-pop mt-4 text-xs text-ink/40" style={pop(400)}>
-          결제 정보 없이, 무료로 시작해요
-        </p>
-      </Reveal>
     </main>
   );
 }

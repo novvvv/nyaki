@@ -9,20 +9,17 @@ import { CatHead } from "@/components/nyaki-face";
 import { cn } from "@/lib/utils";
 
 /**
- * 소개 쪽 페이지(/, /pricing, /mac)가 같이 쓰는 부품 — 머리말 · 바닥글 · 화면 틀 · 고양이 그림 · 단추.
- * 앱 화면(대시보드 · 단어장 …)과 달리 화면 스킨(미니멀 · 냐키)을 따르지 않고 한 모양이다.
- * 색 · 글꼴은 globals.css의 .mk 범위(--mk-*)와 .mk-title(Jua)에 있다.
+ * 소개 쪽 페이지(/, /pricing, /mac, /download)가 같이 쓰는 부품 — 머리말 · 바닥글 · 화면 틀 ·
+ * 고양이 그림 · 단추. 색 · 글꼴은 globals.css의 .mk 범위(--mk-*)와 .mk-title(Jua)에 있고,
+ * 앱 화면과 같은 종이 · 먹색이다.
  */
 
 /** 소개 쪽 주소 — app-providers가 이 주소에서 앱 머리말 대신 아래 머리말을 단다. */
-export const MARKETING_PATHS = ["/", "/pricing", "/mac"] as const;
-
-export function isMarketingPath(pathname: string): boolean {
-  return (MARKETING_PATHS as readonly string[]).includes(pathname);
-}
+export { isMarketingPath, MARKETING_PATHS } from "@/lib/marketing-paths";
 
 const NAV = [
   { href: "/#how", label: "기능" },
+  { href: "/download", label: "앱 다운로드" },
   { href: "/mac", label: "맥 앱" },
   { href: "/pricing", label: "요금제" },
 ] as const;
@@ -32,7 +29,7 @@ const BLOG = "https://blog.naver.com/doidev";
 /** 로그인하면 돌아올 곳은 대시보드 — 소개 페이지로 다시 오지 않게. */
 export const START_HREF = "/login?next=%2Fdashboard";
 
-/** 단추 — 먹색(주) · 테두리(보조). 미니멀 스킨이 모서리 토큰을 0으로 바꿔도 둥글게 숫자로 둔다. */
+/** 단추 — 먹색(주) · 테두리(보조). */
 export function MkButton({
   href,
   children,
@@ -83,7 +80,8 @@ function Logo() {
 }
 
 /**
- * 소개 쪽 머리말 — 왼쪽 로고, 가운데 메뉴(기능 · 맥 앱 · 요금제 · 블로그), 오른쪽 로그인 · 시작하기.
+ * 소개 쪽 머리말 — 왼쪽 로고, 가운데 메뉴(기능 · 앱 다운로드 · 맥 앱 · 요금제 · 블로그), 오른쪽
+ * 로그인 · 시작하기.
  * 로그인했으면 "내 단어장 열기" 하나. 폰 크기에서는 메뉴를 접어 단추로 연다.
  */
 export function MarketingHeader() {
@@ -217,6 +215,7 @@ export function MarketingFooter() {
         title: "냐키",
         links: [
           { href: "/#how", label: "기능" },
+          { href: "/download", label: "앱 다운로드" },
           { href: "/mac", label: "맥 앱" },
           { href: "/pricing", label: "요금제" },
         ],

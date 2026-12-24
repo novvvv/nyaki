@@ -20,7 +20,6 @@ import {
   type MemorySeries,
   type MemorySpan,
 } from "@/components/charts/memory-curve";
-import { IndexLabel } from "@/components/minimal-ui";
 import type { TodayBook, WeekDay } from "@/components/today-view";
 import {
   fetchDailyAdded,
@@ -53,22 +52,21 @@ const SPAN_STORAGE_KEY = "nyaki.home.longTermSpan";
 const DEFAULT_SPAN: MemorySpan = 5;
 
 /**
- * 스킨마다 다른 글자 — 미니멀은 구획 이름을 doildev의 PAPERS · AWARDS처럼 작게, 자간을
- * 넓게, 숫자는 제목 글꼴(Cormorant)로. 냐키 스킨은 한글 제목을 그냥 굵게, 숫자도 본문 글꼴로
- * (Cormorant의 옛 숫자는 냐키 스킨에서 키가 들쭉날쭉해 보인다).
+ * 판마다 다른 글자 — 카드 판(대시보드)은 한글 제목을 둥근 제목 글꼴(Jua)로, 큰 숫자도 Jua로.
+ * 선 판(minimal — 예전 미니멀 대시보드)은 영문 구획 이름을 작게, 자간을 넓게. 지금은 카드
+ * 판만 쓴다.
  */
 const WIDGET_TEXT = {
   minimal: {
-    label: "text-[11px] tracking-[0.25em] text-ink/60",
-    value: "font-display text-base font-medium",
-    big: "font-display text-3xl font-medium",
+    label:
+      "font-display text-[11px] font-medium uppercase tracking-[0.25em] text-ink/60",
+    value: "font-display text-base",
+    big: "font-display text-3xl",
   },
   nyaki: {
-    // IndexLabel의 기본(제목 글꼴 · 대문자 · 넓은 자간)을 되돌린다.
-    label:
-      "font-sans text-[15px] font-semibold normal-case tracking-normal text-ink",
+    label: "font-display text-[19px] text-ink",
     value: "text-[15px] font-semibold",
-    big: "text-2xl font-semibold",
+    big: "font-display text-[28px]",
   },
 } as const;
 
@@ -354,9 +352,9 @@ function WidgetHead({
   return (
     // 세 단이 좁은 폭(1024px 언저리)에서는 칩이 다음 줄 오른쪽으로 내려간다.
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <IndexLabel id={id} className={text.label}>
+      <h2 id={id} className={text.label}>
         {title}
-      </IndexLabel>
+      </h2>
       {sub ? <span className="text-[11px] text-ink/40">{sub}</span> : null}
       {children}
     </div>
@@ -971,7 +969,7 @@ export function WidgetBoard({
                     index === layout.widgets.length - 1 &&
                     "md:col-span-2 lg:col-span-1",
                   !minimal &&
-                    "rounded-[24px] border border-ink/10 bg-cream p-6 text-[13px] leading-relaxed",
+                    "rounded-[24px] border border-ink/10 bg-card p-6 text-[13px] leading-relaxed",
                   editing &&
                     (minimal
                       ? "outline outline-1 outline-offset-[12px] outline-dashed outline-taupe"

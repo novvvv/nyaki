@@ -117,8 +117,8 @@ function PracticeScreen() {
         <h1
           className={cn(
             appMode
-              ? "text-[22px] font-bold tracking-tight text-ink"
-              : "font-serif text-4xl font-bold tracking-[-0.02em] text-ink",
+              ? "font-display text-[24px] leading-snug text-ink"
+              : "font-serif text-4xl text-ink",
           )}
         >
           연습 모드
@@ -184,7 +184,7 @@ function PracticeScreen() {
 
         {/* 진행 — 테스트 화면과 같은 굵은 띠와 명조 숫자. */}
         <div className="mt-8 flex flex-col gap-3">
-          <span className="font-serif text-2xl font-bold tabular-nums text-ink">
+          <span className="font-serif text-2xl tabular-nums text-ink">
             {Math.min(index + 1, total)} / {total}
           </span>
           <ProgressBand
@@ -200,7 +200,7 @@ function PracticeScreen() {
             onClick={() => setFlipped((prev) => !prev)}
             className={cn(
               "my-8 flex min-h-[26rem] flex-1 cursor-pointer flex-col items-center justify-center gap-8 px-10 py-12 text-center",
-              "rounded-3xl border border-ink/80 bg-cream card-lift",
+              "rounded-[28px] border border-ink/10 bg-card card-lift",
               sideBySide && "md:flex-row md:gap-12",
             )}
           >
@@ -262,9 +262,7 @@ function PracticeScreen() {
           </button>
         ) : (
           <div className="my-10 flex flex-1 flex-col items-center justify-center gap-3 text-center">
-            <p className="font-serif text-3xl font-bold text-ink">
-              다 넘겨 봤어요
-            </p>
+            <p className="font-serif text-3xl text-ink">다 넘겨 봤어요</p>
             <p className="text-base text-ink/60">단어 {total}개</p>
           </div>
         )}
@@ -276,7 +274,7 @@ function PracticeScreen() {
             </PrimaryButton>
             <Link
               href="/review"
-              className="inline-flex h-14 items-center justify-center rounded-lg border border-ink/80 text-base font-medium text-ink transition-colors hover:bg-subtle"
+              className="inline-flex h-14 items-center justify-center rounded-full border border-ink/15 text-base font-medium text-ink transition-colors hover:border-ink/40"
             >
               테스트로
             </Link>
@@ -286,7 +284,7 @@ function PracticeScreen() {
             <GhostButton
               onClick={() => go(-1)}
               disabled={index === 0}
-              className="inline-flex h-14 items-center justify-center gap-3 border border-ink/80 text-base font-medium text-ink"
+              className="inline-flex h-14 items-center justify-center gap-3 border border-ink/15 text-base font-medium text-ink"
             >
               이전
               <kbd aria-hidden className={keycap}>
@@ -347,7 +345,7 @@ function PracticeScreen() {
             "flex flex-1 cursor-pointer flex-col items-center justify-center gap-6 text-center",
             // 테스트 카드와 같은 모양 — 앱은 여백만 조금 좁다.
             "my-6 px-8 py-10",
-            "rounded-3xl border border-ink/80 bg-cream shadow-[0_8px_0_-1px_#efd6d6] dark:shadow-[0_8px_0_-1px_rgba(239,214,214,0.3)]",
+            "rounded-[28px] border border-ink/10 bg-card card-lift",
             appMode && "my-5 px-5 py-8",
             sideBySide && "md:flex-row md:gap-10",
           )}
@@ -415,15 +413,15 @@ function PracticeScreen() {
         <div className="grid grid-cols-2 gap-2.5">
           <PrimaryButton
             onClick={restart}
-            className={cn("py-3", appMode && "rounded-full py-3.5")}
+            className={cn("py-3", appMode && "py-3.5")}
           >
             다시 섞어서 보기
           </PrimaryButton>
           <Link
             href="/review"
             className={cn(
-              "inline-flex items-center justify-center rounded-lg border border-taupe/60 py-3 text-sm font-medium text-ink transition hover:bg-subtle",
-              appMode && "rounded-full py-3.5",
+              "inline-flex items-center justify-center rounded-full border border-ink/15 py-3 text-sm font-medium text-ink transition hover:border-ink/40",
+              appMode && "py-3.5",
             )}
           >
             테스트로
@@ -443,7 +441,7 @@ function PracticeScreen() {
           </GhostButton>
           <PrimaryButton
             onClick={() => go(1)}
-            className={cn("py-3", appMode && "rounded-full py-3.5")}
+            className={cn("py-3", appMode && "py-3.5")}
           >
             다음 →
           </PrimaryButton>

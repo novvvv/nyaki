@@ -15,9 +15,6 @@ vi.mock("@/lib/nyaki-skin", () => ({
   useNyakiImage: () => (mood: string) => `/nyaki/${character.skin}/${mood}`,
   useNyakiSkin: () => character.skin,
 }));
-vi.mock("@/lib/site-skin", () => ({
-  useSiteSkin: () => "minimal",
-}));
 
 import { NyakiChat, TOPICS } from "./nyaki-chat";
 

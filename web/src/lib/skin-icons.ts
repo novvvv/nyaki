@@ -45,8 +45,9 @@ export function appManifest(skin: Skin): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    // 앱을 열 때 잠깐 보이는 바탕 · 상태 표시줄 색 — 화면 바탕(종이)과 같게.
+    background_color: "#f7f6f2",
+    theme_color: "#f7f6f2",
     icons: [
       { src: `${dir}/icon-192.png`, sizes: "192x192", type: "image/png" },
       { src: `${dir}/icon-512.png`, sizes: "512x512", type: "image/png" },

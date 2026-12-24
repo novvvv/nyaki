@@ -29,13 +29,13 @@ export default function ShopPage() {
               aria-pressed={on}
               onClick={() => setNyakiSkin(skin.id)}
               className={cn(
-                "group flex w-full flex-col overflow-hidden rounded-3xl border text-left transition",
+                "group flex w-full flex-col overflow-hidden rounded-3xl border bg-card text-left transition",
                 on
-                  ? "border-ink/80 shadow-[0_6px_0_-1px_#efd6d6]"
-                  : "border-taupe/70 hover:border-ink/40",
+                  ? "card-lift border-ink/40"
+                  : "border-ink/10 hover:border-ink/30",
               )}
             >
-              <div className="relative aspect-[4/5] overflow-hidden bg-[linear-gradient(160deg,#f7e9e9_0%,#efd6d6_100%)] dark:bg-[linear-gradient(160deg,rgba(239,214,214,0.18)_0%,rgba(239,214,214,0.08)_100%)]">
+              <div className="relative aspect-[4/5] overflow-hidden bg-subtle">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={nyakiImage(skin.id, "normal")}
@@ -47,7 +47,7 @@ export default function ShopPage() {
                   className="keep-art absolute -bottom-6 left-1/2 w-[92%] -translate-x-1/2 transition duration-300 group-hover:-translate-y-1"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-taupe/50 px-4 py-3">
+              <div className="flex items-center justify-between gap-2 border-t border-ink/10 px-4 py-3">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-ink">
                     {skin.name}
@@ -58,7 +58,7 @@ export default function ShopPage() {
                   className={cn(
                     "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition",
                     on
-                      ? "bg-[#efd6d6] text-ink"
+                      ? "bg-highlight text-ink"
                       : "bg-ink text-cream group-hover:bg-ink/85",
                   )}
                 >
@@ -76,10 +76,10 @@ export default function ShopPage() {
     return (
       <main className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 pb-10 pt-5 break-keep">
         <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-ink">
+          <h1 className="font-display text-[26px] leading-snug text-ink">
             상점
           </h1>
-          <p className="mt-1 text-xs text-ink/45">
+          <p className="mt-1 text-sm text-ink/55">
             냐키 옷을 골라 보세요. 이 기기에 저장돼요.
           </p>
         </div>

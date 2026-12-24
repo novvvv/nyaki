@@ -4,16 +4,23 @@ import { useAppMode } from "@/lib/app-mode";
 import { cn } from "@/lib/utils";
 
 /**
- * 차트 색 — 웹은 흑백(진하기로만 구분), 앱은 분홍 포인트.
- * 앱에서는 막대 · 면을 분홍으로 칠하고, 오늘 · 가리킨 값만 검정으로 짚는다.
+ * 차트 색 — 웹 · 앱 모두 먹색 한 가지를 진하기로만 나눈다(globals.css의 --chart-1~5).
+ * 앱에서는 막대 · 면을 옅은 회색으로 칠하고, 오늘 · 가리킨 값만 먹색으로 짚는다.
+ * 다크 모드에서는 변수 값이 알아서 뒤집힌다.
  */
-export const APP_PINK = "#efd6d6";
-/** 막대 · 선처럼 흰 바탕에서 보여야 하는 분홍 — APP_PINK는 너무 옅다. */
-export const APP_PINK_DEEP = "#e2a7a7";
-export const APP_PINK_SOFT = "#f6e7e7";
+/** 곡선 아래 면 · 가리킨 점 둘레. */
+export const APP_AREA = "var(--chart-5)";
+/** 막대 · 둘째 선. */
+export const APP_BAR = "var(--chart-4)";
+/** 다른 막대를 가리키는 동안 흐려지는 막대. */
+export const APP_BAR_DIM = "var(--chart-5)";
 
-/** 앱 곡선의 선 색 — 검정, 분홍, 회색 순. 넷째부터는 점선을 얹는다. */
-export const APP_LINE_COLORS = ["var(--nyaki-ink)", APP_PINK_DEEP, "#a3a3a3"];
+/** 앱 곡선의 선 색 — 먹, 진회색, 회색 순. 넷째부터는 점선을 얹는다. */
+export const APP_LINE_COLORS = [
+  "var(--nyaki-ink)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+];
 
 /**
  * 막대 · 곡선 같은 차트 안 고르기 버튼. 웹은 글자만, 앱은 알약 묶음이다.

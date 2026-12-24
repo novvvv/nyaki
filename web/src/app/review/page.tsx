@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
-import { CatEarsMark } from "@/components/cat-ears-mark";
 import { Marked } from "@/components/marked";
 import { ProgressBand } from "@/components/progress-band";
 import { Chevron, ItemIcon } from "@/components/tree-icons";
@@ -28,7 +27,6 @@ import { useAppMode } from "@/lib/app-mode";
 import { recordGrade, sendGrades } from "@/lib/grade-outbox";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { formatDelay, loadShowDelays, loadSkin, shuffled } from "@/lib/review";
-import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
 
@@ -564,14 +562,16 @@ function AppTestHeader({
   // 테스트 화면의 냐키는 답에 따라 표정이 바뀐다 — 고민하는 사이에 웅크리지 않게.
   const nyaki = useNyakiImage({ idle: false });
   return (
-    <section className="relative w-full overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] text-left dark:bg-[#efd6d6]/15">
+    <section className="card-lift relative w-full overflow-hidden rounded-3xl border border-ink/10 bg-card text-left">
       <div className="relative z-10 flex min-h-[150px] flex-col justify-center p-5 pr-[44%]">
-        <p className="text-sm text-ink/75">복습할 때가 된 단어</p>
-        <p className="mt-2 text-4xl font-bold leading-none tracking-tight text-ink tabular-nums">
+        <p className="text-sm text-ink/65">복습할 때가 된 단어</p>
+        <p className="mt-2 font-display text-5xl leading-none text-ink tabular-nums">
           {loading ? "–" : dueCount}
-          <span className="ml-1 text-base font-semibold">개</span>
+          <span className="ml-1 font-sans text-base font-medium text-ink/60">
+            개
+          </span>
         </p>
-        <p className="mt-3 text-balance text-sm leading-relaxed text-ink/75">
+        <p className="mt-3 text-balance break-keep text-sm leading-relaxed text-ink/65">
           {loading
             ? "단어를 세는 중이에요."
             : dueCount === 0
@@ -598,11 +598,8 @@ export default function ReviewPage() {
   const { wordBooks, folders, updateWord } = useVocab();
 
   const [phase, setPhase] = useState<Phase>("setup");
-  // 앱에서는 카드 · 버튼을 둥근 앱 모양으로, 시작 화면 머리를 분홍 카드로 바꾼다.
+  // 앱에서는 시작 화면 머리를 냐키가 있는 카드로, 버튼을 손가락에 맞게 조금 크게 바꾼다.
   const appMode = useAppMode();
-  // 미니멀 스킨이면 브라우저 시작 화면을 작은 글씨 · 좁은 간격으로(한 화면에 들어오게).
-  // 배치는 냐키 스킨과 같다.
-  const compact = useSiteSkin() === "minimal";
   // 테스트 화면의 냐키는 답에 따라 표정이 바뀐다 — 고민하는 사이에 웅크리지 않게.
   const nyaki = useNyakiImage({ idle: false });
   // 출제 개수. null은 "아직 안 건드림" = 고를 수 있는 걸 전부 낸다는 뜻이다.
@@ -942,10 +939,10 @@ export default function ReviewPage() {
             )}
           >
             <div className="flex min-w-0 flex-col">
-              {/* 진행 — 숫자를 명조로 크게, 그 아래 굵은 띠. 손잡이(저장 · 그만하기)는 오른쪽에 테두리 버튼. */}
+              {/* 진행 — 숫자를 크게(Jua), 그 아래 굵은 띠. 손잡이(저장 · 그만하기)는 오른쪽에 알약 버튼. */}
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-4">
-                  <span className="shrink-0 font-serif text-2xl font-bold tabular-nums text-ink">
+                  <span className="shrink-0 font-serif text-2xl tabular-nums text-ink">
                     {finished} / {sessionSize}
                   </span>
                   {/* 어느 방향으로 묻는 카드인지. 기본 종류뿐이면 군더더기라 숨긴다. */}
@@ -960,10 +957,10 @@ export default function ReviewPage() {
                       onClick={() => void toggleSave(current)}
                       aria-pressed={isSaved(current)}
                       className={cn(
-                        "h-9 whitespace-nowrap rounded-lg border px-3 text-sm transition-colors",
+                        "h-9 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors",
                         isSaved(current)
-                          ? "border-ink bg-blush-soft font-medium text-ink"
-                          : "border-ink/20 text-ink/75 hover:border-ink/60 hover:text-ink",
+                          ? "border-transparent bg-highlight font-medium text-ink"
+                          : "border-ink/15 text-ink/70 hover:border-ink/40 hover:text-ink",
                       )}
                     >
                       {isSaved(current) ? "★ 저장됨" : "☆ 저장"}
@@ -971,7 +968,7 @@ export default function ReviewPage() {
                     <button
                       type="button"
                       onClick={stop}
-                      className="h-9 whitespace-nowrap rounded-lg border border-ink/20 px-3 text-sm text-ink/75 transition-colors hover:border-ink/60 hover:text-ink"
+                      className="h-9 whitespace-nowrap rounded-full border border-ink/15 px-3.5 text-sm text-ink/70 transition-colors hover:border-ink/40 hover:text-ink"
                     >
                       그만하기
                     </button>
@@ -996,8 +993,8 @@ export default function ReviewPage() {
                   onClick={() => setFlipped((prev) => !prev)}
                   className={cn(
                     "my-8 flex min-h-[26rem] flex-1 cursor-pointer flex-col items-center justify-center gap-8 px-10 py-12 text-center",
-                    // 손에 쥔 단어 카드 — 테두리와 분홍 그림자.
-                    "rounded-3xl border border-ink/80 bg-cream card-lift",
+                    // 손에 쥔 단어 카드 — 옅은 테두리와 그림자.
+                    "rounded-[28px] border border-ink/10 bg-card card-lift",
                     sideBySide && "md:flex-row md:gap-12",
                   )}
                 >
@@ -1108,16 +1105,15 @@ export default function ReviewPage() {
                 <button
                   type="button"
                   onClick={() => grade("again")}
-                  className="inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-lg border border-ink text-base font-medium text-ink transition-colors hover:bg-subtle"
+                  className="inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-ink/15 bg-card text-base font-medium text-ink transition-colors hover:border-ink/40"
                 >
                   모름
                 </button>
                 <button
                   type="button"
                   onClick={() => grade("good")}
-                  className="group relative inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-lg border border-ink bg-ink text-base font-medium text-cream transition-colors hover:bg-ink/85"
+                  className="inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-ink bg-ink text-base font-medium text-cream transition-colors hover:bg-ink/85"
                 >
-                  <CatEarsMark />
                   외움
                 </button>
               </div>
@@ -1161,11 +1157,10 @@ export default function ReviewPage() {
               onClick={() => void toggleSave(current)}
               aria-pressed={isSaved(current)}
               className={cn(
-                "h-9 whitespace-nowrap rounded-lg border px-4 text-sm transition-colors",
-                appMode && "rounded-full",
+                "h-9 whitespace-nowrap rounded-full border px-4 text-sm transition-colors",
                 isSaved(current)
-                  ? "border-ink/40 text-ink"
-                  : "border-taupe text-ink/60 hover:border-ink/40 hover:text-ink",
+                  ? "border-transparent bg-highlight font-medium text-ink"
+                  : "border-ink/15 text-ink/60 hover:border-ink/40 hover:text-ink",
               )}
             >
               {isSaved(current) ? "★ 저장됨" : "☆ 저장"}
@@ -1174,8 +1169,7 @@ export default function ReviewPage() {
               type="button"
               onClick={stop}
               className={cn(
-                "h-9 whitespace-nowrap rounded-lg border border-taupe px-4 text-sm text-ink/60 transition-colors hover:border-ink/40 hover:text-ink",
-                appMode && "rounded-full",
+                "h-9 whitespace-nowrap rounded-full border border-ink/15 px-4 text-sm text-ink/60 transition-colors hover:border-ink/40 hover:text-ink",
               )}
             >
               그만하기
@@ -1192,17 +1186,9 @@ export default function ReviewPage() {
                 {kindLabel(current)}
               </span>
             ) : null}
-            <div
-              className={cn(
-                "h-px flex-1 bg-taupe/50",
-                appMode && "h-1.5 overflow-hidden rounded-full bg-ink/10",
-              )}
-            >
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
               <div
-                className={cn(
-                  "h-px bg-ink transition-[width] duration-200",
-                  appMode && "h-full rounded-full",
-                )}
+                className="h-full rounded-full bg-ink transition-[width] duration-200"
                 style={{
                   width: `${sessionSize === 0 ? 0 : (finished / sessionSize) * 100}%`,
                 }}
@@ -1222,9 +1208,9 @@ export default function ReviewPage() {
               onClick={() => setFlipped((prev) => !prev)}
               className={cn(
                 "flex flex-1 cursor-pointer flex-col items-center justify-center gap-6 text-center",
-                // 손에 쥔 단어 카드처럼 — 테두리와 분홍 그림자. 앱은 여백만 조금 좁다.
+                // 손에 쥔 단어 카드처럼 — 옅은 테두리와 그림자. 앱은 여백만 조금 좁다.
                 "my-6 px-8 py-10",
-                "rounded-3xl border border-ink/80 bg-cream shadow-[0_8px_0_-1px_#efd6d6] dark:shadow-[0_8px_0_-1px_rgba(239,214,214,0.3)]",
+                "rounded-[28px] border border-ink/10 bg-card card-lift",
                 appMode && "my-5 px-5 py-8",
                 sideBySide && "md:flex-row md:gap-10",
               )}
@@ -1339,8 +1325,8 @@ export default function ReviewPage() {
               type="button"
               onClick={() => grade("again")}
               className={cn(
-                "whitespace-nowrap rounded-lg border border-ink py-3.5 text-sm font-medium text-ink transition-colors hover:bg-subtle",
-                appMode && "rounded-full py-4",
+                "whitespace-nowrap rounded-full border border-ink/15 bg-card py-3.5 text-sm font-medium text-ink transition-colors hover:border-ink/40",
+                appMode && "py-4",
               )}
             >
               모름
@@ -1349,40 +1335,10 @@ export default function ReviewPage() {
               type="button"
               onClick={() => grade("good")}
               className={cn(
-                "group relative whitespace-nowrap rounded-lg border border-ink bg-ink py-3.5 text-sm font-medium text-cream transition hover:bg-ink/85",
-                appMode && "rounded-full py-4",
+                "whitespace-nowrap rounded-full border border-ink bg-ink py-3.5 text-sm font-medium text-cream transition hover:bg-ink/85",
+                appMode && "py-4",
               )}
             >
-              <svg
-                viewBox="0 0 40 14"
-                aria-hidden
-                className={cn(
-                  "absolute -top-3 right-3 h-3.5 w-10 fill-ink transition group-hover:fill-ink/85",
-                  // 둥근 버튼은 끝이 휘어 있다 — 귀 · 눈을 안쪽으로 옮긴다.
-                  appMode && "right-7",
-                )}
-              >
-                <path d="M1.5 14 C2.6 8.5 4 4 6.2 0 C8.6 4.2 10.8 9 13 14 Z" />
-                <path d="M27 14 C29.2 9 31.4 4.2 33.8 0 C36 4 37.4 8.5 38.5 14 Z" />
-              </svg>
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute right-10 top-2 flex size-2 items-center justify-center",
-                  appMode && "right-14",
-                )}
-              >
-                <span className="h-[2px] w-2 rounded-full bg-cream transition-all duration-200 group-hover:h-2 group-hover:w-[2px]" />
-              </span>
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute right-[22px] top-2 flex size-2 items-center justify-center",
-                  appMode && "right-[38px]",
-                )}
-              >
-                <span className="h-[2px] w-2 rounded-full bg-cream transition-all duration-200 group-hover:h-2 group-hover:w-[2px]" />
-              </span>
               외움
             </button>
           </div>
@@ -1402,7 +1358,7 @@ export default function ReviewPage() {
 
   if (phase === "done") {
     const total = result.again + result.good;
-    // 브라우저 — 명조 제목, 숫자 둘을 선으로 가르고, 버튼 둘. 앱 모양은 아래 그대로다.
+    // 브라우저 — 큰 제목(Jua), 숫자 둘을 선으로 가르고, 버튼 둘. 앱 모양은 아래 그대로다.
     if (!appMode) {
       return (
         <main
@@ -1411,20 +1367,20 @@ export default function ReviewPage() {
             "mx-auto flex w-full max-w-3xl flex-col items-center justify-center px-6 py-16 text-center",
           )}
         >
-          <h1 className="text-balance font-serif text-4xl font-bold tracking-[-0.02em] text-ink">
+          <h1 className="text-balance font-serif text-4xl text-ink">
             {total === 0 ? "오늘 복습할 단어가 없습니다" : "테스트 완료"}
           </h1>
 
           {total > 0 ? (
             <div className="mt-12 grid w-full max-w-md grid-cols-2 border-y border-ink/10">
               <div className="border-r border-ink/10 py-10">
-                <p className="font-serif text-6xl font-bold tabular-nums text-ink">
+                <p className="font-serif text-6xl tabular-nums text-ink">
                   {result.good}
                 </p>
                 <p className="mt-3 text-sm text-ink/60">외움</p>
               </div>
               <div className="py-10">
-                <p className="font-serif text-6xl font-bold tabular-nums text-ink">
+                <p className="font-serif text-6xl tabular-nums text-ink">
                   {result.again}
                 </p>
                 <p className="mt-3 text-sm text-ink/60">모름</p>
@@ -1440,13 +1396,13 @@ export default function ReviewPage() {
             <button
               type="button"
               onClick={() => setPhase("setup")}
-              className="h-12 min-w-36 whitespace-nowrap rounded-lg bg-ink px-6 text-base font-medium text-cream transition-colors hover:bg-ink/85"
+              className="h-12 min-w-36 whitespace-nowrap rounded-full bg-ink px-6 text-base font-medium text-cream transition-colors hover:bg-ink/85"
             >
               다시 하기
             </button>
             <Link
               href="/word-books"
-              className="inline-flex h-12 min-w-36 items-center justify-center whitespace-nowrap rounded-lg border border-ink/80 px-6 text-base font-medium text-ink transition-colors hover:bg-subtle"
+              className="inline-flex h-12 min-w-36 items-center justify-center whitespace-nowrap rounded-full border border-ink/15 px-6 text-base font-medium text-ink transition-colors hover:border-ink/40"
             >
               내 단어장
             </Link>
@@ -1471,7 +1427,7 @@ export default function ReviewPage() {
             className="mb-4 block h-auto w-36"
           />
         ) : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        <h1 className="font-display text-[26px] leading-snug text-ink">
           {total === 0 ? "오늘 복습할 단어가 없습니다" : "테스트 완료"}
         </h1>
 
@@ -1480,22 +1436,22 @@ export default function ReviewPage() {
             className={cn(
               "mt-10 grid w-full grid-cols-2 border-y border-taupe/50",
               appMode &&
-                "mt-6 overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] dark:bg-[#efd6d6]/15",
+                "mt-6 overflow-hidden rounded-3xl border border-ink/10 bg-card card-lift",
             )}
           >
             <div
               className={cn(
                 "border-r border-taupe/50 py-7",
-                appMode && "border-ink/15",
+                appMode && "border-ink/10",
               )}
             >
-              <p className="text-4xl font-semibold tabular-nums text-ink">
+              <p className="font-display text-4xl tabular-nums text-ink">
                 {result.good}
               </p>
               <p className="mt-2 text-sm text-ink/60">외움</p>
             </div>
             <div className="py-7">
-              <p className="text-4xl font-semibold tabular-nums text-ink">
+              <p className="font-display text-4xl tabular-nums text-ink">
                 {result.again}
               </p>
               <p className="mt-2 text-sm text-ink/60">모름</p>
@@ -1556,12 +1512,12 @@ export default function ReviewPage() {
               onClick={() => toggleFolder(ids)}
               aria-pressed={allOn}
               className={cn(
-                "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition",
+                "flex min-w-0 flex-1 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition",
                 allOn
-                  ? "bg-ink text-cream"
+                  ? "bg-ink/[0.07] text-ink"
                   : someOn
-                    ? "bg-subtle text-ink/70 hover:text-ink"
-                    : "text-ink/60 hover:text-ink",
+                    ? "bg-ink/[0.03] text-ink/70 hover:text-ink"
+                    : "text-ink/55 hover:text-ink",
               )}
             >
               <ItemIcon
@@ -1570,19 +1526,11 @@ export default function ReviewPage() {
                     ? "/sidebar/folder_clicked.png"
                     : "/sidebar/folder_unclicked.png"
                 }
-                onFilled={allOn}
               />
               <span className="min-w-0 flex-1 truncate">
                 {group.folder.title}
               </span>
-              <span
-                className={cn(
-                  "shrink-0 tabular-nums",
-                  allOn ? "text-cream/60" : "text-ink/45",
-                )}
-              >
-                {due}
-              </span>
+              <span className="shrink-0 tabular-nums text-ink/45">{due}</span>
             </button>
             <button
               type="button"
@@ -1613,10 +1561,11 @@ export default function ReviewPage() {
                     onClick={() => toggleBook(book.id)}
                     aria-pressed={on}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition",
-                      // 켜진 줄은 행 전체를 Obsidian으로 채운다.
-                      // 디자인 토큰의 "선택은 Obsidian 채움" 규칙 그대로다.
-                      on ? "bg-ink text-cream" : "text-ink/60 hover:text-ink",
+                      "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs transition",
+                      // 켜진 줄은 옅은 먹색 바탕에 채운 문서 아이콘 — 단어장 사이드바와 같다.
+                      on
+                        ? "bg-ink/[0.07] font-medium text-ink"
+                        : "text-ink/55 hover:text-ink",
                     )}
                   >
                     <ItemIcon
@@ -1625,17 +1574,11 @@ export default function ReviewPage() {
                           ? "/sidebar/doc_clicked.png"
                           : "/sidebar/doc_unclicked.png"
                       }
-                      onFilled={on}
                     />
                     <span className="min-w-0 flex-1 truncate">
                       {book.title}
                     </span>
-                    <span
-                      className={cn(
-                        "shrink-0 tabular-nums",
-                        on ? "text-cream/60" : "text-ink/45",
-                      )}
-                    >
+                    <span className="shrink-0 tabular-nums text-ink/45">
                       {n}
                     </span>
                   </button>
@@ -1648,43 +1591,20 @@ export default function ReviewPage() {
     );
   });
 
-  // 브라우저 — 왼쪽에 명조 제목 · 개수 · 시작, 오른쪽 칸에 단어장 목록.
+  // 브라우저 — 왼쪽에 제목 · 개수 · 시작, 오른쪽 칸에 단어장 목록.
   // 앱 모양은 아래 그대로다.
   if (!appMode) {
     return (
       <main
         className={cn(
-          compact ? "review-screen" : SCREEN,
-          "mx-auto grid w-full max-w-6xl content-center gap-12 px-6 py-16 lg:gap-16",
-          compact && "content-start gap-10 py-10 lg:gap-12",
+          SCREEN,
+          "mx-auto grid w-full max-w-6xl content-center gap-12 px-6 py-14 lg:gap-16",
           showBookPicker && "lg:grid-cols-[minmax(0,1fr)_20rem]",
         )}
       >
         <section className="flex min-w-0 flex-col items-start">
-          <p
-            aria-hidden
-            className={cn("text-base text-ink/75", compact && "hidden")}
-          >
-            /ᐠ .⑅.ᐟ\ﾉ
-          </p>
-          <h1
-            className={cn(
-              "mt-4 flex items-baseline gap-4 font-serif text-5xl font-bold tracking-[-0.02em] text-ink",
-              compact && "mt-0 text-xl font-semibold tracking-normal",
-            )}
-          >
-            <span>테스트</span>
-            {/* 픽셀 폰트는 한자·한글이 없다 — 이 가나 문구에만 쓴다 */}
-            <span className="font-pixel text-2xl font-normal tracking-normal text-ink/60">
-              テスト
-            </span>
-          </h1>
-          <p
-            className={cn(
-              "mt-4 text-lg text-ink/75",
-              compact && "mt-1.5 text-sm",
-            )}
-          >
+          <h1 className="font-serif text-5xl text-ink">테스트</h1>
+          <p className="mt-4 text-lg text-ink/70">
             {loading ? (
               "단어를 세는 중이냥"
             ) : dueCount === 0 ? (
@@ -1700,20 +1620,10 @@ export default function ReviewPage() {
             )}
           </p>
 
-          <div
-            className={cn(
-              "mt-12 grid w-full items-end gap-10 border-t border-ink/10 pt-10 sm:grid-cols-[minmax(0,1fr)_auto]",
-              compact && "mt-6 gap-8 pt-6",
-            )}
-          >
+          <div className="mt-10 grid w-full items-end gap-10 border-t border-ink/10 pt-10 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
               <p className="text-sm font-medium text-ink">몇 개 볼까요?</p>
-              <div
-                className={cn(
-                  "mt-4 flex items-baseline gap-3",
-                  compact && "mt-2",
-                )}
-              >
+              <div className="mt-4 flex items-baseline gap-3">
                 <input
                   type="number"
                   inputMode="numeric"
@@ -1726,16 +1636,9 @@ export default function ReviewPage() {
                     if (e.key === "Enter") void start();
                   }}
                   aria-label="출제할 단어 개수"
-                  className={cn(
-                    "w-44 min-w-24 border-b border-ink/15 bg-transparent pb-2 pr-2 font-serif text-8xl supports-[field-sizing:content]:w-auto [field-sizing:content] font-bold leading-none tabular-nums tracking-[-0.03em] text-ink outline-none transition-colors focus:border-ink",
-                    compact && "min-w-16 pb-1 text-5xl",
-                  )}
+                  className="w-44 min-w-24 border-b border-ink/15 bg-transparent pb-2 pr-2 font-serif text-8xl leading-none tabular-nums text-ink outline-none transition-colors supports-[field-sizing:content]:w-auto [field-sizing:content] focus:border-ink"
                 />
-                <span
-                  className={cn("text-xl text-ink/60", compact && "text-sm")}
-                >
-                  개
-                </span>
+                <span className="text-xl text-ink/60">개</span>
               </div>
 
               <input
@@ -1747,13 +1650,10 @@ export default function ReviewPage() {
                 value={size}
                 onChange={(e) => setCountText(e.target.value)}
                 aria-label="출제할 단어 개수 조절"
-                className={cn(
-                  "mt-8 h-1 w-full max-w-md cursor-pointer accent-ink",
-                  compact && "mt-5",
-                )}
+                className="mt-8 h-1 w-full max-w-md cursor-pointer accent-ink"
               />
 
-              <div className={compact ? "mt-5" : "mt-8"}>
+              <div className="mt-8">
                 <SubtleButton
                   onClick={() => setShuffle((prev) => !prev)}
                   aria-pressed={shuffle}
@@ -1772,30 +1672,18 @@ export default function ReviewPage() {
               alt=""
               width={1792}
               height={2400}
-              className={cn(
-                "hidden h-auto w-48 shrink-0 sm:block",
-                compact && "w-32",
-              )}
+              className="hidden h-auto w-44 shrink-0 sm:block"
             />
           </div>
 
           {error ? <p className="mt-6 text-sm text-red-700">{error}</p> : null}
 
-          <div
-            className={cn(
-              "mt-12 flex flex-wrap items-center gap-x-8 gap-y-4",
-              compact && "mt-8 gap-x-6",
-            )}
-          >
+          <div className="mt-10 flex flex-wrap items-center gap-2">
             <PrimaryButton
               onClick={start}
               disabled={!due || size < 1 || loading || picked.length === 0}
-              className={cn(
-                "group relative h-12 min-w-44 px-8 text-base hover:bg-ink/85",
-                compact && "h-10 min-w-36 px-6 text-sm",
-              )}
+              className="h-12 min-w-44 px-8 text-base"
             >
-              {loading ? null : <CatEarsMark />}
               {loading ? "불러오는 중…" : "시작하기"}
             </PrimaryButton>
             {/* 연습 모드 — 채점 없이 넘겨 보기. 고른 단어장을 그대로 넘긴다(안 골랐으면 전체). */}
@@ -1805,10 +1693,7 @@ export default function ReviewPage() {
                   ? `/review/practice?books=${selected.map(encodeURIComponent).join(",")}`
                   : "/review/practice"
               }
-              className={cn(
-                "text-base text-ink/75 underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink",
-                compact && "text-sm",
-              )}
+              className="inline-flex h-12 items-center rounded-full px-5 text-[15px] text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink"
             >
               연습 모드 — 기록 없이 넘겨 보기
             </Link>
@@ -1844,14 +1729,8 @@ export default function ReviewPage() {
           {appMode ? (
             <AppTestHeader loading={loading} dueCount={dueCount} />
           ) : null}
-          <p aria-hidden className="web-only text-lg text-ink/75">
-            /ᐠ .⑅.ᐟ\ﾉ
-          </p>
-
-          <h1 className="web-only mt-5 flex items-center justify-center gap-2.5 text-2xl font-semibold tracking-tight text-ink">
-            {/* 픽셀 폰트는 한자·한글이 없다 — 이 가나 문구에만 쓴다 */}
-            <span className="font-pixel text-xl">テスト</span>
-            <span>테스트</span>
+          <h1 className="web-only mt-5 text-2xl font-semibold tracking-tight text-ink">
+            테스트
           </h1>
 
           <p className="web-only mt-3 text-sm text-ink/60">

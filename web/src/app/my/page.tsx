@@ -21,7 +21,6 @@ import {
 } from "@/lib/review";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
-import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { bookMeta, useVocab } from "@/lib/vocab-store";
@@ -181,34 +180,6 @@ function SkinPicker() {
   );
 }
 
-/**
- * 화면 스킨 — 브라우저 화면 전체의 생김새(미니멀 · 냐키). 이 브라우저에만 남고
- * 누르는 즉시 바뀐다. 앱 화면은 스킨과 상관없이 그대로라 웹에서만 보인다.
- */
-function SiteSkinPicker() {
-  const skin = useSiteSkin();
-  return (
-    <div className="flex gap-2">
-      {SITE_SKINS.map((option) => {
-        const on = skin === option.value;
-        return (
-          <SubtleButton
-            key={option.value}
-            aria-pressed={on}
-            onClick={() => setSiteSkin(option.value)}
-            className={cn(
-              "px-3.5 py-1.5 text-xs",
-              on && "border-ink bg-ink text-cream hover:text-cream",
-            )}
-          >
-            {option.label}
-          </SubtleButton>
-        );
-      })}
-    </div>
-  );
-}
-
 const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "시스템" },
   { value: "light", label: "라이트" },
@@ -263,7 +234,7 @@ function ThemePicker() {
 }
 
 /**
- * 설정 묶음 — 작은 머리글 아래 줄들. 앱은 둥근 카드 하나에 담는다.
+ * 설정 묶음 — 머리글 아래 둥근 카드 하나에 줄들을 담는다. 앱은 머리글이 작은 회색이다.
  */
 function Group({
   label,
@@ -279,16 +250,17 @@ function Group({
     <div className={className}>
       <p
         className={cn(
-          "mb-1 text-[11px] font-medium uppercase tracking-wider text-ink/35",
-          app && "mb-2 px-1 text-xs normal-case tracking-normal text-ink/50",
+          app
+            ? "mb-2 px-1 text-xs text-ink/50"
+            : "mb-3 font-display text-[19px] text-ink",
         )}
       >
         {label}
       </p>
       <div
         className={cn(
-          "divide-y divide-taupe/25",
-          app && "rounded-3xl border border-taupe/70 px-4 divide-taupe/40",
+          "divide-y divide-ink/[0.07] border border-ink/10 bg-card",
+          app ? "rounded-3xl px-4" : "rounded-2xl px-5",
         )}
       >
         {children}
@@ -311,11 +283,12 @@ function Field({
   children: React.ReactNode;
 }) {
   const app = useAppMode();
-  if (app && inline) return <Row label={title} value={hint} action={children} />;
+  if (app && inline)
+    return <Row label={title} value={hint} action={children} />;
   return (
     <div className={app ? "py-4" : "py-5"}>
-      <p className="text-sm font-medium text-ink">{title}</p>
-      <p className="mt-0.5 text-xs text-umber/45">{hint}</p>
+      <p className="text-[15px] font-medium text-ink">{title}</p>
+      <p className="mt-0.5 text-[13px] text-ink/50">{hint}</p>
       <div className="mt-3.5">{children}</div>
     </div>
   );
@@ -476,7 +449,8 @@ function DailyLimits({
         <SubtleButton
           className={cn(
             "py-1.5 text-xs",
-            app && "rounded-full border-ink bg-ink px-5 py-2 text-cream hover:text-cream",
+            app &&
+              "rounded-full border-ink bg-ink px-5 py-2 text-cream hover:text-cream",
           )}
           disabled={!dirty || saving}
           onClick={() => void save()}
@@ -503,12 +477,12 @@ function Stat({
       {/* 이미지가 있으면 이름은 화면에서 감춘다 — 이미지가 곧 이름이다. 자리는
           남겨 옆 카드들과 숫자 높이를 맞추고, 화면 읽기에는 숫자 앞에서 읽힌다. */}
       <p
-        className={cn("text-xs text-umber/45", icon && "invisible")}
+        className={cn("text-[13px] text-ink/55", icon && "invisible")}
         aria-hidden={icon ? true : undefined}
       >
         {label}
       </p>
-      <p className="mt-1.5 flex items-center gap-1.5 text-2xl font-semibold tabular-nums tracking-tight text-ink">
+      <p className="mt-1.5 flex items-center gap-1.5 font-display text-[28px] leading-tight tabular-nums text-ink">
         {icon ? (
           <>
             <span className="sr-only">{label}</span>
@@ -602,10 +576,10 @@ function CheckIn({
 
   if (app) {
     return (
-      <section className="flex items-center gap-3 rounded-3xl border border-taupe/70 px-4 py-3.5">
+      <section className="flex items-center gap-3 rounded-3xl border border-ink/10 bg-card px-4 py-3.5">
         <span
           aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-[#efd6d6] text-ink dark:bg-[#efd6d6]/30"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink"
         >
           <svg
             viewBox="0 0 24 24"
@@ -642,7 +616,7 @@ function CheckIn({
           className={cn(
             "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
             attendance.checkedInToday
-              ? "border border-taupe text-ink/40"
+              ? "border border-ink/15 text-ink/40"
               : "bg-ink text-cream hover:bg-ink/85 disabled:opacity-60",
           )}
         >
@@ -691,15 +665,15 @@ function Row({
   return (
     <div className="flex items-center justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <p className="text-sm text-ink">{label}</p>
-        <p className="mt-0.5 truncate text-xs text-umber/45">{value}</p>
+        <p className="text-[15px] text-ink">{label}</p>
+        <p className="mt-0.5 truncate text-[13px] text-ink/50">{value}</p>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }
 
-/** 앱의 프로필 카드 — 분홍 카드에 사진 · 이름, 아래 흰 칸에 숫자 셋. 냐키가 옆에 선다. */
+/** 앱의 프로필 카드 — 사진 · 이름, 아래 칸에 숫자 셋. 냐키가 오른쪽 위에서 내다본다. */
 function ProfileCard({
   name,
   email,
@@ -723,14 +697,14 @@ function ProfileCard({
     { label: "연속 출석", value: streak, unit: "일" },
   ];
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] p-4 dark:bg-[#efd6d6]/15">
+    <section className="card-lift relative overflow-hidden rounded-3xl border border-ink/10 bg-card p-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={nyaki("normal")}
         alt=""
         width={900}
         height={1206}
-        className="pointer-events-none absolute -right-4 -top-2 w-[38%] max-w-[150px]"
+        className="pointer-events-none absolute -right-1 -top-1 w-[30%] max-w-[118px]"
       />
       <div className="relative flex items-center gap-3 pr-[30%] pt-1">
         <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-cream text-lg font-semibold text-ink/40 ring-2 ring-cream">
@@ -742,20 +716,22 @@ function ProfileCard({
           )}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-[17px] font-bold tracking-tight text-ink">
+          <p className="truncate font-display text-[21px] leading-snug text-ink">
             {name}
           </p>
           <p className="mt-0.5 truncate text-xs text-ink/50">{email}</p>
         </div>
       </div>
-      <dl className="relative mt-5 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl border border-ink/10 bg-cream py-3 text-center">
+      <dl className="relative mt-5 grid grid-cols-3 divide-x divide-ink/10 rounded-2xl bg-cream py-3 text-center">
         {stats.map((stat) => (
           <div key={stat.label}>
             <dt className="text-[11px] text-ink/45">{stat.label}</dt>
-            <dd className="mt-0.5 text-lg font-bold tabular-nums text-ink">
+            <dd className="mt-0.5 font-display text-[22px] leading-tight tabular-nums text-ink">
               {stat.value ?? "–"}
               {stat.value !== undefined && stat.unit ? (
-                <span className="ml-0.5 text-xs font-semibold">{stat.unit}</span>
+                <span className="ml-0.5 font-sans text-xs font-medium text-ink/60">
+                  {stat.unit}
+                </span>
               ) : null}
             </dd>
           </div>
@@ -785,10 +761,7 @@ function MenuRow({
     >
       <span className="min-w-0">
         <span
-          className={cn(
-            "block text-sm",
-            danger ? "text-red-600" : "text-ink",
-          )}
+          className={cn("block text-sm", danger ? "text-red-600" : "text-ink")}
         >
           {label}
         </span>
@@ -898,10 +871,10 @@ export default function MyPage() {
           )}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ink">
+          <p className="truncate font-display text-[21px] leading-snug text-ink">
             {user?.displayName ?? "이름 없음"}
           </p>
-          <p className="mt-0.5 truncate text-xs text-umber/45">
+          <p className="mt-0.5 truncate text-[13px] text-ink/50">
             {user?.email ?? "—"}
           </p>
         </div>
@@ -921,30 +894,20 @@ export default function MyPage() {
       <DailyLimits onProgress={setProgress} />
 
       <section className="mb-12">
-        <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-ink/35">
-          화면
-        </p>
-        <div className="divide-y divide-taupe/25">
+        <p className="mb-3 font-display text-[19px] text-ink">화면</p>
+        <div className="divide-y divide-ink/[0.07] rounded-2xl border border-ink/10 bg-card px-5">
           <Field
             title="테마"
             hint="시스템을 고르면 폰 · 컴퓨터 설정을 따라갑니다"
           >
             <ThemePicker />
           </Field>
-          <Field
-            title="화면 스킨"
-            hint="미니멀은 노트처럼 그림 없이, 냐키는 캐릭터와 분홍 카드로"
-          >
-            <SiteSkinPicker />
-          </Field>
         </div>
       </section>
 
       <section>
-        <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-ink/35">
-          계정
-        </p>
-        <div className="divide-y divide-taupe/25">
+        <p className="mb-3 font-display text-[19px] text-ink">계정</p>
+        <div className="divide-y divide-ink/[0.07] rounded-2xl border border-ink/10 bg-card px-5">
           <Row
             label="로그아웃"
             value="이 기기에서 로그아웃합니다"

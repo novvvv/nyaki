@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { MasteryByBook } from "@/components/charts/mastery-by-book";
 import { WordAddedTrend } from "@/components/charts/word-added-trend";
-import { MinimalStatsView } from "@/components/minimal-stats";
+import { StatsView } from "@/components/stats-view";
 import { Card, PageHeader } from "@/components/ui";
 import {
   fetchDailyAdded,
@@ -23,7 +23,6 @@ import {
 } from "@/lib/stats";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
-import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
 
@@ -58,7 +57,6 @@ export default function OverviewPage() {
   const [masteryHistory, setMasteryHistory] =
     useState<Record<string, MasteryPoint[]>>();
   const appMode = useAppMode();
-  const siteSkin = useSiteSkin();
 
   // 날짜별 개수는 서버가 센다 — 단어와 빈칸 노트를 함께 세려면 여기서는 셀 수 없다.
   // 이펙트 본문에서 곧바로 setState가 일어나지 않도록 async 블록으로 감싼다
@@ -138,7 +136,8 @@ export default function OverviewPage() {
         reviewed.map((row) => ({
           date: row.date,
           // 예전 서버는 넘긴 횟수를 안 보낸다 — 그때는 카드 수로 둔다.
-          count: reviewMetric === "reviews" ? (row.reviews ?? row.count) : row.count,
+          count:
+            reviewMetric === "reviews" ? (row.reviews ?? row.count) : row.count,
         })),
         REVIEW_DAYS,
       ),
@@ -157,7 +156,7 @@ export default function OverviewPage() {
       REVIEW_DAYS,
     ).at(-1)?.count ?? 0;
   // 앱에서는 카드를 더 둥글게 — 오늘 · 단어장 화면의 타일과 맞춘다.
-  const cardClass = cn("px-5 py-5", appMode && "rounded-3xl border-taupe/70 px-4");
+  const cardClass = cn("px-5 py-5", appMode && "rounded-3xl px-4");
 
   // 차트 셋 — 냐키 · 미니멀 두 모양이 같이 쓴다. 감싸는 틀만 다르다.
   const addedChart = (
@@ -171,7 +170,9 @@ export default function OverviewPage() {
       <WordAddedTrend data={dailyCounts} shapeToggle />
     </>
   );
-  const masteryChart = <MasteryByBook data={mastery} history={masteryHistory} />;
+  const masteryChart = (
+    <MasteryByBook data={mastery} history={masteryHistory} />
+  );
   const reviewedChart = (
     <>
       <Choices
@@ -201,16 +202,20 @@ export default function OverviewPage() {
     </>
   );
 
-  // 미니멀 스킨(브라우저) — 머리 한 줄 · 합계 한 줄 · 차트를 선으로 나눈 배치.
-  if (!appMode && siteSkin === "minimal") {
+  // 브라우저 — 머리 · 숫자 여섯 칸 · 차트 카드. 앱은 아래 모양(폰 화면에 맞춘 한 줄 배치).
+  if (!appMode) {
     return (
-      <MinimalStatsView
+      <StatsView
         loading={loading}
         error={error}
         empty={wordBooks.length === 0}
         figures={[
           { label: "오늘 복습한 카드", value: cardsToday, unit: "장" },
-          { label: `최근 ${REVIEW_DAYS}일 복습`, value: reviewedMonth, unit: "장" },
+          {
+            label: `최근 ${REVIEW_DAYS}일 복습`,
+            value: reviewedMonth,
+            unit: "장",
+          },
           { label: "공부한 날", value: studyDays, unit: "일" },
           { label: "단어장", value: summary.totalBooks, unit: "개" },
           { label: "전체 항목", value: summary.totalItems, unit: "개" },
@@ -232,7 +237,10 @@ export default function OverviewPage() {
           studyDays={studyDays}
         />
       ) : (
-        <PageHeader title="전체 통계" description="모든 단어장을 합친 추이예요." />
+        <PageHeader
+          title="전체 통계"
+          description="모든 단어장을 합친 추이예요."
+        />
       )}
 
       {error ? <p className="mb-6 text-sm text-red-700">{error}</p> : null}
@@ -247,8 +255,16 @@ export default function OverviewPage() {
         <div className={appMode ? "space-y-4" : "space-y-8"}>
           <dl className={cn("grid grid-cols-3", appMode ? "gap-2" : "gap-3")}>
             <StatTile app={appMode} label="단어장" value={summary.totalBooks} />
-            <StatTile app={appMode} label="전체 항목" value={summary.totalItems} />
-            <StatTile app={appMode} label="즐겨찾기" value={summary.bookmarkedCount} />
+            <StatTile
+              app={appMode}
+              label="전체 항목"
+              value={summary.totalItems}
+            />
+            <StatTile
+              app={appMode}
+              label="즐겨찾기"
+              value={summary.bookmarkedCount}
+            />
           </dl>
 
           <Card className={cardClass}>{addedChart}</Card>
@@ -320,14 +336,16 @@ function AppHeader({
   const nyaki = useNyakiImage();
   return (
     <div className="mb-4">
-      <h1 className="text-[22px] font-bold tracking-tight text-ink">통계</h1>
-      <p className="mt-1 text-xs text-ink/45">모든 단어장을 합친 기록이에요.</p>
-      <section className="relative mt-5 overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] dark:bg-[#efd6d6]/15">
+      <h1 className="font-display text-[26px] leading-snug text-ink">통계</h1>
+      <p className="mt-1 text-sm text-ink/55">모든 단어장을 합친 기록이에요.</p>
+      <section className="card-lift relative mt-5 overflow-hidden rounded-3xl border border-ink/10 bg-card">
         <div className="relative z-10 p-5 pr-[40%]">
           <p className="text-xs font-medium text-ink/55">오늘 복습한 카드</p>
-          <p className="mt-1 text-[34px] font-bold leading-none tracking-tight text-ink tabular-nums">
+          <p className="mt-1 font-display text-[40px] leading-none text-ink tabular-nums">
             {reviewedToday}
-            <span className="ml-1 text-base font-semibold">개</span>
+            <span className="ml-1 font-sans text-base font-medium text-ink/60">
+              개
+            </span>
           </p>
           <div className="mt-4 flex gap-5 text-xs text-ink/55">
             <div>
@@ -369,9 +387,9 @@ function StatTile({
   suffix?: string;
 }) {
   return (
-    <Card className={cn("px-4 py-3.5", app && "rounded-2xl border-taupe/70 px-3.5")}>
+    <Card className={cn("px-4 py-3.5", app && "px-3.5")}>
       <dt className="text-xs text-umber/50">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums text-ink">
+      <dd className="mt-1 font-display text-[26px] leading-tight tabular-nums text-ink">
         {value}
         {suffix ?? ""}
       </dd>

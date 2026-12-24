@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 
 import { isActive, navItems } from "@/components/site-header";
 import { useAppMode } from "@/lib/app-mode";
+import { isMarketingPath } from "@/lib/marketing-paths";
 import { cn } from "@/lib/utils";
 
-/** 탭 아이콘 — 흑백 선 그림. 고른 탭만 안을 분홍으로 채운다. */
+/** 탭 아이콘 — 먹색 선 그림. 고른 탭만 안을 형광펜 노랑으로 채운다. */
 const ICONS: Record<string, ReactNode> = {
   "/today": (
     <>
@@ -33,12 +34,6 @@ const ICONS: Record<string, ReactNode> = {
       <rect x="4" y="12" width="4" height="8" rx="1.2" />
       <rect x="10" y="7" width="4" height="13" rx="1.2" />
       <rect x="16" y="4" width="4" height="16" rx="1.2" />
-    </>
-  ),
-  "/downloads": (
-    <>
-      <path d="M5 9.5h14l-1.2 10.5H6.2z" />
-      <path d="M9 9.5V7a3 3 0 0 1 6 0v2.5" fill="none" />
     </>
   ),
   "/shop": (
@@ -69,7 +64,6 @@ const WEB_TABS: Tab[] = navItems.map((item) => ({
     "/word-books": "단어장",
     "/review": "테스트",
     "/word-books/overview": "통계",
-    "/downloads": "다운로드",
     "/shop": "상점",
     "/my": "마이",
   }[item.href],
@@ -105,8 +99,10 @@ export function appTabFor(pathname: string): Tab | undefined {
 export function MobileTabBar() {
   const pathname = usePathname();
   const appMode = useAppMode();
-  // 로그인 화면은 탭 없이 — 어디로도 갈 수 없는 상태다.
+  // 로그인 화면은 탭 없이 — 어디로도 갈 수 없는 상태다. 브라우저의 소개 쪽(/ · 요금제 ·
+  // 맥 앱 · 다운로드)도 탭 없이 — 소개용 머리말이 길을 낸다. 앱에서는 늘 보인다.
   if (pathname === "/login") return null;
+  if (!appMode && isMarketingPath(pathname)) return null;
   const tabs = appMode ? APP_TABS : WEB_TABS;
   const current = tabs.find((tab) =>
     tab.href === "/today"
@@ -117,7 +113,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="주요 메뉴"
-      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-taupe/50 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-cream/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
       <div className="mx-auto flex max-w-lg items-stretch justify-around px-2">
         {tabs.map((tab) => {
@@ -129,7 +125,7 @@ export function MobileTabBar() {
               aria-current={on ? "page" : undefined}
               className={cn(
                 "flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] transition",
-                on ? "font-semibold text-ink" : "text-ink/40",
+                on ? "font-semibold text-ink" : "text-ink/45",
               )}
             >
               <svg
@@ -139,10 +135,7 @@ export function MobileTabBar() {
                 strokeWidth={1.8}
                 strokeLinejoin="round"
                 strokeLinecap="round"
-                className={cn(
-                  "size-6",
-                  on ? "fill-[#efd6d6] dark:fill-[#efd6d6]/30" : "fill-none",
-                )}
+                className={cn("size-6", on ? "fill-highlight" : "fill-none")}
               >
                 {ICONS[tab.href]}
               </svg>

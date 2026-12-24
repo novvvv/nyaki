@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CatHead, NyakiFace } from "@/components/nyaki-face";
+import { isMarketingPath } from "@/lib/marketing-paths";
 import { useNyakiSkin } from "@/lib/nyaki-skin";
-import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 
 /**
@@ -208,12 +209,14 @@ export const TOPICS: Topic[] = [
         question: "요금제는 어떻게 돼요?",
         answer: {
           cat: [
-            "무료 플랜으로 기본 기능을 다 쓸 수 있다냥. 단어장 · 빈칸 노트, 간격 반복 복습, 통계에 카드 사진 100장까지다.",
-            "Pro 플랜은 준비 중이다냥. AI 해설이랑 단어 자동 채우기, 사진 무제한이 들어간다. 아직 결제는 안 되고, 가격이랑 구성은 정식으로 열기 전에 바뀔 수도 있다냥.",
+            "단어장이랑 복습, 통계는 무료로 다 쓸 수 있다냥. 카드 사진도 100장까지 넣을 수 있다.",
+            "AI 해설은 한 번에 티켓 한 장을 쓴다냥. 무료는 출석하면 하루에 한 장 받는다.",
+            "Pro는 월 3,900원에 매달 300장, Pro+는 월 6,900원에 1,000장이다냥. 아직 준비 중이라 결제는 안 된다.",
           ],
           person: [
-            "무료 플랜으로 기본 기능을 모두 쓸 수 있어요. 단어장 · 빈칸 노트, 간격 반복 복습과 통계, 카드 사진 100장까지요.",
-            "Pro 플랜은 준비 중이에요. AI 해설과 단어 자동 채우기, 사진 무제한이 들어가요. 지금은 결제할 수 없고, 가격과 구성은 정식으로 열기 전에 바뀔 수 있어요.",
+            "단어장과 복습, 통계는 무료로 모두 쓸 수 있어요. 카드 사진도 100장까지 넣을 수 있어요.",
+            "AI 해설은 한 번에 티켓 한 장을 써요. 무료는 출석하면 하루에 한 장 받아요.",
+            "Pro는 월 3,900원에 매달 300장, Pro+는 월 6,900원에 1,000장이에요. 아직 준비 중이라 결제는 할 수 없어요.",
           ],
         },
         link: { href: "/pricing", label: "요금제 보기" },
@@ -366,25 +369,19 @@ function RestartIcon() {
 }
 
 /** 오른쪽 아래 버튼 안의 얼굴 — 고양이는 파비콘과 같은 머리, 사람은 얼굴 사진. */
-function LauncherFace({ voice, pink }: { voice: Voice; pink: boolean }) {
+function LauncherFace({ voice }: { voice: Voice }) {
   if (voice === "person") return <NyakiFace className="size-full" />;
   return (
     <CatHead
-      className={cn(
-        "size-9 translate-x-[1px] translate-y-[1px] text-white",
-        pink && "[filter:drop-shadow(0_0_0.6px_rgb(120_70_80/0.9))]",
-      )}
-      eyeClass={
-        pink
-          ? "fill-[#2b2d3a] stroke-[#2b2d3a]"
-          : "fill-neutral-900 stroke-neutral-900 dark:fill-neutral-800 dark:stroke-neutral-800"
-      }
+      className="size-9 translate-x-[1px] translate-y-[1px] text-white"
+      eyeClass="fill-[#1d1c1a] stroke-[#1d1c1a] dark:fill-[#2a2927] dark:stroke-[#2a2927]"
     />
   );
 }
 
 export function NyakiChat() {
-  const skin = useSiteSkin();
+  // 폰 크기에서 아래 탭 바가 있는 화면(소개 쪽 말고)이면 그 위로 띄운다.
+  const tabBar = !isMarketingPath(usePathname());
   const voice: Voice = useNyakiSkin() === "cat" ? "cat" : "person";
   const { name, locked, typing: typingLabel } = VOICES[voice];
 
@@ -495,9 +492,7 @@ export function NyakiChat() {
           },
         ];
 
-  // 폰 크기의 냐키 스킨은 아래 탭 바가 있다 — 그 위로 띄운다.
-  const lift = skin === "nyaki" ? "bottom-20 md:bottom-6" : "bottom-6";
-  const pink = skin === "nyaki" && voice === "cat";
+  const lift = tabBar ? "bottom-20 md:bottom-6" : "bottom-6";
 
   return (
     <div className="nyaki-chat web-only font-sans">
@@ -516,8 +511,8 @@ export function NyakiChat() {
           }}
           style={PANEL_SHADOW}
           className={cn(
-            "nyaki-chat-panel fixed right-4 z-40 flex h-[min(38rem,calc(100dvh-9rem))] w-[min(23.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[28px] bg-[#f2f2f3] text-[14px] leading-relaxed text-neutral-900 outline-none sm:right-6 dark:bg-neutral-900 dark:text-neutral-100",
-            skin === "nyaki" ? "bottom-36 md:bottom-24" : "bottom-24",
+            "nyaki-chat-panel fixed right-4 z-40 flex h-[min(38rem,calc(100dvh-9rem))] w-[min(23.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[28px] bg-[#efede7] text-[14px] leading-relaxed text-ink outline-none sm:right-6 dark:bg-[#1f1f1d]",
+            tabBar ? "bottom-36 md:bottom-24" : "bottom-24",
           )}
         >
           {/* 머리말 — 왼쪽 동그란 닫기, 가운데 이름과 플랜, 오른쪽 처음부터. */}
@@ -527,7 +522,7 @@ export function NyakiChat() {
               onClick={closeChat}
               aria-label="대화 닫기"
               style={ROUND_SHADOW}
-              className="flex size-9 items-center justify-center rounded-full bg-white text-neutral-600 transition-colors hover:text-neutral-900 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:text-white"
+              className="flex size-9 items-center justify-center rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] text-ink/60 transition-colors hover:text-ink"
             >
               <ChevronDown />
             </button>
@@ -538,10 +533,10 @@ export function NyakiChat() {
               <Link
                 href="/pricing"
                 onClick={() => setPhase("closed")}
-                className="mt-0.5 inline-block text-[11px] text-neutral-500 transition-colors hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+                className="mt-0.5 inline-block text-[11px] text-ink/55 transition-colors hover:text-ink"
               >
                 무료 플랜 ·{" "}
-                <span className="underline decoration-neutral-300 underline-offset-2 dark:decoration-neutral-600">
+                <span className="underline decoration-ink/25 underline-offset-2">
                   업그레이드
                 </span>
               </Link>
@@ -552,7 +547,7 @@ export function NyakiChat() {
               aria-label="처음부터 다시"
               title="처음부터 다시"
               style={ROUND_SHADOW}
-              className="flex size-9 items-center justify-center rounded-full bg-white text-neutral-600 transition-colors hover:text-neutral-900 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:text-white"
+              className="flex size-9 items-center justify-center rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] text-ink/60 transition-colors hover:text-ink"
             >
               <RestartIcon />
             </button>
@@ -566,9 +561,9 @@ export function NyakiChat() {
           >
             {/* 맨 위 — 처음 연 시각과 큰 얼굴 */}
             <div className="flex flex-col items-center pb-5 pt-3 text-center">
-              <NyakiFace className="size-16 ring-4 ring-white dark:ring-neutral-800" />
+              <NyakiFace className="size-16 ring-4 ring-[#fcfbf8] dark:ring-[#2c2b29]" />
               {openedAt ? (
-                <p className="mt-2.5 text-[11px] text-neutral-400">
+                <p className="mt-2.5 text-[11px] text-ink/45">
                   {openedLabel(openedAt)}
                 </p>
               ) : null}
@@ -581,13 +576,13 @@ export function NyakiChat() {
                     key={message.id}
                     className="nyaki-chat-pop flex items-start gap-2"
                   >
-                    <NyakiFace className="size-8 ring-2 ring-white dark:ring-neutral-800" />
+                    <NyakiFace className="size-8 ring-2 ring-[#fcfbf8] dark:ring-[#2c2b29]" />
                     <div className="flex min-w-0 max-w-[82%] flex-col items-start gap-1.5">
                       {message.say[voice].map((line, index) => (
                         <p
                           key={line}
                           className={cn(
-                            "rounded-[20px] bg-white px-3.5 py-2 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100",
+                            "rounded-[20px] bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 py-2 text-ink",
                             index === 0 && "rounded-tl-[6px]",
                           )}
                         >
@@ -598,7 +593,7 @@ export function NyakiChat() {
                         <Link
                           href={message.link.href}
                           onClick={() => setPhase("closed")}
-                          className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-neutral-900 px-3.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-neutral-700 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                          className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-medium text-cream transition-colors hover:bg-ink/85"
                         >
                           {message.link.label}
                           <span aria-hidden>→</span>
@@ -609,7 +604,7 @@ export function NyakiChat() {
                 ) : (
                   <p
                     key={message.id}
-                    className="nyaki-chat-pop ml-auto w-fit max-w-[78%] rounded-[20px] rounded-br-[6px] bg-neutral-900 px-3.5 py-2 text-white dark:bg-white dark:text-neutral-900"
+                    className="nyaki-chat-pop ml-auto w-fit max-w-[78%] rounded-[20px] rounded-br-[6px] bg-ink px-3.5 py-2 text-cream"
                   >
                     {message.text}
                   </p>
@@ -617,11 +612,11 @@ export function NyakiChat() {
               )}
               {typing ? (
                 <div className="nyaki-chat-pop flex items-start gap-2">
-                  <NyakiFace className="size-8 ring-2 ring-white dark:ring-neutral-800" />
+                  <NyakiFace className="size-8 ring-2 ring-[#fcfbf8] dark:ring-[#2c2b29]" />
                   <p
                     role="status"
                     aria-label={typingLabel}
-                    className="nyaki-chat-dots flex h-9 items-center gap-1 rounded-[20px] rounded-tl-[6px] bg-white px-3.5 text-neutral-400 dark:bg-neutral-800"
+                    className="nyaki-chat-dots flex h-9 items-center gap-1 rounded-[20px] rounded-tl-[6px] bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 text-ink/40"
                   >
                     <i />
                     <i />
@@ -640,7 +635,7 @@ export function NyakiChat() {
                 type="button"
                 disabled={typing}
                 onClick={() => ask(choice.label, choice.reply, choice.next)}
-                className="rounded-full bg-white px-3.5 py-1.5 text-[13px] text-neutral-800 ring-1 ring-black/[0.08] transition-colors hover:bg-neutral-900 hover:text-white hover:ring-neutral-900 disabled:opacity-40 dark:bg-neutral-800 dark:text-neutral-100 dark:ring-white/10 dark:hover:bg-white dark:hover:text-neutral-900"
+                className="rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 py-1.5 text-[13px] text-ink ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-cream hover:ring-ink disabled:opacity-40 dark:hover:bg-ink"
               >
                 {choice.label}
               </button>
@@ -651,7 +646,7 @@ export function NyakiChat() {
           <div className="px-3.5 pb-3.5">
             <div
               style={ROUND_SHADOW}
-              className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-4 pr-1.5 dark:bg-neutral-800"
+              className="flex items-center gap-2 rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] py-1.5 pl-4 pr-1.5"
             >
               <svg
                 aria-hidden
@@ -661,19 +656,19 @@ export function NyakiChat() {
                 strokeWidth={1.8}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="size-4 shrink-0 text-neutral-400"
+                className="size-4 shrink-0 text-ink/40"
               >
                 <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
                 <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
               </svg>
-              <p className="min-w-0 flex-1 truncate text-[13px] text-neutral-400">
+              <p className="min-w-0 flex-1 truncate text-[13px] text-ink/45">
                 {locked}
               </p>
               <button
                 type="button"
                 disabled
                 aria-label="보내기 — Pro 플랜부터"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-400 dark:bg-neutral-700 dark:text-neutral-500"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink/35"
               >
                 <svg
                   aria-hidden
@@ -700,23 +695,16 @@ export function NyakiChat() {
         aria-label={open ? `${name}와 대화 닫기` : `${name}에게 물어보기`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        style={{
-          ...LAUNCHER_SHADOW,
-          ...(pink
-            ? { backgroundImage: "linear-gradient(#f4dade, #e3aab3)" }
-            : null),
-        }}
+        style={LAUNCHER_SHADOW}
         className={cn(
           "fixed right-4 z-40 flex size-14 items-center justify-center overflow-hidden rounded-full transition-transform duration-200 hover:-translate-y-0.5 active:scale-95 sm:right-6",
           voice === "person"
             ? "bg-white ring-1 ring-black/10 dark:ring-white/15"
-            : pink
-              ? "ring-1 ring-black/5"
-              : "bg-neutral-900 ring-1 ring-black/5 dark:bg-neutral-800 dark:ring-white/15",
+            : "bg-[#1d1c1a] ring-1 ring-black/5 dark:bg-[#2a2927] dark:ring-white/15",
           lift,
         )}
       >
-        <LauncherFace voice={voice} pink={pink} />
+        <LauncherFace voice={voice} />
       </button>
     </div>
   );

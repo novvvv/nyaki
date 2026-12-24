@@ -23,10 +23,12 @@ function LandingScreen({
         alt="Nyaki"
         width={1792}
         height={2400}
-        className="block h-auto w-[min(320px,72vw)]"
+        className="block h-auto w-[min(260px,62vw)]"
       />
 
-      {message ? <p className="mt-8 text-sm text-ink/40">{message}</p> : null}
+      {message ? (
+        <p className="mt-8 text-[15px] text-ink/55">{message}</p>
+      ) : null}
       {children ? <div className="mt-8">{children}</div> : null}
 
       {/* <PricingSection /> 플랜 섹션 일단 주석처리 */}
@@ -39,8 +41,13 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
   // 약관 · 방침은 가입 전에 읽을 수 있어야 한다.
   if (pathname === "/terms" || pathname === "/privacy") return true;
-  // 요금제는 가입 전에 보고 고른다. 맥 앱 소개 · 쓰는 법도 내려받기 전에 본다.
-  if (pathname === "/pricing" || pathname === "/mac") return true;
+  // 요금제는 가입 전에 보고 고른다. 맥 앱 소개 · 쓰는 법, 앱 설치 안내도 내려받기 전에 본다.
+  if (
+    pathname === "/pricing" ||
+    pathname === "/mac" ||
+    pathname === "/download"
+  )
+    return true;
   return pathname === "/downloads" || /^\/downloads\/[^/]+$/.test(pathname);
 }
 
@@ -73,9 +80,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             있어야 하는 화면이 있다. 이 갈래는 로그인 확인이 끝난 뒤(브라우저)에만 그린다. */}
         <Link
           href={`/login?next=${encodeURIComponent(pathname + window.location.search)}`}
-          className="text-sm text-ink/40 transition hover:text-ink/70"
+          className="inline-flex h-11 items-center rounded-full bg-ink px-6 text-[15px] font-medium text-cream transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.98]"
         >
-          로그인
+          로그인하고 이어서 보기
         </Link>
       </LandingScreen>
     );

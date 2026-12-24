@@ -1,62 +1,49 @@
 import Link from "next/link";
 
+import { AppLogo } from "@/components/site-header";
+
 const links = [
-  { href: "/word-books", label: "내 단어장" },
-  {
-    href: "https://blog.naver.com/doidev",
-    label: "블로그",
-    external: true,
-  },
   { href: "/pricing", label: "요금제" },
+  { href: "/download", label: "앱 다운로드" },
   { href: "/mac", label: "맥 앱" },
+  { href: "https://blog.naver.com/doidev", label: "블로그" },
   { href: "/terms", label: "이용약관" },
   { href: "/privacy", label: "개인정보처리방침" },
 ] as const;
 
+/** 바닥글(로그인한 뒤의 화면) — 한 줄. 로고 · 링크 · 연도. 소개 페이지 바닥글을 줄인 모양. */
 export function Footer() {
   return (
-    // nyaki-band — 다크에서도 어두운 띠로 둔다(globals.css)
-    <footer className="nyaki-band w-full bg-ink text-cream">
-      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-16 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="font-serif text-2xl font-bold">Nyaki</p>
-          <p className="mt-2 max-w-xs text-sm text-cream/60">
-            Nyaki 웹 단어 편집기
-          </p>
-        </div>
-
-        <div>
-          <p className="text-sm text-cream/60">바로가기</p>
-          <ul className="mt-3 space-y-2">
-            {links.map((link) =>
-              "external" in link && link.external ? (
-                <li key={link.href}>
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-cream/80 transition-colors hover:text-cream"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ) : (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-sm text-cream/80 transition-colors hover:text-cream"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ),
-            )}
-          </ul>
-        </div>
-      </div>
-
-      <div className="border-t border-cream/10 px-6 py-5 text-center text-xs text-cream/60">
-        © {new Date().getFullYear()}
+    <footer className="border-t border-ink/10">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-4 px-5 py-8 text-[13px] text-ink/55 sm:px-6">
+        <AppLogo href="/dashboard" small />
+        <nav
+          aria-label="바닥 메뉴"
+          className="flex flex-wrap gap-x-5 gap-y-1.5"
+        >
+          {links.map((link) =>
+            link.href.startsWith("http") ? (
+              <a
+                key={link.href}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-ink"
+              >
+                {link.label}
+              </a>
+            ) : (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="transition-colors hover:text-ink"
+              >
+                {link.label}
+              </Link>
+            ),
+          )}
+        </nav>
+        <span className="sm:ml-auto">© {new Date().getFullYear()} Nyaki</span>
       </div>
     </footer>
   );

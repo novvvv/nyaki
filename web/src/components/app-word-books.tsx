@@ -38,10 +38,7 @@ function FolderIcon({ open }: { open: boolean }) {
     <svg
       viewBox="0 0 24 24"
       aria-hidden
-      className={cn(
-        "size-5 shrink-0",
-        open ? "fill-[#efd6d6] dark:fill-[#efd6d6]/30" : "fill-none",
-      )}
+      className={cn("size-5 shrink-0", open ? "fill-highlight" : "fill-none")}
       stroke="currentColor"
       strokeWidth={1.8}
       strokeLinejoin="round"
@@ -93,10 +90,10 @@ export function AppWordBooks() {
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 pb-10 pt-5 break-keep">
       <header className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-ink">
+          <h1 className="font-display text-[26px] leading-snug text-ink">
             내 단어장
           </h1>
-          <p className="mt-1 text-xs text-ink/45 tabular-nums">
+          <p className="mt-1 text-[13px] text-ink/50 tabular-nums">
             단어장 {wordBooks.length}개 · 항목 {totalItems}개
             {totalDue > 0 ? ` · 복습 ${totalDue}` : ""}
           </p>

@@ -6,9 +6,10 @@ import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { appTabFor, isAppTabRoot } from "@/components/mobile-tab-bar";
-import { NyakiFace } from "@/components/nyaki-face";
+import { AppLogo } from "@/components/site-header";
 import { fetchDueCounts } from "@/lib/api-client";
 import { useAppMode } from "@/lib/app-mode";
+import { cn } from "@/lib/utils";
 
 /** 오늘 복습할 카드 수. 화면을 옮길 때마다 다시 센다(서버는 COUNT만 한다). */
 function useDueTotal(): number | null {
@@ -39,7 +40,8 @@ function useDueTotal(): number | null {
 }
 
 /**
- * 앱 모드의 위 바 — 탭 첫 화면이면 냐키, 안쪽 화면이면 뒤로 가기. 오른쪽에 오늘 복습 수.
+ * 앱 모드의 위 바 — 탭 첫 화면이면 냐키 로고, 안쪽 화면이면 뒤로 가기. 오른쪽에 오늘 복습 수
+ * (남았으면 형광펜 알약).
  * 오늘 화면은 자기 인사말 머리가 있어서 이 바를 쓰지 않는다.
  */
 export function AppTopBar() {
@@ -53,7 +55,7 @@ export function AppTopBar() {
   const nested = !isAppTabRoot(pathname);
 
   return (
-    <header className="app-only sticky top-0 z-20 border-b border-taupe/40 bg-cream/95 backdrop-blur">
+    <header className="app-only sticky top-0 z-20 border-b border-ink/10 bg-cream/90 backdrop-blur-md">
       <div className="flex h-14 items-center gap-2 px-4">
         {nested ? (
           <button
@@ -81,28 +83,28 @@ export function AppTopBar() {
             </svg>
           </button>
         ) : (
-          <Link href="/today" aria-label="오늘" className="shrink-0">
-            <NyakiFace className="size-8 ring-1 ring-ink/10" />
-          </Link>
+          <AppLogo href="/today" small />
         )}
 
         {/* 화면 제목은 본문 머리(PageHeader)가 크게 보여 준다 — 여기서 또 쓰지 않는다. */}
-        <p className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight text-ink">
-          {nested ? "" : "Nyaki"}
-        </p>
+        <span className="flex-1" />
 
         {due !== null ? (
           <Link
             href="/review"
-            className="flex shrink-0 items-center gap-1.5 rounded-full border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink transition hover:border-ink/40"
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink transition",
+              due > 0
+                ? "bg-highlight hover:bg-highlight/70"
+                : "border border-ink/15 hover:border-ink/40",
+            )}
           >
             <span
               aria-hidden
-              className={
-                due > 0
-                  ? "size-2 rounded-full bg-[#e3a9a9]"
-                  : "size-2 rounded-full bg-ink/20"
-              }
+              className={cn(
+                "size-1.5 rounded-full",
+                due > 0 ? "bg-ink" : "bg-ink/25",
+              )}
             />
             {due > 0 ? `복습 ${due}` : "복습 끝"}
           </Link>

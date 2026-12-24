@@ -129,26 +129,8 @@ function Hero({ start }: { start: Start }) {
   );
 }
 
-const SKIN_SHOTS = [
-  {
-    id: "minimal",
-    label: "미니멀",
-    src: "/screens/dashboard-minimal.webp",
-    alt: "냐키 대시보드, 미니멀 모습. 오늘 복습할 카드 11장과 장기 기억 · 외운 카드 · 단어 추가 그래프",
-  },
-  {
-    id: "nyaki",
-    label: "냐키",
-    src: "/screens/dashboard-nyaki.webp",
-    alt: "냐키 대시보드, 냐키 모습. 오늘 복습 11장, 이번 주 기록, 내 단어장과 그래프",
-  },
-] as const;
-
-type SkinShotId = (typeof SKIN_SHOTS)[number]["id"];
-
-/** 대시보드 실제 화면 — 아래 단추로 화면 모습(미니멀 · 냐키)을 바꿔 본다. 창 위에는 냐키가 엎드려 있다. */
+/** 대시보드 실제 화면. 창 위에는 냐키가 엎드려 있다. */
 function HeroShot() {
-  const [skin, setSkin] = useState<SkinShotId>("minimal");
   return (
     <div
       className="land-rise relative mx-auto mt-24 max-w-[1080px] px-5 sm:mt-32 sm:px-6"
@@ -170,53 +152,16 @@ function HeroShot() {
           <CatPic pose="loaf" className="-mb-px" />
         </div>
         <BrowserFrame url="nyaki.kr/dashboard">
-          <div className="grid">
-            {SKIN_SHOTS.map((shot, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={shot.id}
-                src={shot.src}
-                alt={shot.id === skin ? shot.alt : ""}
-                aria-hidden={shot.id !== skin}
-                width={2400}
-                height={1500}
-                loading={index === 0 ? "eager" : "lazy"}
-                decoding="async"
-                className={cn(
-                  "col-start-1 row-start-1 block h-auto w-full transition-opacity duration-500",
-                  shot.id === skin ? "opacity-100" : "opacity-0",
-                )}
-              />
-            ))}
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/screens/dashboard.webp"
+            alt="냐키 대시보드. 오늘 복습할 카드 11장과 테스트 시작 단추, 요일마다 복습한 장수를 적은 이번 주 기록"
+            width={2400}
+            height={1500}
+            decoding="async"
+            className="block h-auto w-full"
+          />
         </BrowserFrame>
-      </div>
-      <div className="mt-6 flex flex-col items-center gap-2.5">
-        <div
-          role="group"
-          aria-label="화면 모습"
-          className="inline-flex rounded-full border border-[var(--mk-line)] bg-[var(--mk-card)] p-1"
-        >
-          {SKIN_SHOTS.map((shot) => (
-            <button
-              key={shot.id}
-              type="button"
-              aria-pressed={shot.id === skin}
-              onClick={() => setSkin(shot.id)}
-              className={cn(
-                "rounded-full px-4 py-1.5 text-[14px] transition-colors",
-                shot.id === skin
-                  ? "bg-[var(--mk-ink)] text-[var(--mk-bg)]"
-                  : "text-[var(--mk-sub)] hover:text-[var(--mk-ink)]",
-              )}
-            >
-              {shot.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-[13px] text-[var(--mk-faint)]">
-          화면 모습은 두 가지예요. 언제든 바꿀 수 있어요.
-        </p>
       </div>
     </div>
   );
@@ -259,9 +204,9 @@ const HOW = [
     shot: {
       src: "/screens/graphs.webp",
       url: "nyaki.kr/dashboard",
-      width: 2360,
-      height: 1140,
-      alt: "대시보드에서 그래프 고르기를 누른 모습. 장기 기억 · 외운 카드 · 단어 추가 그래프와, 더 넣을 수 있는 그래프 목록",
+      width: 1521,
+      height: 888,
+      alt: "대시보드의 그래프 칸. 장기 기억 34장까지 오른 선 그래프와 하루마다 추가한 단어 막대그래프가 있고, 위에 그래프 고르기 단추가 있다",
     },
   },
 ] as const;

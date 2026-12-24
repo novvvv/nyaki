@@ -14,9 +14,9 @@ import type { DailyCount } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 
 import {
-  APP_PINK,
-  APP_PINK_DEEP,
-  APP_PINK_SOFT,
+  APP_AREA,
+  APP_BAR,
+  APP_BAR_DIM,
   ChartToggle,
   topRoundedBar,
 } from "./chart-theme";
@@ -33,7 +33,8 @@ function niceCeil(value: number): number {
   if (value <= 1) return 1;
   const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
   const normalized = value / magnitude;
-  const step = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  const step =
+    normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
   return step * magnitude;
 }
 
@@ -117,7 +118,10 @@ export function WordAddedTrend({
     if (data.length === 0 || plotWidth <= 0) return [];
     const band = plotWidth / data.length;
     // 칸 사이를 조금 띄우되, 기간이 길어 칸이 좁아지면 띄우기를 포기한다.
-    const barWidth = Math.max(1.5, Math.min(band - Math.max(1, band * 0.3), 22));
+    const barWidth = Math.max(
+      1.5,
+      Math.min(band - Math.max(1, band * 0.3), 22),
+    );
     return data.map((d, i) => {
       const bandX = PAD_LEFT + i * band;
       const height = (d.count / maxValue) * plotHeight;
@@ -199,12 +203,17 @@ export function WordAddedTrend({
             <thead className="sticky top-0 bg-card">
               <tr className="border-b border-taupe/25 text-umber/50">
                 <th className="px-3 py-2 font-medium">날짜</th>
-                <th className="px-3 py-2 text-right font-medium">{valueLabel}</th>
+                <th className="px-3 py-2 text-right font-medium">
+                  {valueLabel}
+                </th>
               </tr>
             </thead>
             <tbody>
               {[...data].reverse().map((d) => (
-                <tr key={d.date} className="border-b border-taupe/10 last:border-0">
+                <tr
+                  key={d.date}
+                  className="border-b border-taupe/10 last:border-0"
+                >
                   <td className="px-3 py-1.5 text-ink/80">{d.date}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums text-ink">
                     {d.count}
@@ -276,8 +285,16 @@ export function WordAddedTrend({
                 {app ? (
                   <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={APP_PINK} stopOpacity={0.95} />
-                      <stop offset="100%" stopColor={APP_PINK} stopOpacity={0} />
+                      <stop
+                        offset="0%"
+                        stopColor={APP_AREA}
+                        stopOpacity={0.95}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={APP_AREA}
+                        stopOpacity={0}
+                      />
                     </linearGradient>
                   </defs>
                 ) : null}
@@ -292,7 +309,7 @@ export function WordAddedTrend({
                   <path
                     d={line}
                     fill="none"
-                    stroke={app ? APP_PINK_DEEP : "var(--nyaki-ink)"}
+                    stroke="var(--nyaki-ink)"
                     strokeOpacity={app ? 1 : 0.82}
                     strokeWidth={app ? 2.25 : 1.75}
                     strokeLinecap="round"
@@ -302,7 +319,13 @@ export function WordAddedTrend({
                 {dot ? (
                   app ? (
                     <g>
-                      <circle cx={dot.center} cy={dot.y} r={8} fill={APP_PINK} fillOpacity={0.7} />
+                      <circle
+                        cx={dot.center}
+                        cy={dot.y}
+                        r={8}
+                        fill={APP_AREA}
+                        fillOpacity={0.7}
+                      />
                       <circle
                         cx={dot.center}
                         cy={dot.y}
@@ -325,45 +348,52 @@ export function WordAddedTrend({
             ) : null}
 
             {/* 막대 — 값이 0인 날은 아무것도 그리지 않는다 */}
-            {shape === "curve" ? null : bars.map((bar, i) =>
-              bar.count === 0 ? null : app ? (
-                // 앱 — 위만 둥근 분홍 막대. 오늘(강조할 때) · 가리킨 날만 검정.
-                <path
-                  key={bar.date}
-                  d={topRoundedBar(bar.x, bar.y, bar.width, Math.max(bar.height, 2))}
-                  fill={
-                    hoverIndex !== null
-                      ? hoverIndex === i
-                        ? "var(--nyaki-ink)"
-                        : APP_PINK_SOFT
-                      : highlightLast && i === bars.length - 1
-                        ? "var(--nyaki-ink)"
-                        : APP_PINK_DEEP
-                  }
-                  className="transition-[fill] duration-150"
-                />
-              ) : (
-                <rect
-                  key={bar.date}
-                  x={bar.x}
-                  y={bar.y}
-                  width={bar.width}
-                  height={Math.max(bar.height, 1.5)}
-                  rx={Math.min(bar.width / 2, 2)}
-                  fill="var(--nyaki-ink)"
-                  fillOpacity={
-                    hoverIndex !== null
-                      ? hoverIndex === i
-                        ? 0.82
-                        : 0.22
-                      : highlightLast && i !== bars.length - 1
-                        ? 0.4
-                        : 0.82
-                  }
-                  className="transition-[fill-opacity] duration-150"
-                />
-              ),
-            )}
+            {shape === "curve"
+              ? null
+              : bars.map((bar, i) =>
+                  bar.count === 0 ? null : app ? (
+                    // 앱 — 위만 둥근 회색 막대. 오늘(강조할 때) · 가리킨 날만 먹색.
+                    <path
+                      key={bar.date}
+                      d={topRoundedBar(
+                        bar.x,
+                        bar.y,
+                        bar.width,
+                        Math.max(bar.height, 2),
+                      )}
+                      fill={
+                        hoverIndex !== null
+                          ? hoverIndex === i
+                            ? "var(--nyaki-ink)"
+                            : APP_BAR_DIM
+                          : highlightLast && i === bars.length - 1
+                            ? "var(--nyaki-ink)"
+                            : APP_BAR
+                      }
+                      className="transition-[fill] duration-150"
+                    />
+                  ) : (
+                    <rect
+                      key={bar.date}
+                      x={bar.x}
+                      y={bar.y}
+                      width={bar.width}
+                      height={Math.max(bar.height, 1.5)}
+                      rx={Math.min(bar.width / 2, 2)}
+                      fill="var(--nyaki-ink)"
+                      fillOpacity={
+                        hoverIndex !== null
+                          ? hoverIndex === i
+                            ? 0.82
+                            : 0.22
+                          : highlightLast && i !== bars.length - 1
+                            ? 0.4
+                            : 0.82
+                      }
+                      className="transition-[fill-opacity] duration-150"
+                    />
+                  ),
+                )}
 
             {/* 히트 영역 — 날짜 칸마다 하나. 좌표를 환산하지 않으니 어긋날 일이 없다. */}
             {bars.map((bar, i) => (
@@ -386,7 +416,8 @@ export function WordAddedTrend({
               className={cn(
                 "pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md border border-taupe/30 bg-card px-2.5 py-1.5 text-xs shadow-sm",
                 // 앱 — 검정 말풍선
-                app && "rounded-xl border-transparent bg-ink [&_div]:text-cream [&_div+div]:text-cream/60",
+                app &&
+                  "rounded-xl border-transparent bg-ink [&_div]:text-cream [&_div+div]:text-cream/60",
               )}
               style={{
                 // 가장자리 날짜에서 툴팁이 카드 밖으로 잘리지 않게 붙잡는다.

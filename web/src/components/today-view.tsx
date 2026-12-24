@@ -68,7 +68,7 @@ function WeekStrip({ week }: { week: WeekDay[] }) {
                 day.isFuture
                   ? "border border-dashed border-ink/15 text-ink/30"
                   : day.reviews > 0
-                    ? "border border-ink/80 bg-[#efd6d6] font-semibold text-ink dark:bg-[#efd6d6]/30"
+                    ? "bg-highlight font-semibold text-ink"
                     : "border border-ink/15 text-ink/60",
                 day.isToday &&
                   "ring-2 ring-ink ring-offset-2 ring-offset-cream",
@@ -101,19 +101,21 @@ function WeekStrip({ week }: { week: WeekDay[] }) {
   );
 }
 
-/** 오늘 할 일 — 분홍 카드에 냐키가 서 있다. 다 하면 웃는 냐키로 바뀐다. */
+/** 오늘 할 일 — 카드에 냐키가 서 있다. 다 하면 웃는 냐키로 바뀐다. */
 function DueCard({ due }: { due: number | null }) {
   const done = due === 0;
   const nyaki = useNyakiImage();
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-ink/80 bg-[#f7e9e9] dark:bg-[#efd6d6]/15">
+    <section className="card-lift relative overflow-hidden rounded-3xl border border-ink/10 bg-card">
       <div className="relative z-10 flex min-h-[188px] flex-col justify-between p-5 pr-[44%]">
         <div>
           <p className="text-sm text-ink/75">오늘 복습</p>
-          <p className="mt-2 text-4xl font-bold leading-none tracking-tight text-ink tabular-nums">
+          <p className="mt-2 font-display text-5xl leading-none text-ink tabular-nums">
             {due === null ? "–" : done ? "끝!" : due}
             {due !== null && !done ? (
-              <span className="ml-1 text-base font-semibold">장</span>
+              <span className="ml-1 font-sans text-base font-medium text-ink/60">
+                장
+              </span>
             ) : null}
           </p>
           <p className="mt-3 text-balance text-sm leading-relaxed text-ink/75">
@@ -166,10 +168,10 @@ function StreakTile({
   onCheckIn: () => void;
 }) {
   return (
-    <section className="flex items-center gap-3 rounded-2xl border border-taupe/70 p-4">
+    <section className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-card p-4">
       <span
         aria-hidden
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-[#efd6d6] text-ink dark:bg-[#efd6d6]/30"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink"
       >
         <svg
           viewBox="0 0 24 24"
@@ -200,7 +202,7 @@ function StreakTile({
         className={cn(
           "h-8 shrink-0 rounded-full px-4 text-xs font-semibold transition-colors",
           checkedIn
-            ? "border border-taupe text-ink/60"
+            ? "border border-ink/15 text-ink/60"
             : "bg-ink text-cream hover:bg-ink/85 disabled:opacity-60",
         )}
       >
@@ -215,7 +217,7 @@ export function BookTile({ book }: { book: TodayBook }) {
   return (
     <Link
       href={`/word-books/${book.id}`}
-      className="flex min-h-[124px] flex-col rounded-2xl border border-taupe/70 p-4 transition-colors hover:border-ink/40"
+      className="flex min-h-[124px] flex-col rounded-2xl border border-ink/10 bg-card p-4 transition-colors hover:border-ink/30"
     >
       <div className="flex items-start justify-between gap-2">
         <svg
@@ -231,7 +233,7 @@ export function BookTile({ book }: { book: TodayBook }) {
           <path d="M5 17a3 3 0 0 1 3-3h11" />
         </svg>
         {book.due > 0 ? (
-          <span className="rounded-full bg-[#efd6d6] px-2 py-0.5 text-xs font-semibold text-ink tabular-nums dark:bg-[#efd6d6]/30">
+          <span className="rounded-full bg-highlight px-2 py-0.5 text-xs font-semibold text-ink tabular-nums">
             복습 {book.due}
           </span>
         ) : null}
@@ -264,7 +266,7 @@ function SectionTitle({
 }) {
   return (
     <div className="mb-3 flex items-baseline justify-between">
-      <h2 className="text-base font-semibold text-ink">{children}</h2>
+      <h2 className="font-display text-[19px] text-ink">{children}</h2>
       {href ? (
         <Link
           href={href}
@@ -297,7 +299,7 @@ export function TodayView({
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-ink/60">{dateLabel}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-[-0.01em] text-ink">
+          <h1 className="mt-1 font-display text-[28px] leading-snug text-ink">
             안녕하세요!
           </h1>
         </div>
@@ -337,7 +339,6 @@ export function TodayView({
           </Link>
         )}
       </section>
-
     </main>
   );
 }

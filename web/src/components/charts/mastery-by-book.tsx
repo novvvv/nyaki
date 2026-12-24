@@ -17,11 +17,7 @@ import { useAppMode } from "@/lib/app-mode";
 import type { MasteryRow } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 
-import {
-  APP_LINE_COLORS,
-  APP_PINK,
-  ChartToggle,
-} from "./chart-theme";
+import { APP_AREA, APP_LINE_COLORS, ChartToggle } from "./chart-theme";
 import { smoothPath } from "./smooth-path";
 
 // 단어장별 암기율. 두 가지로 본다.
@@ -41,7 +37,6 @@ const DEFAULT_COUNT = 3;
 const MAX_SHOWN = 5;
 
 const STORAGE_KEY = "nyaki.stats.masteryBooks";
-
 
 /**
  * 고른 단어장 · 그룹 id(고른 순서). 고른 적이 없으면 null — 빈 배열(전부
@@ -410,18 +405,14 @@ function Choice({
  * 많은 단어장을 끝으로 잡는다 — 옅은 막대가 전체 카드, 진한 막대가 암기 카드다.
  */
 function BarView({ rows, measure }: { rows: MasteryRow[]; measure: Measure }) {
-  // 앱 — 분홍 막대(옅은 바탕 위 진한 분홍). 웹은 흑백 그대로.
+  // 막대 색은 웹 · 앱 같다(먹색). 앱은 손가락으로 보기 좋게 조금 두껍다.
   const app = useAppMode();
-  const fill = app
-    ? "bg-[linear-gradient(90deg,#f0d3d3,#e2a7a7)]"
-    : "bg-chart-1/85";
-  const track = app ? "bg-[#f6e7e7] dark:bg-[#efd6d6]/15" : "bg-taupe/30";
+  const fill = "bg-chart-1/85";
+  const track = "bg-taupe/30";
   const counted = rows.map((row) => ({ row, ...cardCounts(row.stages) }));
   const maxCards = Math.max(1, ...counted.map((item) => item.cards));
   const list =
-    measure === "count"
-      ? [...counted].sort((a, b) => b.ok - a.ok)
-      : counted;
+    measure === "count" ? [...counted].sort((a, b) => b.ok - a.ok) : counted;
 
   return (
     <ul className="mt-5 space-y-5" aria-label="단어장별 암기율 비교">
@@ -445,7 +436,12 @@ function BarView({ rows, measure }: { rows: MasteryRow[]; measure: Measure }) {
             ) : null}
           </span>
           {measure === "count" ? (
-            <div className={cn("relative min-w-0 flex-1", app ? "h-3" : "h-[10px]")}>
+            <div
+              className={cn(
+                "relative min-w-0 flex-1",
+                app ? "h-3" : "h-[10px]",
+              )}
+            >
               <div
                 className={cn("absolute inset-y-0 left-0 rounded-full", track)}
                 style={{ width: `${(cards / maxCards) * 100}%` }}
@@ -587,7 +583,9 @@ function CurveView({ lines }: { lines?: CurveLine[] }) {
   }
 
   // x축 — 보이는 선들이 가진 날짜를 모두 모은다. 늦게 만든 단어장은 중간부터 그린다.
-  const dates = [...new Set(drawn.flatMap((line) => line.points.map((p) => p.date)))].sort();
+  const dates = [
+    ...new Set(drawn.flatMap((line) => line.points.map((p) => p.date))),
+  ].sort();
   const xIndex = new Map(dates.map((date, i) => [date, i]));
 
   const plotWidth = Math.max(0, width - PAD_LEFT - PAD_RIGHT);
@@ -601,7 +599,9 @@ function CurveView({ lines }: { lines?: CurveLine[] }) {
   const yAt = (percent: number) => baseY - (percent / 100) * plotHeight;
 
   // x축 라벨 — 처음 · 가운데 · 끝(오늘).
-  const labelIndexes = [...new Set([0, Math.floor((dates.length - 1) / 2), dates.length - 1])];
+  const labelIndexes = [
+    ...new Set([0, Math.floor((dates.length - 1) / 2), dates.length - 1]),
+  ];
 
   return (
     <div className="mt-5">
@@ -668,7 +668,7 @@ function CurveView({ lines }: { lines?: CurveLine[] }) {
                 const last = points.at(-1)!;
                 const opacity =
                   LINE_OPACITY[index % LINE_OPACITY.length] ?? LINE_OPACITY[0];
-                // 앱 — 진하기 대신 검정 · 분홍 · 회색. 첫 선 아래만 분홍 면을 깐다.
+                // 앱 — 진하기 대신 먹 · 진회색 · 회색. 첫 선 아래만 옅은 면을 깐다.
                 const color = app
                   ? APP_LINE_COLORS[index % APP_LINE_COLORS.length]!
                   : "var(--nyaki-ink)";
@@ -681,7 +681,7 @@ function CurveView({ lines }: { lines?: CurveLine[] }) {
                     {app && index === 0 && points.length > 1 ? (
                       <path
                         d={`${smoothPath(points)} L${last.x},${baseY} L${points[0]!.x},${baseY} Z`}
-                        fill={APP_PINK}
+                        fill={APP_AREA}
                         fillOpacity={0.45}
                       />
                     ) : null}

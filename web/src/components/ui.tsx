@@ -14,7 +14,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "ui-card rounded-lg border border-taupe/60 px-4 py-3.5",
+        "ui-card rounded-2xl border border-ink/10 bg-card px-5 py-4",
         className,
       )}
       {...props}
@@ -33,7 +33,7 @@ export function PrimaryButton({
     <button
       type="button"
       className={cn(
-        "ui-btn-primary inline-flex items-center justify-center rounded-lg bg-ink px-3.5 py-2 text-sm font-medium text-cream transition hover:bg-umber disabled:cursor-not-allowed disabled:opacity-45",
+        "ui-btn-primary inline-flex items-center justify-center rounded-full bg-ink px-4 py-2 text-sm font-medium text-cream transition hover:bg-ink/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
         className,
       )}
       {...props}
@@ -56,7 +56,7 @@ export function PrimaryLink({
     <Link
       href={href}
       className={cn(
-        "ui-btn-primary inline-flex items-center justify-center rounded-lg bg-ink px-3.5 py-2 text-sm font-medium text-cream transition hover:bg-umber",
+        "ui-btn-primary inline-flex items-center justify-center rounded-full bg-ink px-4 py-2 text-sm font-medium text-cream transition hover:bg-ink/85 active:scale-[0.98]",
         className,
       )}
     >
@@ -74,7 +74,7 @@ export function GhostButton({
     <button
       type="button"
       className={cn(
-        "ui-btn-ghost inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium text-umber/70 transition hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-45",
+        "ui-btn-ghost inline-flex items-center justify-center rounded-full px-3.5 py-2 text-sm font-medium text-ink/65 transition hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
@@ -93,7 +93,7 @@ export function SubtleButton({
     <button
       type="button"
       className={cn(
-        "ui-btn-subtle inline-flex items-center justify-center rounded-lg border border-taupe/40 bg-transparent px-3 py-2 text-sm text-umber/65 transition hover:border-taupe/70 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40",
+        "ui-btn-subtle inline-flex items-center justify-center rounded-full border border-ink/15 bg-transparent px-3.5 py-2 text-sm text-ink/70 transition hover:border-ink/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40",
         className,
       )}
       {...props}
@@ -105,7 +105,7 @@ export function SubtleButton({
 
 export function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <label className="ui-label mb-1.5 block text-xs font-medium text-umber/55">
+    <label className="ui-label mb-1.5 block text-[13px] font-medium text-ink/60">
       {children}
     </label>
   );
@@ -118,7 +118,7 @@ export function TextInput({
   return (
     <input
       className={cn(
-        "ui-input w-full rounded-lg border border-taupe/45 bg-cream px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-ink/25 focus:ring-2 focus:ring-taupe/35",
+        "ui-input w-full rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-ink/40 focus:ring-4 focus:ring-ink/5",
         className,
       )}
       {...props}
@@ -137,7 +137,7 @@ export function TextArea({
     <textarea
       rows={rows}
       className={cn(
-        "ui-input w-full resize-y rounded-lg border border-taupe/45 bg-cream px-3 py-2 text-sm text-ink outline-none transition placeholder:text-ink/30 focus:border-ink/25 focus:ring-2 focus:ring-taupe/35",
+        "ui-input w-full resize-y rounded-xl border border-ink/15 bg-card px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-ink/40 focus:ring-4 focus:ring-ink/5",
         className,
       )}
       {...props}
@@ -147,7 +147,7 @@ export function TextArea({
 
 export function Badge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="ui-badge inline-flex rounded-md border border-taupe/40 bg-subtle/70 px-2 py-0.5 text-xs font-medium text-umber/70">
+    <span className="ui-badge inline-flex rounded-full bg-ink/[0.06] px-2.5 py-0.5 text-xs font-medium text-ink/65">
       {children}
     </span>
   );
@@ -165,11 +165,11 @@ export function PageHeader({
   return (
     <div className="ui-page-header mb-10 flex items-start justify-between gap-6 app:mb-6">
       <div className="min-w-0">
-        <h1 className="ui-page-title truncate text-[22px] font-semibold tracking-tight text-ink">
+        <h1 className="ui-page-title truncate font-display text-[28px] leading-snug text-ink app:text-[24px]">
           {title}
         </h1>
         {description ? (
-          <p className="ui-page-desc mt-1.5 text-sm text-umber/55">
+          <p className="ui-page-desc mt-1.5 text-[15px] text-ink/60">
             {description}
           </p>
         ) : null}

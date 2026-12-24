@@ -84,11 +84,11 @@ function LoginScreen() {
           className="block h-auto w-[min(200px,52vw)] shrink-0 sm:w-[260px]"
         />
 
-        <div className="w-full max-w-sm rounded-2xl border border-taupe/40 bg-card px-6 py-8 text-left sm:px-8">
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
+        <div className="card-lift w-full max-w-sm rounded-[28px] border border-ink/10 bg-card px-6 py-8 text-left sm:px-8">
+          <h1 className="font-display text-[28px] leading-snug text-ink">
             냐키 시작하기
           </h1>
-          <p className="mt-1.5 text-sm text-ink/55">
+          <p className="mt-1.5 text-[15px] text-ink/60">
             로그인하면 내 단어장과 복습 기록이 저장돼요.
           </p>
 
@@ -106,7 +106,7 @@ function LoginScreen() {
               type="button"
               disabled={signingIn}
               onClick={() => void handleSignIn()}
-              className="mt-7 flex w-full items-center justify-center gap-2.5 rounded-lg border border-taupe/60 bg-white px-5 py-3 text-sm font-medium text-neutral-800 shadow-sm transition hover:border-taupe hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-45"
+              className="mt-7 flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#1d1c1a]/15 bg-white px-5 text-[15px] font-medium text-[#1d1c1a] shadow-sm transition hover:border-[#1d1c1a]/30 hover:bg-[#fafafa] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <GoogleMark />
               {signingIn ? "로그인 중…" : "Google로 계속하기"}
@@ -123,7 +123,7 @@ function LoginScreen() {
             비밀번호는 받지 않아요. Google 계정으로 본인 확인만 하고, 단어장과
             복습 기록 외의 정보는 저장하지 않아요.
           </p>
-          <p className="mt-3 border-t border-taupe/30 pt-3 text-xs leading-relaxed text-ink/45">
+          <p className="mt-3 border-t border-ink/10 pt-3 text-xs leading-relaxed text-ink/45">
             계속하면 냐키의{" "}
             <Link href="/terms" className={LEGAL_LINK}>
               이용약관
@@ -141,7 +141,7 @@ function LoginScreen() {
 }
 
 const LEGAL_LINK =
-  "text-ink/70 underline decoration-taupe/60 underline-offset-2 transition hover:text-ink";
+  "text-ink/70 underline decoration-ink/25 underline-offset-2 transition hover:text-ink";
 
 const BENEFITS = [
   "‘모름 / 외움’만 고르면 복습일은 냐키가 정해요",

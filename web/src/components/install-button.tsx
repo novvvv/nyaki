@@ -3,13 +3,14 @@
 import { useState } from "react";
 
 import { promptInstall, useInstallState } from "@/lib/pwa";
+import { cn } from "@/lib/utils";
 
 /**
- * "앱 다운로드" — 이 사이트를 홈 화면에 앱으로 설치한다.
+ * "앱 다운로드" — 이 사이트를 홈 화면 · 컴퓨터에 앱으로 설치한다.
  * 브라우저가 설치 창을 줄 수 있으면 바로 띄우고, 아니면 방법을 알려 준다.
  * 이미 앱으로 열었다면 그리지 않는다.
  */
-export function InstallButton() {
+export function InstallButton({ className }: { className?: string }) {
   const state = useInstallState();
   const [hint, setHint] = useState<string>();
 
@@ -28,11 +29,13 @@ export function InstallButton() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
+    <div
+      className={cn("flex flex-col items-center gap-2 text-center", className)}
+    >
       <button
         type="button"
         onClick={() => void handleClick()}
-        className="inline-flex items-center gap-2 rounded-lg border border-ink bg-ink px-5 py-2.5 text-sm font-medium text-cream transition hover:bg-ink/85"
+        className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-medium text-cream transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.98]"
       >
         <svg
           viewBox="0 0 24 24"
@@ -49,7 +52,7 @@ export function InstallButton() {
         앱 다운로드
       </button>
       {hint ? (
-        <p className="max-w-[260px] text-xs leading-relaxed text-ink/50">
+        <p className="max-w-[280px] text-[13px] leading-relaxed text-ink/55">
           {hint}
         </p>
       ) : null}

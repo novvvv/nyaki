@@ -7,10 +7,14 @@
 /* 앱 모드 — 설치한 앱 · 메인 화면의 폰 미리보기. lib/app-mode.ts가 <html class="app">을 단다. */
 @custom-variant app (&:where(.app, .app *));
 
-/* 색 — 종이와 먹. 2026-12: 화면 스킨(미니멀 · 냐키)을 하나로 합치고 소개 페이지(.mk)와
-   같은 모양으로 맞췄다. 바탕은 따뜻한 종이, 글과 선은 먹, 강조는 형광펜 노랑 하나뿐.
-   카드는 바탕보다 한 톤 밝은 면에 가는 선. 브라우저 화면과 설치한 앱(.app)이 같다.
-   토큰 이름(--nyaki-cream 등)은 기존 코드 호환을 위해 두고 값만 바꿨다. */
+/* 미니멀 스킨 — lib/site-skin.ts가 <html data-skin="minimal">을 단다. 냐키 스킨과 글자
+   크기 · 여백이 다른 곳에만 쓴다(색 · 모서리 · 글꼴은 아래 '화면 스킨: 미니멀' 규칙이 바꾼다). */
+@custom-variant minimal (&:where([data-skin="minimal"], [data-skin="minimal"] *));
+
+/* 색 — 종이와 먹. 냐키 스킨(소개 페이지와 같은 모양)의 값이다. 기본인 미니멀 스킨은
+   아래쪽 '화면 스킨: 미니멀' 규칙이 덮는다(lib/site-skin.ts).
+   바탕은 따뜻한 종이, 글과 선은 먹, 강조는 형광펜 노랑 하나뿐. 카드는 바탕보다 한 톤
+   밝은 면에 가는 선. 토큰 이름(--nyaki-cream 등)은 기존 코드 호환을 위해 두고 값만 바꿨다. */
 :root {
   --nyaki-cream: #f7f6f2; /* 바탕 — 종이 */
   --nyaki-ink: #1d1c1a; /* 글 · 강조 — 먹 */
@@ -110,9 +114,9 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --font-sans: var(--font-inter), var(--font-noto-sans-kr), sans-serif;
-  /* 제목 글꼴 — 소개 페이지와 같은 둥근 Jua. 화면 제목 · 큰 숫자 · 테스트 카드의 단어와 뜻.
-     Jua에 없는 가나 · 한자는 Noto Sans KR로 이어진다. 'serif'는 예전 이름(명조)이 남은
-     것이다 — 쓰는 곳이 많아 이름은 두고 글꼴만 바꿨다. 두 이름이 같은 글꼴이다. */
+  /* 제목 글꼴 — 냐키 스킨은 소개 페이지와 같은 둥근 Jua. 화면 제목 · 큰 숫자 · 테스트
+     카드의 단어와 뜻. Jua에 없는 가나 · 한자는 Noto Sans KR로 이어진다. 미니멀 스킨에서는
+     아래 '화면 스킨: 미니멀' 규칙이 font-serif를 명조로, font-display를 Cormorant로 바꾼다. */
   --font-serif: var(--font-jua), var(--font-noto-sans-kr), sans-serif;
   --font-display: var(--font-jua), var(--font-noto-sans-kr), sans-serif;
 }
@@ -474,6 +478,183 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   box-shadow: none;
 }
 
+/* ==========================================================================
+   화면 스킨: 미니멀(기본) — 잡지 · 공부 노트 같은 모양.
+   따뜻한 종이색 바탕에 먹색 명조, 각진 모서리, 가는 선, 그림자 없음.
+   <html data-skin>은 lib/site-skin.ts가 단다. 홈 화면에 설치한 앱(.app)도 같은 스킨을
+   따른다 — 앱은 아래 탭 바가 길이라, 탭 바를 지우는 규칙만 웹(:not(.app))에 둔다.
+   냐키 스킨(data-skin="nyaki")은 이 파일 위쪽의 기본값 그대로다(둥근 카드 · Jua 제목).
+   층(layer) 밖 규칙이라 유틸리티 클래스보다 우선한다.
+   ========================================================================== */
+:root[data-skin="minimal"] {
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+}
+:root[data-skin="minimal"]:not(.dark) {
+  --nyaki-cream: #f7f6f2; /* 종이 */
+  --nyaki-ink: #1d1c1a; /* 먹 */
+  --nyaki-umber: #1d1c1a;
+  --nyaki-muted: #ebe9e3;
+  --nyaki-taupe: #d8d5cc; /* 가는 선 */
+  --nyaki-card: #f7f6f2; /* 카드도 종이 — 면 대신 선으로 나눈다 */
+  --nyaki-stroke: rgba(29, 28, 26, 0.16);
+  --nyaki-subtle: #eeece6; /* 올렸을 때 */
+  --nyaki-paper: #f7f6f2;
+  --nyaki-rule: rgba(29, 28, 26, 0.16);
+  --nyaki-blank-line: rgba(29, 28, 26, 0.5);
+  --nyaki-highlight: #fdf3b0; /* 형광펜 — 노트에 그은 밝은 노랑 */
+  --nyaki-selection: rgba(29, 28, 26, 0.12);
+  --nyaki-blush: rgba(29, 28, 26, 0.07); /* 분홍 자리 — 옅은 먹 */
+  --nyaki-blush-soft: #efede7;
+  --border: rgba(29, 28, 26, 0.12);
+  --chart-background: #f7f6f2;
+  --chart-foreground-muted: rgba(29, 28, 26, 0.6);
+  --chart-label: rgba(29, 28, 26, 0.62);
+  --chart-1: #1d1c1a;
+  --chart-2: #4a4843;
+  --chart-3: #77746c;
+  --chart-4: #a6a298;
+  --chart-5: #d8d5cc;
+}
+:root.dark[data-skin="minimal"] {
+  --nyaki-cream: #1a1a19;
+  --nyaki-ink: #e6e3dc;
+  --nyaki-umber: #e6e3dc;
+  --nyaki-muted: #2a2927;
+  --nyaki-taupe: #3a3935;
+  --nyaki-card: #1a1a19;
+  --nyaki-stroke: rgba(230, 227, 220, 0.14);
+  --nyaki-subtle: #242422;
+  --nyaki-paper: #1a1a19;
+  --nyaki-rule: rgba(230, 227, 220, 0.14);
+  --nyaki-blank-line: rgba(230, 227, 220, 0.45);
+  --nyaki-selection: rgba(230, 227, 220, 0.16);
+  --nyaki-blush: rgba(230, 227, 220, 0.08);
+  --nyaki-blush-soft: #222220;
+  --border: rgba(230, 227, 220, 0.1);
+  --chart-background: #1a1a19;
+}
+
+/* 글꼴 — 본문은 명조. 제목 글꼴(font-serif)도 명조, 로고 · 큰 숫자 · 영문 소제목
+   (font-display)은 Cormorant에 한글은 명조로 잇는다. 단축키 같은 몇 곳만 font-sans로 남는다. */
+:root[data-skin="minimal"] body {
+  font-family: var(--font-noto-serif-kr), var(--font-cormorant), serif;
+}
+:root[data-skin="minimal"] .font-serif {
+  font-family: var(--font-noto-serif-kr), serif;
+  font-weight: 500;
+}
+/* Cormorant의 숫자는 기본이 키가 들쭉날쭉한 옛 숫자다 — 고른 숫자로. */
+:root[data-skin="minimal"] .font-display {
+  font-family: var(--font-cormorant), var(--font-noto-serif-kr), serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+:root[data-skin="minimal"] .rounded {
+  border-radius: 0;
+}
+
+/* 폰 크기 웹의 아래 탭 바 — 미니멀은 머리말 메뉴가 줄바꿈해 대신한다. 설치한 앱은 탭 바가
+   길이라 그대로 둔다. */
+:root[data-skin="minimal"]:not(.app) .tab-bar {
+  display: none;
+}
+:root[data-skin="minimal"]:not(.app) .app-shell {
+  padding-bottom: 0;
+}
+/* 테스트 · 연습 카드 — 상자 대신 위아래 가는 선만. 단어가 종이 위에 바로 놓인다.
+   냐키 스킨의 둥근 모서리(rounded-[28px]처럼 값으로 박힌 것까지)도 편다. */
+:root[data-skin="minimal"] .card-lift {
+  box-shadow: none;
+  border-width: 1px 0;
+  border-color: var(--nyaki-taupe);
+  border-radius: 0;
+}
+/* 진행도 띠 — 가는 선 하나. */
+:root[data-skin="minimal"] .progress-track {
+  height: 2px;
+}
+:root[data-skin="minimal"] [class*="shadow-"] {
+  box-shadow: none;
+}
+
+/* 공용 부품(components/ui.tsx) — 각진 먹 단추, 밑줄 하나짜리 입력칸, 윗선만 있는 칸.
+   냐키 스킨의 알약 단추(rounded-full)도 여기서 각지게 편다. */
+:root[data-skin="minimal"] :is(.ui-btn-primary, .ui-btn-subtle, .ui-btn-ghost) {
+  border-radius: 0;
+}
+:root[data-skin="minimal"] .ui-btn-primary {
+  background-color: var(--nyaki-ink);
+  color: var(--nyaki-cream);
+  letter-spacing: 0.02em;
+}
+:root[data-skin="minimal"] .ui-btn-subtle {
+  border-color: var(--nyaki-stroke);
+  color: var(--nyaki-ink);
+}
+/* 고른 상태(bg-ink — 단어/빈칸 · 섞기 · 설정 켜기 등). 바로 위 규칙이 글자를 먹색으로
+   덮어 검은 바탕에 검은 글자가 됐다. 주요 버튼(.ui-btn-primary)과 같은 모양으로. */
+:root[data-skin="minimal"] .ui-btn-subtle.bg-ink {
+  border-color: var(--nyaki-ink);
+  color: var(--nyaki-cream);
+}
+:root[data-skin="minimal"] .ui-btn-ghost {
+  text-decoration: underline;
+  text-decoration-color: var(--nyaki-taupe);
+  text-underline-offset: 4px;
+}
+:root[data-skin="minimal"] .ui-btn-ghost:hover {
+  background-color: transparent;
+  text-decoration-color: currentColor;
+}
+:root[data-skin="minimal"] .ui-input {
+  border-width: 0 0 1px;
+  border-color: var(--nyaki-taupe);
+  background-color: transparent;
+  padding: 0.5rem 0;
+  box-shadow: none;
+}
+:root[data-skin="minimal"] .ui-input:focus,
+:root[data-skin="minimal"] .ui-input:focus-within {
+  border-color: var(--nyaki-ink);
+}
+:root[data-skin="minimal"] .ui-card {
+  border-width: 1px 0 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+:root[data-skin="minimal"] .ui-badge {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-style: italic;
+}
+:root[data-skin="minimal"] .ui-page-header {
+  border-bottom: 1px solid var(--nyaki-taupe);
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+}
+:root[data-skin="minimal"] .ui-page-title {
+  font-family: var(--font-noto-serif-kr), serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+/* 머리 설명 · 입력 이름표 — 냐키 스킨보다 한 단계 작게. */
+:root[data-skin="minimal"] .ui-page-desc {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+:root[data-skin="minimal"] .ui-label {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
 /* ── 소개 쪽(/, /pricing, /mac)의 움직임 — components/land-motion.tsx ──────────
    동작 줄이기를 켜면 맨 아래 규칙이 모두 멈춰 보이게 한다. */
 
@@ -522,8 +703,11 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
 }
 
 /* ── 소개 쪽 모양 — components/marketing.tsx · landing-demos.tsx ──────────────────
-   색은 앱 화면과 같은 종이 · 먹에 형광펜 노랑 하나뿐이다. 글은 고딕(Inter · Noto Sans KR),
-   제목은 둥근 Jua. 값은 --mk-*로 따로 두어 소개 쪽만 손볼 수 있게 했다. */
+   앱 화면과 달리 화면 스킨을 따르지 않는 한 모양이다. 색은 앱 화면과 같은 종이 · 먹에
+   형광펜 노랑 하나뿐이다. 글은 고딕(Inter · Noto Sans KR), 제목은 둥근 Jua. 값은 --mk-*로
+   따로 두어 소개 쪽만 손볼 수 있게 했다. 미니멀 스킨이 본문을 명조로 바꿔도 이 안에서는
+   고딕으로 되돌린다. 미니멀 스킨은 모서리 토큰을 0으로, 'shadow-'가 든 클래스의 그림자를
+   지우므로 여기서는 모서리를 숫자로 쓰고 그림자는 이름에 'shadow-'가 없는 클래스로 단다. */
 .mk {
   --mk-bg: #f7f6f2; /* 종이 — 앱 화면 바탕과 같다 */
   --mk-bg-glass: rgba(247, 246, 242, 0.86);

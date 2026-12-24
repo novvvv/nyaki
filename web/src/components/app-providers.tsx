@@ -11,19 +11,22 @@ import { NyakiChat } from "./nyaki-chat";
 import { SiteHeader } from "./site-header";
 import { SkinIcons } from "./skin-icons";
 import { isMarketingPath, MarketingFooter, MarketingHeader } from "./marketing";
+import { MinimalFooter, MinimalMasthead } from "./minimal-frame";
 import { useServiceWorker } from "@/lib/pwa";
+import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 import { VocabProvider } from "@/lib/vocab-store";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   useServiceWorker();
-  // 소개 쪽(/ · 요금제 · 맥 앱 · 다운로드)은 소개용 머리말 · 바닥글과 모양(.mk)을 쓴다.
-  // 나머지(로그인한 뒤의 화면)는 같은 색 · 글꼴의 앱 머리말 · 바닥글.
+  // 화면 스킨 — 미니멀은 머리말 · 푸터부터 다르다(가운데 로고 · 한 줄 메뉴).
+  const skin = useSiteSkin();
+  // 소개 쪽(/ · 요금제 · 맥 앱 · 다운로드)은 스킨과 상관없이 소개용 머리말 · 바닥글과 모양(.mk)을 쓴다.
   const marketing = isMarketingPath(usePathname());
 
   return (
     <AuthProvider>
-      {/* 파비콘 · 홈 화면 앱 아이콘(리액트가 head로 올린다). */}
+      {/* 파비콘 · 홈 화면 앱 아이콘 — 고른 스킨 것으로(리액트가 head로 올린다). */}
       <SkinIcons />
       <VocabProvider>
         {/* 폰 크기에서는 아래 탭 바만큼 띄운다 — 마지막 줄이 가려지지 않게. 소개 쪽은
@@ -36,14 +39,26 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
               : "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0",
           )}
         >
-          {marketing ? <MarketingHeader /> : <SiteHeader />}
+          {marketing ? (
+            <MarketingHeader />
+          ) : skin === "minimal" ? (
+            <MinimalMasthead />
+          ) : (
+            <SiteHeader />
+          )}
           <AppTopBar />
 
           <div className="min-h-[calc(100vh-4rem)] flex-1 app:min-h-0">
             <AuthGate>{children}</AuthGate>
           </div>
           <div className="web-only">
-            {marketing ? <MarketingFooter /> : <Footer />}
+            {marketing ? (
+              <MarketingFooter />
+            ) : skin === "minimal" ? (
+              <MinimalFooter />
+            ) : (
+              <Footer />
+            )}
           </div>
         </div>
         <MobileTabBar />

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/components/auth-provider";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 // import { PricingSection } from "@/components/pricing-section"; // 플랜 섹션 일단 주석처리
 
 function LandingScreen({
@@ -15,6 +16,8 @@ function LandingScreen({
   children?: React.ReactNode;
 }) {
   const nyaki = useNyakiImage();
+  // 미니멀 스킨은 그림을 조금 크게, 글씨는 작고 옅게(냐키 스킨은 그림을 줄이고 글씨를 또렷하게).
+  const minimal = useSiteSkin() === "minimal";
   return (
     <main className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-6 py-16 text-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -23,11 +26,23 @@ function LandingScreen({
         alt="Nyaki"
         width={1792}
         height={2400}
-        className="block h-auto w-[min(260px,62vw)]"
+        className={
+          minimal
+            ? "block h-auto w-[min(320px,72vw)]"
+            : "block h-auto w-[min(260px,62vw)]"
+        }
       />
 
       {message ? (
-        <p className="mt-8 text-[15px] text-ink/55">{message}</p>
+        <p
+          className={
+            minimal
+              ? "mt-8 text-sm text-ink/40"
+              : "mt-8 text-[15px] text-ink/55"
+          }
+        >
+          {message}
+        </p>
       ) : null}
       {children ? <div className="mt-8">{children}</div> : null}
 
@@ -54,6 +69,8 @@ export function isPublicPath(pathname: string): boolean {
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { ready, user, configured } = useAuth();
   const pathname = usePathname();
+  // 미니멀 스킨은 로그인을 작은 글자 하나로 둔다(냐키 스킨은 먹 알약 단추).
+  const minimal = useSiteSkin() === "minimal";
 
   // 로그인 화면은 문 안쪽이 아니다 — 여기서 막으면 로그인하러 갈 수가 없다.
   if (pathname === "/login") return <>{children}</>;
@@ -80,9 +97,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             있어야 하는 화면이 있다. 이 갈래는 로그인 확인이 끝난 뒤(브라우저)에만 그린다. */}
         <Link
           href={`/login?next=${encodeURIComponent(pathname + window.location.search)}`}
-          className="inline-flex h-11 items-center rounded-full bg-ink px-6 text-[15px] font-medium text-cream transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.98]"
+          className={
+            minimal
+              ? "text-sm text-ink/40 transition hover:text-ink/70"
+              : "inline-flex h-11 items-center rounded-full bg-ink px-6 text-[15px] font-medium text-cream transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.98]"
+          }
         >
-          로그인하고 이어서 보기
+          {minimal ? "로그인" : "로그인하고 이어서 보기"}
         </Link>
       </LandingScreen>
     );

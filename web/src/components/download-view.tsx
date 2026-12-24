@@ -229,7 +229,7 @@ export function DownloadView() {
                         ? "border-[var(--mk-line-strong)]"
                         : "border-[var(--mk-line)]",
                       flash === guide.id &&
-                        "border-[var(--mk-ink)] shadow-[0_0_0_3px_var(--mk-mark)]",
+                        "border-[var(--mk-ink)] ring-3 ring-[color:var(--mk-mark)]",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">

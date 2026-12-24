@@ -16,6 +16,10 @@ vi.mock("@/lib/nyaki-skin", () => ({
   useNyakiSkin: () => character.skin,
 }));
 
+vi.mock("@/lib/site-skin", () => ({
+  useSiteSkin: () => "minimal",
+}));
+
 import { NyakiChat, TOPICS } from "./nyaki-chat";
 
 const WAIT = { timeout: 2000 };

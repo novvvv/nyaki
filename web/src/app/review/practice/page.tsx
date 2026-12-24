@@ -16,6 +16,7 @@ import { ProgressBand } from "@/components/progress-band";
 import { GhostButton, PrimaryButton } from "@/components/ui";
 import { useAppMode } from "@/lib/app-mode";
 import { shuffled } from "@/lib/review";
+import { useSiteSkin } from "@/lib/site-skin";
 import type { Word } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { activeWords, useVocab } from "@/lib/vocab-store";
@@ -44,6 +45,8 @@ function PracticeScreen() {
   const params = useSearchParams();
   const { wordBooks, loading: vocabLoading } = useVocab();
   const appMode = useAppMode();
+  // 미니멀 스킨은 단추를 각진 먹 테두리로, 앱의 진행 띠도 가는 선으로(냐키 스킨은 옅은 알약 · 둥근 띠).
+  const minimal = useSiteSkin() === "minimal";
   // 서버 렌더에서는 섞지 않는다 — 섞은 순서가 브라우저와 달라 화면이 어긋난다.
   const mounted = useMounted();
   const loading = vocabLoading || !mounted;
@@ -274,7 +277,11 @@ function PracticeScreen() {
             </PrimaryButton>
             <Link
               href="/review"
-              className="inline-flex h-14 items-center justify-center rounded-full border border-ink/15 text-base font-medium text-ink transition-colors hover:border-ink/40"
+              className={cn(
+                "inline-flex h-14 items-center justify-center rounded-full border border-ink/15 text-base font-medium text-ink transition-colors hover:border-ink/40",
+                minimal &&
+                  "rounded-none border-ink/80 hover:border-ink/80 hover:bg-subtle",
+              )}
             >
               테스트로
             </Link>
@@ -284,7 +291,10 @@ function PracticeScreen() {
             <GhostButton
               onClick={() => go(-1)}
               disabled={index === 0}
-              className="inline-flex h-14 items-center justify-center gap-3 border border-ink/15 text-base font-medium text-ink"
+              className={cn(
+                "inline-flex h-14 items-center justify-center gap-3 border border-ink/15 text-base font-medium text-ink",
+                minimal && "border-ink/80",
+              )}
             >
               이전
               <kbd aria-hidden className={keycap}>
@@ -321,13 +331,14 @@ function PracticeScreen() {
         <div
           className={cn(
             "h-px flex-1 bg-ink/10",
-            appMode && "h-1.5 rounded-full",
+            // 미니멀은 앱에서도 가는 선 하나.
+            appMode && !minimal && "h-1.5 rounded-full",
           )}
         >
           <div
             className={cn(
               "h-px bg-ink transition-[width] duration-200",
-              appMode && "h-full rounded-full",
+              appMode && !minimal && "h-full rounded-full",
             )}
             style={{ width: `${(Math.min(index + 1, total) / total) * 100}%` }}
           />
@@ -422,6 +433,7 @@ function PracticeScreen() {
             className={cn(
               "inline-flex items-center justify-center rounded-full border border-ink/15 py-3 text-sm font-medium text-ink transition hover:border-ink/40",
               appMode && "py-3.5",
+              minimal && "rounded-none",
             )}
           >
             테스트로

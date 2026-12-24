@@ -8,6 +8,7 @@ import {
   setNyakiSkin,
   useNyakiSkin,
 } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,6 +18,8 @@ import { cn } from "@/lib/utils";
 export default function ShopPage() {
   const appMode = useAppMode();
   const current = useNyakiSkin();
+  // 미니멀 스킨은 고른 옷을 먹 테두리로, 적용됨 표시를 옅은 먹으로(냐키 스킨은 그림자 · 노랑).
+  const minimal = useSiteSkin() === "minimal";
 
   const grid = (
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
@@ -31,8 +34,12 @@ export default function ShopPage() {
               className={cn(
                 "group flex w-full flex-col overflow-hidden rounded-3xl border bg-card text-left transition",
                 on
-                  ? "card-lift border-ink/40"
-                  : "border-ink/10 hover:border-ink/30",
+                  ? minimal
+                    ? "border-ink/80"
+                    : "card-lift border-ink/40"
+                  : minimal
+                    ? "border-taupe/70 hover:border-ink/40"
+                    : "border-ink/10 hover:border-ink/30",
               )}
             >
               <div className="relative aspect-[4/5] overflow-hidden bg-subtle">
@@ -58,7 +65,9 @@ export default function ShopPage() {
                   className={cn(
                     "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition",
                     on
-                      ? "bg-highlight text-ink"
+                      ? minimal
+                        ? "bg-blush text-ink"
+                        : "bg-highlight text-ink"
                       : "bg-ink text-cream group-hover:bg-ink/85",
                   )}
                 >

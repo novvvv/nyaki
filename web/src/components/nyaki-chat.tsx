@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CatHead, NyakiFace } from "@/components/nyaki-face";
 import { isMarketingPath } from "@/lib/marketing-paths";
 import { useNyakiSkin } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 
 /**
@@ -380,8 +381,11 @@ function LauncherFace({ voice }: { voice: Voice }) {
 }
 
 export function NyakiChat() {
-  // 폰 크기에서 아래 탭 바가 있는 화면(소개 쪽 말고)이면 그 위로 띄운다.
-  const tabBar = !isMarketingPath(usePathname());
+  // 폰 크기에서 아래 탭 바가 있는 화면이면 그 위로 띄운다. 소개 쪽과 미니멀 스킨(웹)은
+  // 탭 바가 없다 — 미니멀은 머리말 메뉴가 대신한다.
+  const skin = useSiteSkin();
+  const pathname = usePathname();
+  const tabBar = skin === "nyaki" && !isMarketingPath(pathname);
   const voice: Voice = useNyakiSkin() === "cat" ? "cat" : "person";
   const { name, locked, typing: typingLabel } = VOICES[voice];
 

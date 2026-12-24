@@ -21,6 +21,7 @@ import {
 } from "@/lib/review";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { bookMeta, useVocab } from "@/lib/vocab-store";
@@ -55,7 +56,7 @@ function Segmented<T extends string>({
   value,
   onChange,
 }: {
-  options: { value: T; label: string }[];
+  options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -180,6 +181,46 @@ function SkinPicker() {
   );
 }
 
+/**
+ * 화면 스킨 — 로그인한 뒤 화면 전체의 생김새(미니멀 · 냐키). 이 기기에만 남고 누르는
+ * 즉시 바뀐다. 홈 화면에 설치한 앱도 같은 스킨을 따른다.
+ */
+function SiteSkinPicker() {
+  const skin = useSiteSkin();
+  const app = useAppMode();
+
+  if (app) {
+    return (
+      <Segmented
+        options={SITE_SKINS}
+        value={skin}
+        onChange={(value) => setSiteSkin(value)}
+      />
+    );
+  }
+
+  return (
+    <div className="flex gap-2">
+      {SITE_SKINS.map((option) => {
+        const on = skin === option.value;
+        return (
+          <SubtleButton
+            key={option.value}
+            aria-pressed={on}
+            onClick={() => setSiteSkin(option.value)}
+            className={cn(
+              "px-3.5 py-1.5 text-xs",
+              on && "border-ink bg-ink text-cream hover:text-cream",
+            )}
+          >
+            {option.label}
+          </SubtleButton>
+        );
+      })}
+    </div>
+  );
+}
+
 const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "시스템" },
   { value: "light", label: "라이트" },
@@ -234,7 +275,21 @@ function ThemePicker() {
 }
 
 /**
- * 설정 묶음 — 머리글 아래 둥근 카드 하나에 줄들을 담는다. 앱은 머리글이 작은 회색이다.
+ * 브라우저 설정 묶음의 머리글 · 칸. 냐키 스킨은 둥근 글씨 머리글 아래 둥근 카드,
+ * 미니멀은 작은 회색 대문자 머리글 아래 가는 줄만(상자 없이 노트처럼).
+ */
+const SECTION_LABEL = {
+  nyaki: "mb-3 font-display text-[19px] text-ink",
+  minimal: "mb-1 text-[11px] font-medium uppercase tracking-wider text-ink/35",
+} as const;
+const SECTION_BOX = {
+  nyaki:
+    "divide-y divide-ink/[0.07] rounded-2xl border border-ink/10 bg-card px-5",
+  minimal: "divide-y divide-taupe/25",
+} as const;
+
+/**
+ * 설정 묶음 — 머리글 아래 줄들. 앱은 작은 회색 머리글 아래 둥근 카드 하나에 담는다.
  */
 function Group({
   label,
@@ -246,22 +301,20 @@ function Group({
   children: React.ReactNode;
 }) {
   const app = useAppMode();
+  const skin = useSiteSkin();
   return (
     <div className={className}>
       <p
-        className={cn(
-          app
-            ? "mb-2 px-1 text-xs text-ink/50"
-            : "mb-3 font-display text-[19px] text-ink",
-        )}
+        className={app ? "mb-2 px-1 text-xs text-ink/50" : SECTION_LABEL[skin]}
       >
         {label}
       </p>
       <div
-        className={cn(
-          "divide-y divide-ink/[0.07] border border-ink/10 bg-card",
-          app ? "rounded-3xl px-4" : "rounded-2xl px-5",
-        )}
+        className={
+          app
+            ? "divide-y divide-ink/[0.07] rounded-3xl border border-ink/10 bg-card px-4"
+            : SECTION_BOX[skin]
+        }
       >
         {children}
       </div>
@@ -283,12 +336,30 @@ function Field({
   children: React.ReactNode;
 }) {
   const app = useAppMode();
+  // 미니멀 스킨은 글씨를 한 단계 작게.
+  const minimal = useSiteSkin() === "minimal";
   if (app && inline)
     return <Row label={title} value={hint} action={children} />;
   return (
     <div className={app ? "py-4" : "py-5"}>
-      <p className="text-[15px] font-medium text-ink">{title}</p>
-      <p className="mt-0.5 text-[13px] text-ink/50">{hint}</p>
+      <p
+        className={
+          minimal
+            ? "text-sm font-medium text-ink"
+            : "text-[15px] font-medium text-ink"
+        }
+      >
+        {title}
+      </p>
+      <p
+        className={
+          minimal
+            ? "mt-0.5 text-xs text-umber/45"
+            : "mt-0.5 text-[13px] text-ink/50"
+        }
+      >
+        {hint}
+      </p>
       <div className="mt-3.5">{children}</div>
     </div>
   );
@@ -472,17 +543,29 @@ function Stat({
   /** 숫자 왼쪽에 붙는 24px 이미지. 앱 홈의 재화 표시와 같은 모양이다. */
   icon?: string;
 }) {
+  // 미니멀 스킨은 숫자를 본문 명조로 작게, 냐키 스킨은 제목 글씨로 크게.
+  const minimal = useSiteSkin() === "minimal";
   return (
     <Card className="bg-card">
       {/* 이미지가 있으면 이름은 화면에서 감춘다 — 이미지가 곧 이름이다. 자리는
           남겨 옆 카드들과 숫자 높이를 맞추고, 화면 읽기에는 숫자 앞에서 읽힌다. */}
       <p
-        className={cn("text-[13px] text-ink/55", icon && "invisible")}
+        className={cn(
+          minimal ? "text-xs text-umber/45" : "text-[13px] text-ink/55",
+          icon && "invisible",
+        )}
         aria-hidden={icon ? true : undefined}
       >
         {label}
       </p>
-      <p className="mt-1.5 flex items-center gap-1.5 font-display text-[28px] leading-tight tabular-nums text-ink">
+      <p
+        className={cn(
+          "mt-1.5 flex items-center gap-1.5 tabular-nums text-ink",
+          minimal
+            ? "text-2xl font-semibold tracking-tight"
+            : "font-display text-[28px] leading-tight",
+        )}
+      >
         {icon ? (
           <>
             <span className="sr-only">{label}</span>
@@ -662,11 +745,22 @@ function Row({
   value: string;
   action?: React.ReactNode;
 }) {
+  // 미니멀 스킨은 글씨를 한 단계 작게.
+  const minimal = useSiteSkin() === "minimal";
   return (
     <div className="flex items-center justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <p className="text-[15px] text-ink">{label}</p>
-        <p className="mt-0.5 truncate text-[13px] text-ink/50">{value}</p>
+        <p className={minimal ? "text-sm text-ink" : "text-[15px] text-ink"}>
+          {label}
+        </p>
+        <p
+          className={cn(
+            "mt-0.5 truncate",
+            minimal ? "text-xs text-umber/45" : "text-[13px] text-ink/50",
+          )}
+        >
+          {value}
+        </p>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -797,6 +891,8 @@ export default function MyPage() {
     0,
   );
   const appMode = useAppMode();
+  // 브라우저 화면의 머리글 · 칸 모양(SECTION_LABEL · SECTION_BOX)과 이름 글씨를 스킨에 맞춘다.
+  const skin = useSiteSkin();
 
   if (appMode) {
     return (
@@ -816,6 +912,12 @@ export default function MyPage() {
         <Group label="화면">
           <Field title="테마" hint="시스템을 고르면 폰 설정을 따라갑니다">
             <ThemePicker />
+          </Field>
+          <Field
+            title="화면 스킨"
+            hint="미니멀은 명조와 가는 선으로 노트처럼, 냐키는 둥근 카드와 둥근 글씨로"
+          >
+            <SiteSkinPicker />
           </Field>
           <MenuRow
             label="상점"
@@ -871,10 +973,22 @@ export default function MyPage() {
           )}
         </div>
         <div className="min-w-0">
-          <p className="truncate font-display text-[21px] leading-snug text-ink">
+          <p
+            className={
+              skin === "minimal"
+                ? "truncate text-sm font-medium text-ink"
+                : "truncate font-display text-[21px] leading-snug text-ink"
+            }
+          >
             {user?.displayName ?? "이름 없음"}
           </p>
-          <p className="mt-0.5 truncate text-[13px] text-ink/50">
+          <p
+            className={
+              skin === "minimal"
+                ? "mt-0.5 truncate text-xs text-umber/45"
+                : "mt-0.5 truncate text-[13px] text-ink/50"
+            }
+          >
             {user?.email ?? "—"}
           </p>
         </div>
@@ -894,20 +1008,26 @@ export default function MyPage() {
       <DailyLimits onProgress={setProgress} />
 
       <section className="mb-12">
-        <p className="mb-3 font-display text-[19px] text-ink">화면</p>
-        <div className="divide-y divide-ink/[0.07] rounded-2xl border border-ink/10 bg-card px-5">
+        <p className={SECTION_LABEL[skin]}>화면</p>
+        <div className={SECTION_BOX[skin]}>
           <Field
             title="테마"
             hint="시스템을 고르면 폰 · 컴퓨터 설정을 따라갑니다"
           >
             <ThemePicker />
           </Field>
+          <Field
+            title="화면 스킨"
+            hint="미니멀은 명조와 가는 선으로 노트처럼, 냐키는 둥근 카드와 둥근 글씨로"
+          >
+            <SiteSkinPicker />
+          </Field>
         </div>
       </section>
 
       <section>
-        <p className="mb-3 font-display text-[19px] text-ink">계정</p>
-        <div className="divide-y divide-ink/[0.07] rounded-2xl border border-ink/10 bg-card px-5">
+        <p className={SECTION_LABEL[skin]}>계정</p>
+        <div className={SECTION_BOX[skin]}>
           <Row
             label="로그아웃"
             value="이 기기에서 로그아웃합니다"

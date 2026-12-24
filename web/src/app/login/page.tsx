@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { safeNext } from "@/lib/safe-next";
+import { useSiteSkin } from "@/lib/site-skin";
 
 // 헤더·푸터를 뺀 높이만큼만 써서 화면 한가운데에 둔다.
 const SCREEN =
@@ -44,6 +45,8 @@ function messageFor(error: unknown): string {
  */
 function LoginScreen() {
   const nyaki = useNyakiImage();
+  // 미니멀 스킨은 얇은 선 상자에 작은 제목, 각진 Google 단추(냐키 스킨은 둥근 카드 · 알약).
+  const minimal = useSiteSkin() === "minimal";
   const { ready, user, configured, signIn } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -84,11 +87,29 @@ function LoginScreen() {
           className="block h-auto w-[min(200px,52vw)] shrink-0 sm:w-[260px]"
         />
 
-        <div className="card-lift w-full max-w-sm rounded-[28px] border border-ink/10 bg-card px-6 py-8 text-left sm:px-8">
-          <h1 className="font-display text-[28px] leading-snug text-ink">
+        <div
+          className={
+            minimal
+              ? "w-full max-w-sm rounded-2xl border border-taupe/40 bg-card px-6 py-8 text-left sm:px-8"
+              : "card-lift w-full max-w-sm rounded-[28px] border border-ink/10 bg-card px-6 py-8 text-left sm:px-8"
+          }
+        >
+          <h1
+            className={
+              minimal
+                ? "text-xl font-semibold tracking-tight text-ink"
+                : "font-display text-[28px] leading-snug text-ink"
+            }
+          >
             냐키 시작하기
           </h1>
-          <p className="mt-1.5 text-[15px] text-ink/60">
+          <p
+            className={
+              minimal
+                ? "mt-1.5 text-sm text-ink/55"
+                : "mt-1.5 text-[15px] text-ink/60"
+            }
+          >
             로그인하면 내 단어장과 복습 기록이 저장돼요.
           </p>
 
@@ -106,7 +127,11 @@ function LoginScreen() {
               type="button"
               disabled={signingIn}
               onClick={() => void handleSignIn()}
-              className="mt-7 flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#1d1c1a]/15 bg-white px-5 text-[15px] font-medium text-[#1d1c1a] shadow-sm transition hover:border-[#1d1c1a]/30 hover:bg-[#fafafa] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+              className={
+                minimal
+                  ? "mt-7 flex w-full items-center justify-center gap-2.5 rounded-lg border border-taupe/60 bg-white px-5 py-3 text-sm font-medium text-neutral-800 shadow-sm transition hover:border-taupe hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-45"
+                  : "mt-7 flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#1d1c1a]/15 bg-white px-5 text-[15px] font-medium text-[#1d1c1a] shadow-sm transition hover:border-[#1d1c1a]/30 hover:bg-[#fafafa] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+              }
             >
               <GoogleMark />
               {signingIn ? "로그인 중…" : "Google로 계속하기"}

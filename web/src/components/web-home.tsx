@@ -10,15 +10,17 @@ import {
   type DashboardData,
 } from "@/components/dashboard-widgets";
 import { InstallButton } from "@/components/install-button";
+import { MinimalHome } from "@/components/minimal-home";
 import type { TodayViewProps, WeekDay } from "@/components/today-view";
 import { useDashboardLayout } from "@/lib/dashboard-layout";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { useInstallState } from "@/lib/pwa";
+import { useSiteSkin } from "@/lib/site-skin";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
 /** 내 단어장 칸에 보여 줄 단어장 수 — 세 단 중 한 단이라 앱(4개)보다 조금 많이. */
-const BOOK_LIMIT = 6;
+const BOOK_LIMIT = { nyaki: 6, minimal: 5 } as const;
 
 /** 소제목 — 둥근 제목 글꼴(Jua). */
 function Heading({ id, children }: { id: string; children: React.ReactNode }) {
@@ -224,7 +226,7 @@ function InstallCard() {
 }
 
 /**
- * 대시보드(로그인한 사람) — 앱의 오늘 화면과 같은 데이터를 넓은 화면 모양으로.
+ * 대시보드(로그인한 사람, 냐키 스킨) — 앱의 오늘 화면과 같은 데이터를 넓은 화면 모양으로.
  * 첫 화면: 날짜 · 인사 · 출석, 왼쪽에 오늘 복습 카드, 오른쪽에 이번 주 기록.
  * 아래: 고른 그래프(처음은 내 단어장 · 장기 기억 · 단어 추가), 앱 설치, 요금제.
  */
@@ -289,13 +291,23 @@ export function WebHomeView({
   );
 }
 
-/**
- * 대시보드 — 고른 그래프에 필요한 자료만 받아 위 모양에 넘긴다.
- * 데이터는 앱의 오늘 화면과 같이 쓴다(lib/use-today.ts).
- */
-export function WebHome() {
-  const today = useToday(BOOK_LIMIT);
+/** 냐키 스킨 대시보드 — 고른 그래프에 필요한 자료만 받아 위 모양에 넘긴다. */
+function NyakiHome(today: TodayViewProps) {
   const layout = useDashboardLayout("nyaki");
   const data = useDashboardData(layout.widgets);
   return <WebHomeView {...today} data={data} />;
+}
+
+/**
+ * 대시보드 — 화면 스킨에 따라 미니멀(노트 문서) 또는 냐키 모양.
+ * 데이터는 앱의 오늘 화면과 같이 쓴다(lib/use-today.ts).
+ */
+export function WebHome() {
+  const skin = useSiteSkin();
+  const today = useToday(BOOK_LIMIT[skin]);
+  return skin === "minimal" ? (
+    <MinimalHome {...today} />
+  ) : (
+    <NyakiHome {...today} />
+  );
 }

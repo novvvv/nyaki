@@ -20,6 +20,7 @@ import {
   type MemorySeries,
   type MemorySpan,
 } from "@/components/charts/memory-curve";
+import { IndexLabel } from "@/components/minimal-ui";
 import type { TodayBook, WeekDay } from "@/components/today-view";
 import {
   fetchDailyAdded,
@@ -52,16 +53,15 @@ const SPAN_STORAGE_KEY = "nyaki.home.longTermSpan";
 const DEFAULT_SPAN: MemorySpan = 5;
 
 /**
- * 판마다 다른 글자 — 카드 판(대시보드)은 한글 제목을 둥근 제목 글꼴(Jua)로, 큰 숫자도 Jua로.
- * 선 판(minimal — 예전 미니멀 대시보드)은 영문 구획 이름을 작게, 자간을 넓게. 지금은 카드
- * 판만 쓴다.
+ * 스킨마다 다른 글자 — 미니멀은 구획 이름을 doildev의 PAPERS · AWARDS처럼 작게, 자간을
+ * 넓게(IndexLabel), 숫자는 제목 글꼴(Cormorant)로. 냐키 스킨은 한글 제목을 둥근 제목
+ * 글꼴(Jua)로, 큰 숫자도 Jua로.
  */
 const WIDGET_TEXT = {
   minimal: {
-    label:
-      "font-display text-[11px] font-medium uppercase tracking-[0.25em] text-ink/60",
-    value: "font-display text-base",
-    big: "font-display text-3xl",
+    label: "text-[11px] tracking-[0.25em] text-ink/60",
+    value: "font-display text-base font-medium",
+    big: "font-display text-3xl font-medium",
   },
   nyaki: {
     label: "font-display text-[19px] text-ink",
@@ -348,13 +348,20 @@ function WidgetHead({
   sub?: string;
   children?: ReactNode;
 }) {
-  const text = useWidgetText();
+  const skin = useContext(WidgetSkin);
+  const text = WIDGET_TEXT[skin];
   return (
     // 세 단이 좁은 폭(1024px 언저리)에서는 칩이 다음 줄 오른쪽으로 내려간다.
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 id={id} className={text.label}>
-        {title}
-      </h2>
+      {skin === "minimal" ? (
+        <IndexLabel id={id} className={text.label}>
+          {title}
+        </IndexLabel>
+      ) : (
+        <h2 id={id} className={text.label}>
+          {title}
+        </h2>
+      )}
       {sub ? <span className="text-[11px] text-ink/40">{sub}</span> : null}
       {children}
     </div>

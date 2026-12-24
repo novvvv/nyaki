@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { MasteryByBook } from "@/components/charts/mastery-by-book";
 import { WordAddedTrend } from "@/components/charts/word-added-trend";
+import { MinimalStatsView } from "@/components/minimal-stats";
 import { StatsView } from "@/components/stats-view";
 import { Card, PageHeader } from "@/components/ui";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/lib/stats";
 import { useAppMode } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
+import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
 
@@ -57,6 +59,7 @@ export default function OverviewPage() {
   const [masteryHistory, setMasteryHistory] =
     useState<Record<string, MasteryPoint[]>>();
   const appMode = useAppMode();
+  const siteSkin = useSiteSkin();
 
   // 날짜별 개수는 서버가 센다 — 단어와 빈칸 노트를 함께 세려면 여기서는 셀 수 없다.
   // 이펙트 본문에서 곧바로 setState가 일어나지 않도록 async 블록으로 감싼다
@@ -202,10 +205,12 @@ export default function OverviewPage() {
     </>
   );
 
-  // 브라우저 — 머리 · 숫자 여섯 칸 · 차트 카드. 앱은 아래 모양(폰 화면에 맞춘 한 줄 배치).
+  // 브라우저 — 머리 · 숫자 여섯 칸 · 차트. 미니멀은 선으로 나눈 노트 배치, 냐키는 차트 카드.
+  // 앱은 아래 모양(폰 화면에 맞춘 한 줄 배치).
   if (!appMode) {
+    const Stats = siteSkin === "minimal" ? MinimalStatsView : StatsView;
     return (
-      <StatsView
+      <Stats
         loading={loading}
         error={error}
         empty={wordBooks.length === 0}

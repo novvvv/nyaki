@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { AnswerText } from "@/components/answer-text";
 import { useAuth } from "@/components/auth-provider";
 import { CatHead, NyakiFace } from "@/components/nyaki-face";
 import { burstTicket, RollingNumber } from "@/components/ticket-burst";
@@ -965,7 +966,7 @@ export function NyakiChat() {
                             : "text-ink",
                         )}
                       >
-                        {message.text}
+                        <AnswerText text={message.text} />
                       </p>
                     )}
                   </div>

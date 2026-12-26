@@ -12,7 +12,7 @@ import { useCallback, useSyncExternalStore } from "react";
  * 그림마다 바뀌는 순간의 움직임이 들어 있다.
  *
  * 기본은 냐키(하얀 고양이). 아무것도 고르지 않았으면 고양이이고, 상점에서 냥키(사람)를 고른 기기만
- * 사람 그림이다. 서버는 고른 스킨을 몰라서 고양이로 그린다. 냥키를 고른 사람은 리액트가 뜨기 전에
+ * 사람 그림이다(지금은 냥키를 잠시 뺐다 — NYAKI_SKINS. 예전에 냥키를 고른 기기도 고양이). 서버는 고른 스킨을 몰라서 고양이로 그린다. 냥키를 고른 사람은 리액트가 뜨기 전에
  * 고양이가 번쩍이지 않게, 그리기 전에 <html data-nyaki-skin="default">를 달고(NYAKI_SKIN_SCRIPT)
  * globals.css가 고양이 그림을 숨긴다. 일부러 고양이를 보여 주는 곳(상점)은 data-nyaki-keep.
  */
@@ -24,7 +24,9 @@ export type NyakiPose = "awake" | "loaf" | "sleep" | "wake";
 export const NYAKI_SKINS: readonly { id: NyakiSkin; name: string }[] = [
   // 데스크탑 앱과 같은 이름 — 사람 모습은 냥키, 하얀 고양이는 냐키. id는 저장된 값과 맞추려고 그대로
   // ("default"가 냥키지만 기본 스킨은 아니다 — 기본은 DEFAULT_SKIN).
-  { id: "default", name: "냥키" },
+  // 냥키는 잠시 뺐다(맥 앱도 같이) — 다시 넣으려면 아래 줄을 살린다. 고를 수 없는 값은 저장돼
+  // 있어도 고양이로 읽고, 그리기 전 스크립트(NYAKI_SKIN_SCRIPT)도 비운다.
+  // { id: "default", name: "냥키" },
   { id: "cat", name: "냐키" },
 ];
 
@@ -77,8 +79,13 @@ export function setNyakiSkin(skin: NyakiSkin) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** layout.tsx가 그리기 전에 돌린다 — 냥키(사람)를 골랐으면 <html data-nyaki-skin="default">. */
-export const NYAKI_SKIN_SCRIPT = `(function(){try{if(localStorage.getItem(${JSON.stringify(KEY)})==="default")document.documentElement.dataset.nyakiSkin="default"}catch(e){}})()`;
+/**
+ * layout.tsx가 그리기 전에 돌린다 — 냥키(사람)를 골랐으면 <html data-nyaki-skin="default">.
+ * 냥키를 뺀 동안은 빈 글(저장된 냥키 값이 고양이 그림을 숨기지 않게).
+ */
+export const NYAKI_SKIN_SCRIPT = isSkin("default")
+  ? `(function(){try{if(localStorage.getItem(${JSON.stringify(KEY)})==="default")document.documentElement.dataset.nyakiSkin="default"}catch(e){}})()`
+  : "";
 
 export function nyakiImage(skin: NyakiSkin, mood: NyakiMood): string {
   return `/nyaki/${skin}/${mood}.${skin === "cat" ? "svg" : "webp"}`;

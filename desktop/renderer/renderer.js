@@ -217,7 +217,8 @@ const LINES = {
   },
 };
 
-let character = "nyaki";
+// 냥키(사람)는 잠시 뺐다(main.js CHARACTERS) — 처음부터 냐키로 그린다.
+let character = "cat";
 
 function lines() {
   return LINES[character];
@@ -629,6 +630,11 @@ const TRANSLATORS = [
 
 /** 번역 아래 오른쪽 줄 — "다른 번역기"와 아이콘들. 누르면 원문을 넣은 채로 그 사이트가 열린다. */
 function translatorRow(entry) {
+  return translatorLinks(() => entry.text, entry.source ?? entry.translation?.source ?? null);
+}
+
+/** "다른 번역기" 줄 — 누르는 순간의 글(getText, 서식 기호는 뺀다)을 넣은 채로 그 사이트를 연다. 글이 없으면 그냥 둔다. */
+function translatorLinks(getText, source) {
   const row = document.createElement("div");
   row.className = "translators";
   const label = document.createElement("span");
@@ -645,9 +651,10 @@ function translatorRow(entry) {
     image.alt = "";
     image.draggable = false;
     element.append(image);
-    element.addEventListener("click", () =>
-      window.nyaki.openTranslator(service, entry.text, entry.source ?? entry.translation?.source ?? null),
-    );
+    element.addEventListener("click", () => {
+      const text = stripInline(getText() ?? "").trim();
+      if (text) window.nyaki.openTranslator(service, text, source);
+    });
     row.append(element);
   }
   return row;
@@ -683,16 +690,28 @@ function photoRow(entry) {
  * 냐키가 보내는 말 — 왼쪽 흰 말풍선을 차례로(채팅 앱처럼). bubbles는 말풍선마다 [넣을 것들, 덧붙일 클래스],
  * under는 말풍선 아래 작은 알약 줄(복사 · 단어장에 추가 · 다른 번역기 등).
  */
-function nyakiRow(bubbles, under = []) {
+function nyakiRow(bubbles, under = [], { face = true } = {}) {
   const row = document.createElement("li");
-  row.className = "row bot";
+  row.className = face ? "row bot with-face" : "row bot";
+  // 채팅 앱처럼 왼쪽에 냐키 얼굴, 말풍선 위에 이름(냐키 말이 이어지면 첫 묶음에만 — style.css).
+  let stack = row;
+  if (face) {
+    const avatar = document.createElement("span");
+    avatar.className = "bot-face";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.innerHTML = catFaceSvg();
+    stack = document.createElement("div");
+    stack.className = "bot-stack";
+    stack.append(sheetText("냐키", "bot-name"));
+    row.append(avatar, stack);
+  }
   for (const [body, extra] of bubbles) {
     const message = document.createElement("div");
     message.className = `msg${extra ? ` ${extra}` : ""}`;
     message.append(...body);
-    row.append(message);
+    stack.append(message);
   }
-  row.append(...under);
+  stack.append(...under);
   return row;
 }
 
@@ -813,17 +832,70 @@ function askRows(entry) {
     dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
     return [me, nyakiRow([[[label, dots], "typing"]])];
   }
-  const answer = textBlock(entry.text, "msg-text");
+  const answer = document.createElement("div");
+  answer.className = "msg-text";
+  answer.append(...answerNodes(entry.text));
   answer.dataset.ask = entry.id;
   if (entry.status === "done") pickable(answer, entry, "answer");
   const remove = ["지우기", () => removeAsk(entry)];
   const under =
     entry.status === "done"
-      ? [actionsRow([["복사", copyAction(entry.text), true], remove])]
+      ? [actionsRow([["복사", copyAction(plainAnswer(entry.text)), true], remove])]
       : entry.status === "failed"
         ? [actionsRow([remove])]
         : [];
   return [me, nyakiRow([[[answer], entry.status === "failed" ? "answer muted" : "answer"]], under)];
+}
+
+/**
+ * AI 답 그리기 — 마크다운 기호를 글자로 두지 않는다. **굵게** → 굵은 글씨, 줄 맨 앞 "- " · "* " · "• " →
+ * "·" 점, "#" 제목 → 굵은 줄. 줄바꿈은 그대로 글자로 둬서(pre-wrap) 끌어 고른 문장 찾기도 그대로 된다.
+ */
+function answerNodes(text) {
+  const nodes = [];
+  String(text ?? "")
+    .split("\n")
+    .forEach((line, index) => {
+      if (index > 0) nodes.push(document.createTextNode("\n"));
+      let rest = line;
+      const heading = /^\s*#{1,6}\s+(.*)$/.exec(rest);
+      const bullet = /^(\s*)[-*•]\s+(.*)$/.exec(rest);
+      if (heading) {
+        const strong = document.createElement("b");
+        strong.textContent = heading[1].replace(/\*\*/g, "");
+        nodes.push(strong);
+        return;
+      }
+      if (bullet) {
+        const dot = document.createElement("span");
+        dot.className = "md-dot";
+        dot.textContent = "·";
+        nodes.push(document.createTextNode(bullet[1]), dot, document.createTextNode(" "));
+        rest = bullet[2];
+      }
+      for (const [index, part] of rest.split(/\*\*(.+?)\*\*/g).entries()) {
+        if (!part) continue;
+        if (index % 2 === 1) {
+          const strong = document.createElement("b");
+          strong.textContent = part;
+          nodes.push(strong);
+        } else nodes.push(document.createTextNode(part));
+      }
+    });
+  return nodes;
+}
+
+/** 복사할 때 — 기호를 뺀 글(굵게 기호 · 제목 # 없이, 목록은 · 점). */
+function plainAnswer(text) {
+  return String(text ?? "")
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^\s*#{1,6}\s+/, "")
+        .replace(/^(\s*)[-*•]\s+/, "$1· ")
+        .replace(/\*\*(.+?)\*\*/g, "$1"),
+    )
+    .join("\n");
 }
 
 /** 채팅 맨 위 — 큰 냐키 그림과 인사 말풍선(채팅 앱에서 캐릭터가 먼저 말을 거는 것처럼). 늘 맨 위에. */
@@ -837,7 +909,11 @@ function introRows() {
   image.alt = "";
   image.draggable = false;
   hero.append(image);
-  return [hero, nyakiRow([[[textBlock(say.greetingTitle, "msg-text")]], [[textBlock(say.greeting, "msg-text")]]])];
+  // 바로 위에 큰 그림이 있어서 얼굴은 빼고.
+  return [
+    hero,
+    nyakiRow([[[textBlock(say.greetingTitle, "msg-text")]], [[textBlock(say.greeting, "msg-text")]]], [], { face: false }),
+  ];
 }
 
 function dayRow(date) {
@@ -1363,14 +1439,19 @@ const WIDE_ICONS = {
   on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10h-5V5M5 14h5v5M14 10l5.5-5.5M10 14l-5.5 5.5" /></svg>',
 };
 
+/** 크게 보기 단추 모양 — 채팅 머리말과 복습 머리말 단추가 같이 쓴다. */
+function setWideLook(element, on) {
+  element.innerHTML = on ? WIDE_ICONS.on : WIDE_ICONS.off;
+  const label = on ? "작게 보기" : "크게 보기";
+  element.title = label;
+  element.setAttribute("aria-label", label);
+  element.setAttribute("aria-pressed", String(on));
+}
+
 function applyWide() {
   const on = Boolean(prefs.chatWide);
   document.body.classList.toggle("chat-wide", on);
-  wideButton.innerHTML = on ? WIDE_ICONS.on : WIDE_ICONS.off;
-  const label = on ? "작게 보기" : "크게 보기";
-  wideButton.title = label;
-  wideButton.setAttribute("aria-label", label);
-  wideButton.setAttribute("aria-pressed", String(on));
+  for (const element of [wideButton, ...document.querySelectorAll(".review-wide")]) setWideLook(element, on);
   placePanel();
 }
 
@@ -1391,12 +1472,32 @@ function waitForWidth(min) {
   });
 }
 
+/** 채팅 너비가 바뀌는 움직임의 길이 — style.css .chat transition과 같다. */
+const WIDE_MS = 280;
+
+/** 채팅 너비 움직임이 끝나길 기다린다(동작 줄이기 · 닫힌 채팅이면 바로). */
+function waitForChatWidth() {
+  if (chat.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (event) => {
+      // 안쪽(복습 진행 막대 등)에서 올라온 transitionend는 넘긴다.
+      if (event && (event.target !== chat || event.propertyName !== "width")) return;
+      chat.removeEventListener("transitionend", done);
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(done, WIDE_MS + 80);
+    chat.addEventListener("transitionend", done);
+  });
+}
+
 async function toggleWide() {
   const next = !prefs.chatWide;
-  // 좁힐 때는 채팅부터 줄이고 창을 줄인다. 넓힐 때는 창이 넓어진 뒤에 채팅을 넓힌다(왼쪽이 잘리지 않게).
+  // 좁힐 때는 채팅이 다 줄어든 뒤에 창을 줄인다. 넓힐 때는 창이 넓어진 뒤에 채팅을 넓힌다(왼쪽이 잘리지 않게).
   if (!next) {
     prefs = { ...prefs, chatWide: false };
     applyWide();
+    await waitForChatWidth();
   }
   const saved = await window.nyaki.setPref("chatWide", next).catch(() => null);
   if (saved) prefs = { ...prefs, ...saved };
@@ -2593,6 +2694,10 @@ function renderWordForm() {
       const editor = richControl(multiline, state.fields[key], placeholder, (value) => {
         state.fields[key] = value;
         if (key === state.translationField) state.meaningTouched = true;
+        // 단어 · 예문이 비면 그 아래 다른 번역기 줄을 흐리게.
+        saveSheet
+          .querySelector(`.form-translators[data-field="${key}"]`)
+          ?.classList.toggle("empty", !stripInline(value).trim());
         // AI가 바꾼 칸을 손으로 고치면 되돌리기는 거둔다(다시 그리지 않고 — 커서가 그대로 있게).
         if (state.ai.before && key in state.ai.before) {
           state.ai.before = null;
@@ -2603,9 +2708,18 @@ function renderWordForm() {
       state.inputs[key] = editor;
       return formSub(key, label, editor, state.errors[key], Boolean(state.ai.before && key in state.ai.before));
     };
-    body.append(formCard(sub("term"), sub("pronunciation"), sub("meaning")));
+    // 단어 카드 · 예문 카드 아래 — 그 칸의 글을 넣은 채로 파파고 · DeepL · 구글 번역을 연다(채팅과 같은 줄).
+    const source = (state.id && findRead(state.id)?.source) || null;
+    const links = (key) => {
+      const row = translatorLinks(() => state.fields[key], source);
+      row.classList.add("form-translators");
+      row.dataset.field = key;
+      row.classList.toggle("empty", !stripInline(state.fields[key] ?? "").trim());
+      return row;
+    };
+    body.append(formCard(sub("term"), sub("pronunciation"), sub("meaning")), links("term"));
     if (aiState.aiChat) body.append(aiFillRow(state));
-    body.append(formCard(sub("example"), sub("exampleMeaning")), formCard(sub("description")));
+    body.append(formCard(sub("example"), sub("exampleMeaning")), links("example"), formCard(sub("description")));
 
     body.append(photoField(state));
 
@@ -2771,6 +2885,180 @@ function fillMeaningFromTranslation(entry) {
  * turned(방금 뒤집었는지 — 한 번만 움직인다), good, again, results(이번에 채점한 [카드, 점수] — 결과
  * 목록과, 더 하기에서 같은 카드를 빼는 데 쓴다), message }
  */
+// ── 엎드린 냐키 — 복습 카드 왼쪽 위에 걸터앉아 채점에 반응한다 ─────────────
+// 웹 테스트의 엎드린 냐키(web/src/components/lying-nyaki.tsx)와 같은 그림 · 움직임(style.css의 ln-*).
+// 외움이면 기쁜 반응 다섯 가지, 모름이면 머쓱한 반응 두 가지 중 하나(방금 나온 반응은 빼고 고른다).
+// 맥에서 더한 반응: 뒤집을 때 기웃(peek), 외움 3번 연속이면 축하(streak), 20초 넘게 카드를 안 넘기면
+// 졸기(sleep — 누르면 화들짝 wake), 다 봤을 때 기지개(stretch, 80% 넘게 맞히면 반짝까지 stretch-star).
+
+const CAT_HAPPY = ["smile", "hop", "heart", "purr", "sparkle"];
+const CAT_SHEEPISH = ["sweat", "puzzled"];
+/** 반응 한 번의 길이 — style.css의 애니메이션과 같다. 적혀 있지 않으면 1.4초. */
+const CAT_MS = { peek: 1100, wake: 800, streak: 1800, stretch: 1800, "stretch-star": 1800 };
+const CAT_REACT_MS = 1400;
+const CAT_SLEEP_AFTER_MS = 20_000;
+const CAT_STREAK = 3;
+
+let catSeq = 0;
+let catReaction = null;
+let catLast = null;
+let catStreak = 0;
+let catTimer = null;
+let catSleepTimer = null;
+
+/** 엎드린 냐키 그림. 필터 · 그라데이션 id는 그림마다 다르게(같은 문서에 두 장이 잠깐 겹쳐도 안 섞이게). */
+function lyingCatSvg(reaction) {
+  catSeq += 1;
+  const edge = `ln-edge-${catSeq}`;
+  const shadeId = `ln-shade-${catSeq}`;
+  const shade = `url(#${shadeId})`;
+  const paint = `fill="${shade}" stroke="${shade}"`;
+  const react = reaction ? ` data-react="${reaction}"` : "";
+  return `<svg class="ln" viewBox="0 14 164 104"${react} aria-hidden="true" focusable="false">
+<defs>
+<filter id="${edge}" x="-10%" y="-10%" width="120%" height="125%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="grown" />
+<feFlood flood-color="#aeb4c2" />
+<feComposite in2="grown" operator="in" result="edge" />
+<feDropShadow in="edge" dx="0" dy="1.5" stdDeviation="1.6" flood-color="#262a3a" flood-opacity="0.12" result="shadowed" />
+<feMerge><feMergeNode in="shadowed" /><feMergeNode in="SourceGraphic" /></feMerge>
+</filter>
+<linearGradient id="${shadeId}" gradientUnits="userSpaceOnUse" x1="0" y1="36" x2="0" y2="116">
+<stop offset="0" stop-color="#fdfeff" /><stop offset="0.78" stop-color="#f9fafd" /><stop offset="1" stop-color="#e9edf4" />
+</linearGradient>
+</defs>
+<g class="ln-all">
+<g filter="url(#${edge})">
+<g class="ln-breath">
+<path class="ln-tail" stroke="${shade}" d="M126 104 C140 108 142 114 154 113" />
+<path class="ln-fill" ${paint} d="M40 53 C58 49 66 58 80 62 C96 66 112 63 124 66.5 C135 69.5 140 79 139 92 C139 100 138 106 136 110 L134 113 C132.5 115 131 116 126 116 L46 116 C39 116 35 113 35 106 L35 104 C35 100 32 96 27 92.5 Z" />
+<g transform="translate(1 22)">
+<g class="ln-head">
+<path class="ln-fill ln-ear-l" ${paint} d="M19 35 L22.9 20.1 Q24 16 27.3 18.6 L40 29 Z" />
+<path class="ln-fill ln-ear-r" ${paint} d="M44 29.5 L54.4 16.8 Q57 13.5 58 17.6 L63 38.5 Z" />
+<path class="ln-fill" ${paint} d="M10 51 C10 36 22 26.5 38 26.5 C55 26.5 68 36 68 50 C68 64 56 72.5 38 72.5 C20 72.5 10 65 10 51 Z" />
+<g class="ln-blush"><ellipse cx="12.8" cy="57.6" rx="3.1" ry="1.8" /><ellipse cx="35.6" cy="58.6" rx="3.1" ry="1.8" /></g>
+<g class="ln-eyes ln-eyes-open"><ellipse cx="17.5" cy="52" rx="2.3" ry="2.6" /><ellipse cx="30" cy="53" rx="2.3" ry="2.6" /><circle class="ln-shine" cx="18.3" cy="51" r="0.85" /><circle class="ln-shine" cx="30.8" cy="52" r="0.85" /></g>
+<g class="ln-eyes ln-eyes-happy"><path d="M14.8 53 Q17.5 49.2 20.2 53" /><path d="M27.3 54 Q30 50.2 32.7 54" /></g>
+<g class="ln-eyes ln-eyes-flat"><path d="M15 52.5 H20" /><path d="M27.5 53.5 H32.5" /></g>
+<g class="ln-eyes ln-eyes-closed"><path d="M15 52 Q17.5 54.6 20 52" /><path d="M27.5 53 Q30 55.6 32.5 53" /></g>
+<path class="ln-mouth" d="M20.3 57 Q22 59.4 23.7 57 Q25.4 59.4 27.1 57" />
+<ellipse class="ln-yawn" cx="23.7" cy="59.2" rx="2" ry="2.5" />
+<path class="ln-sweat" d="M61 38 C 61 38, 58.2 42, 58.2 43.6 A 2.8 2.8 0 0 0 63.8 43.6 C 63.8 42, 61 38, 61 38 Z" />
+</g>
+</g>
+</g>
+</g>
+<g class="ln-fx">
+<path class="ln-heart" d="M66 36 C 66 33.6, 63 32.6, 61.6 34.6 C 60.2 32.6, 57.2 33.6, 57.2 36 C 57.2 38.6, 61.6 41.4, 61.6 41.4 C 61.6 41.4, 66 38.6, 66 36 Z" />
+<path class="ln-star ln-star-1" d="M8 44 L9.3 47.7 L13 49 L9.3 50.3 L8 54 L6.7 50.3 L3 49 L6.7 47.7 Z" />
+<path class="ln-star ln-star-2" d="M70 30 L71.5 34.5 L76 36 L71.5 37.5 L70 42 L68.5 37.5 L64 36 L68.5 34.5 Z" />
+<path class="ln-star ln-star-3" d="M38 22 L39.1 25.4 L42.5 26.5 L39.1 27.6 L38 31 L36.9 27.6 L33.5 26.5 L36.9 25.4 Z" />
+<path class="ln-star ln-star-4" d="M14 30 L15.1 33.4 L18.5 34.5 L15.1 35.6 L14 39 L12.9 35.6 L9.5 34.5 L12.9 33.4 Z" />
+<text class="ln-note ln-note-1" x="66" y="44">♪</text>
+<text class="ln-note ln-note-2" x="74" y="38">♫</text>
+<text class="ln-z ln-z-1" x="62" y="42">z</text>
+<text class="ln-z ln-z-2" x="62" y="42">z</text>
+<text class="ln-z ln-z-3" x="62" y="42">z</text>
+</g>
+</g>
+</svg>`;
+}
+
+/** 채팅 얼굴 — 엎드린 냐키의 머리(귀 · 눈 · 볼 · 입)를 동그라미에 맞게. */
+function catFaceSvg() {
+  catSeq += 1;
+  const edge = `cf-edge-${catSeq}`;
+  const shadeId = `cf-shade-${catSeq}`;
+  const paint = `fill="url(#${shadeId})" stroke="url(#${shadeId})" stroke-width="2" stroke-linejoin="round"`;
+  const ink = 'fill="none" stroke="#2b2d3a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  return `<svg class="cat-face" viewBox="4 9 70 70" aria-hidden="true" focusable="false">
+<defs>
+<filter id="${edge}" x="-10%" y="-10%" width="120%" height="125%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="0.9" result="grown" />
+<feFlood flood-color="#aeb4c2" />
+<feComposite in2="grown" operator="in" />
+<feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+</filter>
+<linearGradient id="${shadeId}" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="74">
+<stop offset="0" stop-color="#fdfeff" /><stop offset="0.8" stop-color="#f9fafd" /><stop offset="1" stop-color="#e9edf4" />
+</linearGradient>
+</defs>
+<g filter="url(#${edge})">
+<path ${paint} d="M19 35 L22.9 20.1 Q24 16 27.3 18.6 L40 29 Z" />
+<path ${paint} d="M44 29.5 L54.4 16.8 Q57 13.5 58 17.6 L63 38.5 Z" />
+<path ${paint} d="M10 51 C10 36 22 26.5 38 26.5 C55 26.5 68 36 68 50 C68 64 56 72.5 38 72.5 C20 72.5 10 65 10 51 Z" />
+</g>
+<ellipse cx="13.6" cy="57.6" rx="3.1" ry="1.8" fill="#f4a3b8" opacity="0.8" />
+<ellipse cx="36.4" cy="58.6" rx="3.1" ry="1.8" fill="#f4a3b8" opacity="0.8" />
+<ellipse cx="18.3" cy="52" rx="2.3" ry="2.6" fill="#2b2d3a" />
+<ellipse cx="30.8" cy="53" rx="2.3" ry="2.6" fill="#2b2d3a" />
+<circle cx="19.1" cy="51" r="0.85" fill="#fff" />
+<circle cx="31.6" cy="52" r="0.85" fill="#fff" />
+<path ${ink} d="M21.1 57 Q22.8 59.4 24.5 57 Q26.2 59.4 27.9 57" />
+</svg>`;
+}
+
+/** 카드(또는 결과 요약) 위에 걸터앉은 냐키 자리 — 지금 반응으로 그린다. */
+function catHolder() {
+  const holder = document.createElement("span");
+  holder.className = "review-cat";
+  holder.setAttribute("aria-hidden", "true");
+  holder.innerHTML = lyingCatSvg(catReaction);
+  return holder;
+}
+
+/** 반응을 정한다(그림은 다음 renderReview가 그린다). 끝나면 다시 엎드린다 — 졸기는 깨울 때까지. */
+function setCat(reaction) {
+  clearTimeout(catTimer);
+  catReaction = reaction;
+  if (!reaction || reaction === "sleep") return;
+  catTimer = setTimeout(() => {
+    catReaction = null;
+    reviewSheet.querySelector(".review-cat svg")?.removeAttribute("data-react");
+  }, CAT_MS[reaction] ?? CAT_REACT_MS);
+}
+
+/** 반응을 정하고 지금 있는 자리에 바로 그린다(다시 그리면 애니메이션이 처음부터). */
+function playCat(reaction) {
+  setCat(reaction);
+  const holder = reviewSheet.querySelector(".review-cat");
+  if (holder) holder.innerHTML = lyingCatSvg(reaction);
+}
+
+/** 채점 반응 — 외움 3번 연속이면 축하, 아니면 웹과 같이 고른다(방금 나온 반응은 빼고). */
+function catForGrade(value) {
+  catStreak = value === "good" ? catStreak + 1 : 0;
+  if (catStreak > 0 && catStreak % CAT_STREAK === 0) return "streak";
+  const pool = (value === "good" ? CAT_HAPPY : CAT_SHEEPISH).filter((reaction) => reaction !== catLast);
+  catLast = pool[Math.floor(Math.random() * pool.length)] ?? pool[0];
+  return catLast;
+}
+
+/** 카드를 보는 동안 20초 넘게 안 넘기면 존다. 다시 그릴 때마다 처음부터 센다. */
+function armCatSleep() {
+  clearTimeout(catSleepTimer);
+  if (review?.status !== "ready") return;
+  catSleepTimer = setTimeout(() => {
+    if (review?.status === "ready" && !reviewSheet.hidden) playCat("sleep");
+  }, CAT_SLEEP_AFTER_MS);
+}
+
+/** 조는 중에 누르면 화들짝 깬다. 누른 게 채점 · 뒤집기면 그 반응이 바로 이어서 덮는다. */
+function wakeCat() {
+  if (!review) return;
+  if (catReaction === "sleep") playCat("wake");
+  armCatSleep();
+}
+
+function resetCat() {
+  clearTimeout(catTimer);
+  clearTimeout(catSleepTimer);
+  catReaction = null;
+  catLast = null;
+  catStreak = 0;
+}
+
 let review = null;
 let reviewMoodTimer = null;
 
@@ -2780,6 +3068,7 @@ function startReview() {
   if (!chatShown()) openChat();
   closeSettings();
   if (review) return;
+  resetCat();
   review = { status: "loading", cards: [], index: 0, flipped: false, turned: false, good: 0, again: 0, results: [], message: "" };
   renderReview();
   void loadReviewCards(review);
@@ -2797,7 +3086,9 @@ async function loadReviewCards(state) {
     state.message = result.error;
   } else {
     state.cards = result.cards ?? [];
-    state.status = state.cards.length > 0 ? "ready" : state.good + state.again > 0 ? "done" : "empty";
+    if (state.cards.length > 0) state.status = "ready";
+    else if (state.good + state.again > 0) finishReview(state);
+    else state.status = "empty";
   }
   renderReview();
 }
@@ -2806,6 +3097,7 @@ function closeReview() {
   if (!review) return;
   const graded = review.good + review.again;
   review = null;
+  resetCat();
   clearTimeout(reviewMoodTimer);
   setMood("normal");
   reviewSheet.hidden = true;
@@ -2819,6 +3111,26 @@ function flipReview() {
   if (state?.status !== "ready") return;
   state.flipped = !state.flipped;
   state.turned = true;
+  if (state.flipped) setCat("peek");
+  renderReview();
+}
+
+/** 다 봤을 때(또는 그만하기) — 결과 화면으로. 고양이는 기지개, 80% 넘게 맞혔으면 반짝까지. */
+function finishReview(state) {
+  state.status = "done";
+  const total = state.good + state.again;
+  setCat(total > 0 && state.good / total >= 0.8 ? "stretch-star" : "stretch");
+}
+
+/** 그만하기 — 채점한 것까지로 결과를 본다. 아직 하나도 안 했으면 그냥 닫는다. */
+function stopReview() {
+  const state = review;
+  if (state?.status !== "ready") return;
+  if (state.good + state.again === 0) {
+    closeReview();
+    return;
+  }
+  finishReview(state);
   renderReview();
 }
 
@@ -2833,10 +3145,11 @@ function gradeReview(value) {
   setMood(value === "good" ? "happy" : "angry");
   clearTimeout(reviewMoodTimer);
   reviewMoodTimer = setTimeout(() => setMood("normal"), 1200);
+  setCat(catForGrade(value));
   state.index += 1;
   state.flipped = false;
   state.turned = false;
-  if (state.index >= state.cards.length) state.status = "done";
+  if (state.index >= state.cards.length) finishReview(state);
   renderReview();
 }
 
@@ -3020,12 +3333,26 @@ function renderReview() {
   back.addEventListener("click", closeReview);
   const title = sheetText("복습", "sheet-title");
   title.id = "review-title";
-  head.append(back, title);
+  // 오른쪽 — (카드를 보는 중이면) 몇 번째 · 그만하기, 그리고 크게 보기(채팅 머리말 단추와 같은 설정)
+  const tools = document.createElement("div");
+  tools.className = "review-head-tools";
+  const wide = document.createElement("button");
+  wide.type = "button";
+  wide.className = "chat-round review-wide";
+  setWideLook(wide, Boolean(prefs.chatWide));
+  wide.addEventListener("click", () => void toggleWide());
+  head.append(back, title, tools);
   const parts = [head];
 
   if (state.status === "ready") {
     const count = sheetText(`${state.index + 1} / ${state.cards.length}`, "review-count");
-    head.append(count);
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "review-stop";
+    stop.textContent = "그만하기";
+    stop.title = "여기까지 채점한 것으로 결과 보기";
+    stop.addEventListener("click", stopReview);
+    tools.append(count, stop);
     const progress = document.createElement("div");
     progress.className = "review-progress";
     const bar = document.createElement("span");
@@ -3033,6 +3360,7 @@ function renderReview() {
     progress.append(bar);
     parts.push(progress);
   }
+  tools.append(wide);
 
   const body = document.createElement("div");
   body.className = "sheet-body";
@@ -3069,13 +3397,19 @@ function renderReview() {
     body.append(sheetText(say.reviewEmpty, "review-note"));
     foot([["닫기", closeReview, true]]);
   } else if (state.status === "done") {
-    body.append(reviewSummary(state, say), ...reviewResultGroups(state));
+    const stage = document.createElement("div");
+    stage.className = "review-stage done";
+    stage.append(catHolder(), reviewSummary(state, say));
+    body.append(stage, ...reviewResultGroups(state));
     foot([
       ["닫기", closeReview],
       ["더 하기", reload, true],
     ]);
   } else {
-    body.append(reviewCardButton(state, state.cards[state.index]));
+    const stage = document.createElement("div");
+    stage.className = "review-stage";
+    stage.append(catHolder(), reviewCardButton(state, state.cards[state.index]));
+    body.append(stage);
     foot([
       ["모름", () => gradeReview("again")],
       ["외움", () => gradeReview("good"), true],
@@ -3084,13 +3418,18 @@ function renderReview() {
 
   reviewSheet.replaceChildren(...parts);
   reviewSheet.hidden = false;
+  armCatSleep();
 }
+
+// 조는 냐키는 복습 화면 어디를 눌러도 깬다(누른 단추의 할 일은 그대로).
+reviewSheet.addEventListener("pointerdown", wakeCat, true);
 
 // 복습 시트가 열려 있을 때 — Space · Enter 뒤집기, 1 모름, 2 외움(글을 적는 칸에서는 그대로).
 document.addEventListener("keydown", (event) => {
   if (!review || reviewSheet.hidden || !settingsSheet.hidden) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]")) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  wakeCat();
   if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     flipReview();

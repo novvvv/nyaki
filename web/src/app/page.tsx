@@ -29,9 +29,9 @@ import { FREE_PHOTOS, PLANS } from "@/lib/pricing-plans";
 import { cn } from "@/lib/utils";
 
 /**
- * 냐키 소개(nyaki.kr 첫 화면) — 로그인과 상관없이 모두에게 같은 소개를 보여 준다.
- * 로그인한 사람의 첫 화면은 /dashboard다(로고 · 로그인 뒤 돌아오는 곳). 앱(홈 화면에
- * 설치)에서는 소개 대신 오늘 화면으로 보낸다.
+ * 냐키 소개(nyaki.kr 첫 화면) — 로그인하지 않은 사람에게 보여 준다. 로그인한 사람은
+ * 대시보드(/dashboard)로, 앱(홈 화면에 설치)에서는 오늘 화면으로 바로 보낸다. 로그인
+ * 상태를 확인하는 동안에는 고양이만 보인다.
  *
  * 쓰는 법의 화면 그림은 예시 데이터로 찍은 실제 화면이고(public/screens), 맥 앱 · AI ·
  * 입양권 장면은 landing-demos.tsx가 그린다. 움직임은 globals.css의 land-* · mk-* 규칙이고,
@@ -42,14 +42,12 @@ export default function HomePage() {
   const appMode = useAppMode();
   const router = useRouter();
   useEffect(() => {
-    if (appMode && user) router.replace("/today");
+    if (user) router.replace(appMode ? "/today" : "/dashboard");
   }, [appMode, user, router]);
-  if (appMode && (!ready || user)) return <CatOnly />;
+  if (!ready || user) return <CatOnly />;
 
-  const start = user
-    ? { href: "/dashboard", label: "내 단어장 열기" }
-    : { href: START_HREF, label: "무료로 시작하기" };
-  const adopt = user ? start : { href: START_HREF, label: "바로 입양하기" };
+  const start = { href: START_HREF, label: "무료로 시작하기" };
+  const adopt = { href: START_HREF, label: "바로 입양하기" };
 
   return (
     <main className="break-keep">
@@ -62,7 +60,7 @@ export default function HomePage() {
   );
 }
 
-/** 앱에서 로그인 상태를 확인하는 동안, 그리고 오늘 화면으로 넘어가는 동안 — 고양이만. */
+/** 로그인 상태를 확인하는 동안, 그리고 대시보드 · 오늘 화면으로 넘어가는 동안 — 고양이만. */
 function CatOnly() {
   const nyaki = useNyakiImage();
   return (

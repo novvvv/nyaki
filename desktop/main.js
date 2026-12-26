@@ -136,13 +136,14 @@ let win = null;
 let tray = null;
 let busy = false;
 
-/** 오른쪽 아래 캐릭터 — 냥키(사람 그림) · 냐키(하얀 고양이, 코드로 그림). 고른 건 settings.json에 둔다.
- *  키(nyaki · cat)는 저장된 설정과 맞추려고 그대로 둔다. */
+/** 오른쪽 아래 캐릭터 — 냐키(하얀 고양이, 코드로 그림). 고른 건 settings.json에 둔다.
+ *  냥키(사람 그림, 키 nyaki)는 잠시 뺐다 — 다시 넣으려면 아래 줄을 살리면 메뉴 막대 '캐릭터'가 돌아온다.
+ *  예전에 냥키를 골랐던 설정도 냐키로 연다. 키(nyaki · cat)는 저장된 설정과 맞추려고 그대로 둔다. */
 const CHARACTERS = [
-  ["nyaki", "냥키"],
+  // ["nyaki", "냥키"],
   ["cat", "냐키"],
 ];
-let character = "nyaki";
+let character = "cat";
 /** 웹 냐키 계정 로그인(auth.js) — app이 준비된 뒤 만든다(키체인을 쓰므로). */
 let auth = null;
 /** 채팅 기록(history.js) — 이 맥에만. */
@@ -584,15 +585,20 @@ function updateTrayMenu() {
         label: win?.isVisible() ? "냐키 숨기기" : "냐키 보이기",
         click: toggleWindow,
       },
-      {
-        label: "캐릭터",
-        submenu: CHARACTERS.map(([id, label]) => ({
-          label,
-          type: "radio",
-          checked: character === id,
-          click: () => setCharacter(id),
-        })),
-      },
+      // 고를 캐릭터가 둘 이상일 때만
+      ...(CHARACTERS.length > 1
+        ? [
+            {
+              label: "캐릭터",
+              submenu: CHARACTERS.map(([id, label]) => ({
+                label,
+                type: "radio",
+                checked: character === id,
+                click: () => setCharacter(id),
+              })),
+            },
+          ]
+        : []),
       {
         label: "오른쪽 아래로 돌려놓기",
         click: goHome,

@@ -9,7 +9,7 @@
     <title>냐키</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body class="character-cat">
     <!-- 말풍선 — 냐키 머리 위. 처음 안내 · 로그인 소식처럼 짧은 말. -->
     <section id="bubble" class="bubble hit" hidden aria-live="polite">
       <div id="bubble-body" class="bubble-body"></div>
@@ -84,11 +84,12 @@
       src="../assets/nyaki/normal.webp"
       alt="냥키 — 누르면 채팅이 열려요"
       draggable="false"
+      hidden
     />
 
-    <!-- 냐키(하얀 고양이) — 냥키 대신 고를 수 있는 캐릭터(메뉴 막대 → 캐릭터). 코드로 그리고,
+    <!-- 냐키(하얀 고양이) — 지금은 이 캐릭터만(냥키는 잠시 뺐다, main.js CHARACTERS). 코드로 그리고,
          기분(data-mood: normal · fighting · happy · angry)에 따라 style.css가 움직인다. -->
-    <div id="cat" class="cat hit" role="img" aria-label="냐키 — 누르면 채팅이 열려요" data-pose="stand" hidden>
+    <div id="cat" class="cat hit" role="img" aria-label="냐키 — 누르면 채팅이 열려요" data-pose="stand">
       <svg class="cat-svg" viewBox="0 0 160 120" aria-hidden="true">
         <defs>
           <linearGradient id="cat-shade" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="116">

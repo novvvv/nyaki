@@ -94,6 +94,12 @@ def _upload(client: TestClient, store: FakeStore, word_id: str = "w1", size: int
     return key
 
 
+def _photo_features(client: TestClient) -> dict:
+    """기능 확인 응답 중 사진 칸만 — AI 칸은 tests/ai에서 본다."""
+    features = client.get("/v1/me/features").json()
+    return {key: features[key] for key in ("card_photos", "photo_limit", "photos_used")}
+
+
 def _attach(client: TestClient, store: FakeStore, word_id: str = "w1") -> str:
     """올리고 붙이기까지. 정식 키를 돌려준다."""
     key = _upload(client, store, word_id)
@@ -110,7 +116,7 @@ def test_free_account_gets_photos_up_to_the_limit(
     store: FakeStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, _ = _client(monkeypatch, premium=False)
-    assert client.get("/v1/me/features").json() == {
+    assert _photo_features(client) == {
         "card_photos": True,
         "photo_limit": 100,
         "photos_used": 0,
@@ -149,7 +155,7 @@ def test_paid_account_shows_no_limit_but_has_a_hidden_cap(
     store: FakeStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, _ = _client(monkeypatch, premium=True)
-    assert client.get("/v1/me/features").json() == {
+    assert _photo_features(client) == {
         "card_photos": True,
         "photo_limit": None,
         "photos_used": 0,
@@ -175,7 +181,7 @@ def test_no_storage_means_off_even_for_premium(monkeypatch: pytest.MonkeyPatch) 
     set_photo_store(None)
     try:
         client, _ = _client(monkeypatch, premium=True)
-        assert client.get("/v1/me/features").json() == {
+        assert _photo_features(client) == {
             "card_photos": False,
             "photo_limit": 0,
             "photos_used": 0,

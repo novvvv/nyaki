@@ -14,6 +14,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from ..models import (
+    AiUsageModel,
     AttendanceLogModel,
     CardModel,
     CaughtFishModel,
@@ -51,6 +52,7 @@ USER_TABLES = (
     GuestbookEntryModel,
     DesktopLoginCodeModel,
     DesktopReadModel,
+    AiUsageModel,
 )
 
 

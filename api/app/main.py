@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .account.routes import desktop_login_router
 from .account.routes import router as account_router
+from .ai.routes import router as ai_router
 from .content.routes import router as content_router
 from .core.auth import initialize_firebase
 from .core.config import get_settings
@@ -42,6 +43,7 @@ app.include_router(attendance_router)
 app.include_router(account_router)
 app.include_router(desktop_login_router)
 app.include_router(desktop_reads_router)
+app.include_router(ai_router)
 
 
 @app.get("/health", tags=["health"])

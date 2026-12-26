@@ -16,11 +16,13 @@ default vs server_default
   guestbook.py — nyaki-web 방명록 (GuestbookEntryModel)
   desktop_login.py — 맥 냐키 앱 로그인 일회용 코드 (DesktopLoginCodeModel)
   desktop_read.py — 맥 냐키 앱 채팅 기록 (DesktopReadModel)
+  ai.py       — 냐키 AI 채팅 티켓 (AiUsageModel)
 
 기존 코드는 `from .models import WordBookModel` 형태로 이 패키지를 그대로 쓴다 —
 아래 재수출 덕분에 import 구문을 안 고쳐도 된다.
 """
 
+from .ai import AiUsageModel
 from .content import ArtistModel, FishModel, PostModel
 from .desktop_login import DesktopLoginCodeModel
 from .desktop_read import DesktopReadModel
@@ -58,4 +60,5 @@ __all__ = [
     "GuestbookEntryModel",
     "DesktopLoginCodeModel",
     "DesktopReadModel",
+    "AiUsageModel",
 ]

@@ -17,6 +17,7 @@ from firebase_admin import auth
 from sqlalchemy import func, select
 
 from app.account.services import USER_TABLES
+from app.ai.tickets import record
 from app.core.auth import CurrentUser, get_current_user, get_current_user_id, require_admin_id
 from app.core.database import Base, SessionLocal, engine
 from app.main import app
@@ -97,6 +98,9 @@ def _fill(client: TestClient) -> None:
     assert client.post("/v1/desktop-login/codes", json={"challenge": "c" * 43}).status_code == 201
     # 맥 앱 채팅 기록(사진 없이)
     assert client.put("/v1/desktop/reads/read-0001", json={"text": "今日"}).status_code == 200
+    # 냐키 AI 채팅 티켓 — 모델을 부르지 않고 쓴 기록만 남긴다
+    with SessionLocal() as session:
+        record(session, uid, datetime.now(timezone.utc), counted=True, input_tokens=10, output_tokens=5)
 
 
 def _counts(user: str) -> dict[str, int]:

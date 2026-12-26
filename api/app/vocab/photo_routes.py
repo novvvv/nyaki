@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..ai.model import get_chat_model
+from ..ai.tickets import has_ai_chat, now_utc, peek
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
 from ..core import photos as photo_rules
@@ -91,14 +93,29 @@ def get_features(
     session: Session = Depends(get_session),
     user_id: str = Depends(get_current_user_id),
 ) -> FeaturesResponse:
+    ai = _ai_features(session, user_id)
     if not has_card_photos(user_id):
-        return FeaturesResponse(card_photos=False, photo_limit=0, photos_used=0)
+        return FeaturesResponse(card_photos=False, photo_limit=0, photos_used=0, **ai)
     return FeaturesResponse(
         card_photos=True,
         # 유료는 화면에 "무제한" — 한도(PAID_PHOTO_LIMIT)는 장난만 막는다.
         photo_limit=None if has_paid_photos(user_id) else photo_limit(user_id),
         photos_used=_photos_used(session, user_id),
+        **ai,
     )
+
+
+def _ai_features(session: Session, user_id: str) -> dict:
+    """냐키 AI 채팅을 쓸 수 있는가와 이번 달 티켓(app/ai/tickets.py)."""
+    if get_chat_model() is None or not has_ai_chat(user_id):
+        return {"ai_chat": False}
+    tickets = peek(session, user_id, now_utc())
+    return {
+        "ai_chat": True,
+        "ai_tickets": tickets.limit,
+        "ai_tickets_left": tickets.left,
+        "ai_tickets_reset_at": tickets.resets_at,
+    }
 
 
 @router.post("/words/{word_id}/photo/upload-url", response_model=PhotoUploadResponse)

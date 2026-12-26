@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     r2_access_key_id: str = ""
     r2_secret_access_key: str = ""
     r2_bucket: str = ""
+    # 냐키 AI 채팅(Claude Haiku). 키가 비면 AI 기능이 꺼진다. 키는 운영 서버 .env에만 둔다.
+    anthropic_api_key: str = ""
+    # Pro가 한 달에 받는 AI 티켓 수 — 질문 한 번(끝까지 받은 답)에 한 장.
+    ai_monthly_tickets: int = 300
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -29,6 +33,10 @@ class Settings(BaseSettings):
     @property
     def premium_uid_list(self) -> list[str]:
         return [uid.strip() for uid in self.premium_uids.split(",") if uid.strip()]
+
+    @property
+    def ai_configured(self) -> bool:
+        return bool(self.anthropic_api_key.strip())
 
     @property
     def r2_configured(self) -> bool:

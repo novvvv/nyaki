@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
 
 import { Reveal } from "@/components/land-motion";
-import { MacCaptureDemo } from "@/components/landing-demos";
+import {
+  MacCaptureDemo,
+  ScreenPermissionDemo,
+} from "@/components/landing-demos";
 import {
   FactList,
   Keys,
@@ -19,7 +22,8 @@ export const metadata: Metadata = { title: "맥 냐키 · Nyaki" };
  * 맨 위 장면(만화 말풍선을 드래그해서 읽고 단어장에 넣기)은 landing-demos.tsx가 그리고,
  * 쓰는 법 네 단계의 그림은 맥 앱을 실제로 찍은 화면이다(public/mac). 아직 내려받을 수 없어서
  * 다운로드는 "준비 중"으로 둔다. 움직임은 globals.css의 land-* · mk-*이고, 동작 줄이기를 켜면
- * 멈춰 보인다.
+ * 멈춰 보인다. 화면 녹화 허용은 사람들이 가장 많이 막히는 곳이라 단계와 설정 화면 그림
+ * (ScreenPermissionDemo)을 같이 둔다.
  */
 
 /** land-rise가 시작되는 때 — land-motion의 delay()는 클라이언트 쪽 함수라 여기서 따로 만든다. */
@@ -79,10 +83,44 @@ const STEPS: {
   },
 ];
 
-const SETUP: { title: string; body: string }[] = [
+const SETUP: {
+  title: string;
+  body: string;
+  steps?: ReactNode[];
+  /** 단계 아래 옅은 상자 — 놓치기 쉬운 것 */
+  note?: ReactNode;
+  demo?: boolean;
+}[] = [
   {
     title: "화면 녹화 허용",
-    body: "시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹화(이전 macOS는 화면 기록)에서 냐키를 켜 주세요. 고른 곳을 찍으려면 필요해요.",
+    body: "고른 곳을 찍으려면 필요해요. 처음 한 번만 하면 돼요.",
+    steps: [
+      <>
+        냐키 채팅의 <b className="font-medium">설정 열기</b>를 누르거나, 시스템
+        설정 &gt; 개인정보 보호 및 보안 &gt; 화면 및 시스템 오디오 녹화(이전
+        macOS는 화면 기록)로 가요.
+      </>,
+      <>
+        목록에서 <b className="font-medium">냐키</b> 스위치를 켜요. 목록에
+        없으면 아래 <b className="font-medium">+</b>를 누르고 응용 프로그램에서
+        냐키를 골라요. 영어 &lsquo;nyaki&rsquo;로 검색하면 나오지 않아요.
+      </>,
+      <>
+        <b className="font-medium text-[var(--mk-ink)]">냐키를 다시 켜요.</b>{" "}
+        맥이 묻는 창이 뜨면 <b className="font-medium">종료 후 다시 열기</b>를
+        눌러요. 안 뜨면 냐키 채팅의{" "}
+        <b className="font-medium">냐키 다시 켜기</b>를 누르거나, 메뉴 막대
+        고양이 아이콘에서 <b className="font-medium">냐키 끝내기</b>를 누른 뒤
+        다시 켜요.
+      </>,
+    ],
+    note: (
+      <>
+        다시 켜기 전에는 스위치를 켜도 계속 &lsquo;화면을 볼 수 없다&rsquo;고
+        나와요. 냐키는 Dock에 없어서 강제 종료(⌥⌘Esc) 목록에도 나오지 않아요.
+      </>
+    ),
+    demo: true,
   },
   {
     title: "번역 언어 받기",
@@ -99,6 +137,7 @@ const TIPS: string[] = [
   "설정(톱니)에서 고른 화면을 카드 사진으로 넣을지, 읽은 글자를 예문으로 넣을지 정할 수 있어요.",
   "채팅 기록은 맥에 최근 100줄까지 저장돼요.",
   "메뉴 막대에서 캐릭터를 냐키나 냥키로 바꿀 수 있어요.",
+  "새로 설치한 뒤에 다시 화면을 볼 수 없다고 하면, 화면 녹화 목록에서 냐키를 −로 지우고 다시 넣어 주세요.",
 ];
 
 export default function MacPage() {
@@ -202,8 +241,9 @@ export default function MacPage() {
       </section>
 
       <section
+        id="setup"
         aria-labelledby="setup-title"
-        className="grid gap-12 pt-28 sm:pt-36 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+        className="grid scroll-mt-24 gap-12 pt-28 sm:pt-36 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
       >
         <Reveal>
           <SectionHead
@@ -230,6 +270,26 @@ export default function MacPage() {
                   <p className="mt-2 pl-[38px] text-[15px] leading-[1.75] text-[var(--mk-sub)]">
                     {item.body}
                   </p>
+                  {item.steps && (
+                    <ol className="mt-3 flex flex-col gap-2 pl-[38px] text-[15px] leading-[1.75] text-[var(--mk-sub)]">
+                      {item.steps.map((step, stepIndex) => (
+                        <li key={stepIndex} className="flex gap-2">
+                          <span className="shrink-0 text-[var(--mk-ink)]">
+                            {stepIndex + 1}.
+                          </span>
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {item.note && (
+                    <p className="mt-3 rounded-[14px] bg-[var(--mk-chip)] px-4 py-3 text-[14px] leading-[1.7] text-[var(--mk-ink)] sm:ml-[38px]">
+                      {item.note}
+                    </p>
+                  )}
+                  {item.demo && (
+                    <ScreenPermissionDemo className="mt-5 sm:ml-[38px]" />
+                  )}
                 </div>
               </Reveal>
             </li>

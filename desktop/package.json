@@ -44,6 +44,7 @@
       "category": "public.app-category.education",
       "minimumSystemVersion": "13.0",
       "identity": "-",
+      "sign": "./scripts/sign.js",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "extendInfo": {

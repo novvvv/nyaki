@@ -435,7 +435,7 @@ function MacSection() {
           href="/mac"
           className="inline-flex items-center gap-1.5 text-[15px] font-medium underline decoration-[var(--mk-line-strong)] underline-offset-4 transition-colors hover:decoration-[var(--mk-ink)]"
         >
-          맥 앱 쓰는 법 보기 <span aria-hidden>→</span>
+          맥 앱 쓰는 법 · 권한 설정 보기 <span aria-hidden>→</span>
         </Link>
       </p>
     </section>

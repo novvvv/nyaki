@@ -28,6 +28,7 @@ const chatInput = document.getElementById("chat-input");
 const chatSend = document.getElementById("chat-send");
 const settingsSheet = document.getElementById("settings-sheet");
 const saveSheet = document.getElementById("save-sheet");
+const reviewSheet = document.getElementById("review-sheet");
 const figure = document.getElementById("nyaki");
 const cat = document.getElementById("cat");
 
@@ -105,8 +106,8 @@ const LINES = {
     read: "읽어 왔어요.",
     added: (book) => `${book || "단어장"}에 추가했어요.`,
     empty: "글자를 찾지 못했어요.\n글자가 있는 곳을 조금 넓게 골라 주세요.",
-    permission:
-      "화면을 볼 수 없어요.\n시스템 설정 → 개인정보 보호 및 보안 →\n화면 및 시스템 오디오 녹화에서 허용하고\n냐키를 다시 켜 주세요.\n(개발 중에는 냐키를 실행한 터미널 앱을 허용)",
+    permission: "화면을 볼 수 없어요.\n① 설정 열기 → 목록에서 냐키 켜기\n② 냐키 다시 켜기\n맥은 냐키를 다시 켜야 허락을 알아채요.",
+    permissionDev: "(개발 중에는 냐키를 실행한 터미널 앱을 허용)",
     error: (message) => `읽다가 문제가 생겼어요.\n${message}`,
     translating: "번역하는 중이에요…",
     needsDownload: (source) =>
@@ -121,6 +122,18 @@ const LINES = {
     loginCancelled: "로그인을 취소했어요.",
     loginError: (message) => `로그인하지 못했어요.\n${message}`,
     loggedOut: "로그아웃했어요.",
+    reviewDue: (total) => `복습할 단어가 ${total}개 있어요.\n지금 해 볼까요?`,
+    reviewLoading: "카드를 불러오고 있어요…",
+    reviewLogin: "웹 냐키 계정으로 로그인하면\n여기서 복습할 수 있어요.",
+    reviewEmpty: "지금 복습할 단어가 없어요.\n다음에 알려 드릴게요.",
+    reviewFailed: "카드를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    reviewDoneTitle: "다 봤어요!",
+    reviewMore: "더 볼 카드가 있으면 이어서 볼 수 있어요.",
+    reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 드려요. 웹 테스트와 같은 단어예요.",
+    reviewEveryHelp: "분 단위로 적어요(5분~1440분).",
+    reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보여요. 처음에 맥이 알림 허용을 물어요.",
+    reviewQuietHelp: "밤 11시부터 아침 8시까지는 알리지 않아요.",
+    reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있어요.",
   },
   cat: {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
@@ -173,8 +186,8 @@ const LINES = {
     read: "읽어 왔다냥!",
     added: (book) => `${book || "단어장"}에 저장했다냥!`,
     empty: "글자를 못 찾았다냥.\n글자가 있는 곳을 조금 넓게 골라 달라냥.",
-    permission:
-      "화면을 볼 수 없다냥.\n시스템 설정 → 개인정보 보호 및 보안 →\n화면 및 시스템 오디오 녹화에서 허용하고\n다시 켜 달라냥.\n(개발 중에는 실행한 터미널 앱을 허용)",
+    permission: "화면을 볼 수 없다냥.\n① 설정 열기 → 목록에서 냐키 켜기\n② 냐키 다시 켜기\n맥은 다시 켜야 허락을 알아챈다냥.",
+    permissionDev: "(개발 중에는 실행한 터미널 앱을 허용)",
     error: (message) => `읽다가 문제가 생겼다냥.\n${message}`,
     translating: "번역하는 중이다냥…",
     needsDownload: (source) =>
@@ -189,6 +202,18 @@ const LINES = {
     loginCancelled: "로그인을 취소했다냥.",
     loginError: (message) => `로그인하지 못했다냥.\n${message}`,
     loggedOut: "로그아웃했다냥.",
+    reviewDue: (total) => `복습할 단어가 ${total}개 있다냥!\n지금 해 볼까냥?`,
+    reviewLoading: "카드를 가져오는 중이다냥…",
+    reviewLogin: "웹 냐키 계정으로 로그인하면\n여기서 복습할 수 있다냥.",
+    reviewEmpty: "지금 복습할 단어가 없다냥.\n다음에 알려 주겠다냥.",
+    reviewFailed: "카드를 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    reviewDoneTitle: "다 봤다냥!",
+    reviewMore: "더 볼 카드가 있으면 이어서 볼 수 있다냥.",
+    reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
+    reviewEveryHelp: "분 단위로 적어 달라냥(5분~1440분).",
+    reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보인다냥. 처음에 맥이 알림 허용을 묻는다냥.",
+    reviewQuietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
+    reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있다냥.",
   },
 };
 
@@ -389,7 +414,8 @@ function copyAction(text) {
 //   { type: "read", id, createdAt, photo, status: "reading" | "done" | "failed",
 //     text, translation, source, fail?: { kind, message }, note?,
 //     local(이 맥에 남김), added(단어장에 넣은 것 — [{ bookTitle, term, photo, ... }]) }
-//   { type: "say", text, createdAt } — 저장하지 않는 냐키 말(로그인 소식 등)
+//   { type: "say", text, permission?, review?, createdAt } — 저장하지 않는 냐키 말(로그인 소식 등 · permission이면
+//     "설정 열기 · 냐키 다시 켜기", review면 복습 알림의 "지금 하기")
 //   { type: "ask", id, createdAt, question, quote(붙인 읽은 글 — 짧게) | null, content(서버에 보낸 질문),
 //     text(답), status: "waiting" | "streaming" | "done" | "failed" } — 냐키 AI 문답(이번 실행에서만)
 
@@ -407,7 +433,7 @@ let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
 /** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기 · 자동 실행,
- *  AI 강조 · 티켓 찢기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
+ *  AI 강조 · 티켓 찢기, 복습 알림. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -419,6 +445,11 @@ let prefs = {
   emphasisHighlight: false,
   ticketBurst: true,
   openAtLogin: true,
+  reviewRemind: true,
+  reviewEvery: 180,
+  reviewAlert: "bubble",
+  reviewQuiet: true,
+  reviewSize: 10,
   packaged: false,
 };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -539,6 +570,23 @@ function toggleChat() {
 function addEntry(entry) {
   entries.push(entry);
   renderChat({ toBottom: true });
+}
+
+/** 화면 녹화 권한 안내 — 커서로 켠 개발 버전에서만 터미널 앱 줄을 붙인다. */
+function permissionText(say) {
+  return prefs.packaged ? say.permission : `${say.permission}\n${say.permissionDev}`;
+}
+
+/**
+ * 권한 안내 아래 단추 — "설정 열기"는 맥 설정의 화면 녹화 목록을, "냐키 다시 켜기"는 냐키를 껐다 켠다
+ * (맥은 다시 켜야 허락을 알아채는데, 냐키는 Dock 아이콘이 없어 끄는 곳을 찾기 어렵다).
+ */
+const PERMISSION_ACTIONS = [
+  ["설정 열기", () => window.nyaki.openPermissionSettings(), true],
+  ["냐키 다시 켜기", () => window.nyaki.relaunch()],
+];
+function permissionActions() {
+  return actionsRow(PERMISSION_ACTIONS);
 }
 
 function findRead(id) {
@@ -696,8 +744,8 @@ function readRows(entry) {
 
   if (entry.status === "failed") {
     const { kind, message } = entry.fail ?? {};
-    const text = kind === "empty" ? say.empty : kind === "permission" ? say.permission : say.error(message ?? "");
-    const under = kind === "permission" ? [actionsRow([["설정 열기", () => window.nyaki.openPermissionSettings(), true]])] : [];
+    const text = kind === "empty" ? say.empty : kind === "permission" ? permissionText(say) : say.error(message ?? "");
+    const under = kind === "permission" ? [permissionActions()] : [];
     rows.push(nyakiRow([[[textBlock(text, "msg-text")]]], under));
     return rows;
   }
@@ -1275,7 +1323,14 @@ function renderChat({ toBottom = false } = {}) {
       // 사진만 못 붙였을 때(이번 실행에서만)
       if (entry.note) rows.push(nyakiRow([[[textBlock(entry.note, "msg-text")]]]));
     }
-    else rows.push(nyakiRow([[[textBlock(entry.text, "msg-text")]]]));
+    else {
+      const under = entry.permission
+        ? [permissionActions()]
+        : entry.review
+          ? [actionsRow([["지금 하기", startReview, true]])]
+          : [];
+      rows.push(nyakiRow([[[textBlock(entry.text, "msg-text")]]], under));
+    }
   }
   const keepBottom = toBottom || stickToBottom;
   const scrollTop = chatList.scrollTop;
@@ -1386,6 +1441,49 @@ function settingsChoice(label, help, key, options) {
     choice.append(option);
   }
   row.append(name, choice);
+  const wrap = document.createElement("div");
+  wrap.className = "settings-item";
+  wrap.append(row, sheetText(help, "settings-text"));
+  return wrap;
+}
+
+/**
+ * 숫자를 적는 줄 — 이름 · 칸(단위), 그 아래 설명. 칸을 벗어나거나 Enter를 누르면 범위 안의 정수로 맞춰
+ * settings.json에 남긴다(설정 화면은 다시 그리지 않는다 — 적던 칸을 잃지 않게).
+ */
+function settingsNumber(label, help, key, { min, max, unit }) {
+  const row = document.createElement("label");
+  row.className = "settings-toggle";
+  const name = document.createElement("span");
+  name.className = "settings-toggle-name";
+  name.textContent = label;
+  const field = document.createElement("span");
+  field.className = "settings-number";
+  const input = document.createElement("input");
+  input.type = "number";
+  input.inputMode = "numeric";
+  input.min = String(min);
+  input.max = String(max);
+  input.step = "1";
+  input.value = String(prefs[key]);
+  input.setAttribute("aria-label", `${label}(${unit})`);
+  const commit = async () => {
+    const typed = Math.round(Number(input.value));
+    const next = input.value.trim() && Number.isFinite(typed) ? Math.min(max, Math.max(min, typed)) : prefs[key];
+    input.value = String(next);
+    if (next === prefs[key]) return;
+    prefs = { ...prefs, [key]: next };
+    const saved = await window.nyaki.setPref(key, next).catch(() => null);
+    if (saved) prefs = { ...prefs, ...saved };
+  };
+  input.addEventListener("change", () => void commit());
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") input.blur();
+  });
+  const suffix = document.createElement("span");
+  suffix.textContent = unit;
+  field.append(input, suffix);
+  row.append(name, field);
   const wrap = document.createElement("div");
   wrap.className = "settings-item";
   wrap.append(row, sheetText(help, "settings-text"));
@@ -1507,6 +1605,28 @@ function renderSettings() {
       settingsToggle("읽은 글자를 예문으로", say.prefExampleHelp(prefs.captureAsExample), "captureAsExample"),
     ),
   );
+
+  // 복습 — 알림(켜고 끄기 · 간격 분 · 알리는 곳 · 밤에는 쉬기)과 한 번에 볼 카드 수
+  const reviewParts = [settingsToggle("복습 알림", say.reviewRemindHelp, "reviewRemind")];
+  if (prefs.reviewRemind) {
+    reviewParts.push(
+      settingsNumber("알림 간격", say.reviewEveryHelp, "reviewEvery", { min: 5, max: 1440, unit: "분" }),
+      settingsChoice("알리는 곳", say.reviewAlertHelp, "reviewAlert", [
+        ["bubble", "말풍선"],
+        ["notify", "맥 알림"],
+        ["both", "둘 다"],
+      ]),
+      settingsToggle("밤에는 쉬기", say.reviewQuietHelp, "reviewQuiet"),
+    );
+  }
+  reviewParts.push(
+    settingsChoice("한 번에 볼 카드", say.reviewSizeHelp, "reviewSize", [
+      [5, "5장"],
+      [10, "10장"],
+      [20, "20장"],
+    ]),
+  );
+  body.append(settingsGroup("복습", ...reviewParts));
 
   // AI — 티켓을 쓸 때 찢어지는 움직임, AI로 채우기(Pro)가 예문 속 단어를 칠할지 · 어떤 모양으로
   const aiParts = [
@@ -1984,6 +2104,7 @@ function openWordForm(entry, picked = null) {
     /** "화면 캡처"로 찍는 중(그동안 채팅을 치운다) */
     capturing: false,
     photoError: null,
+    photoPermission: false,
     /** 번역 칸(translationField)을 손댔는지 — 손대지 않았으면 늦게 온 번역으로 채운다. */
     meaningTouched: false,
     saving: false,
@@ -2297,6 +2418,13 @@ function photoField(state) {
       ? sheetText(state.photoError, "form-error")
       : sheetText(lines().photoHelp, "form-help"),
   );
+  // 화면 녹화 권한이 없어 캡처하지 못했으면 채팅 안내와 같은 두 단추를 오류 아래에 둔다.
+  if (state.photoError && state.photoPermission) {
+    const fix = document.createElement("div");
+    fix.className = "form-photo-actions";
+    fix.append(...PERMISSION_ACTIONS.map(([label, onClick, primary]) => button(label, onClick, primary)));
+    field.append(fix);
+  }
   // 무료 계정은 몇 장 썼는지 — 유료는 무제한이라 보이지 않는다.
   if (typeof state.data.photoLimit === "number") {
     field.append(sheetText(`무료 사진 ${state.data.photosUsed ?? 0} / ${state.data.photoLimit}장`, "form-help"));
@@ -2308,6 +2436,7 @@ async function pickPhoto(state) {
   if (state.picking || state.capturing || state.saving) return;
   state.picking = true;
   state.photoError = null;
+  state.photoPermission = false;
   renderWordForm();
   const result = await window.nyaki.pickPhoto().catch(() => ({ error: lines().photoOpenError }));
   if (wordForm !== state) return;
@@ -2328,7 +2457,9 @@ async function capturePhoto(state) {
   state.capturing = false;
   chat.hidden = false;
   if (wordForm !== state) return;
+  state.photoPermission = Boolean(result.permission);
   if (result.token) state.photo = { kind: "picked", token: result.token, preview: result.preview };
+  else if (result.permission) state.photoError = permissionText(lines());
   else if (result.error) state.photoError = result.error;
   renderWordForm();
 }
@@ -2570,6 +2701,282 @@ function fillMeaningFromTranslation(entry) {
   if (state.inputs[key]) setEditorMarkup(state.inputs[key], meaning);
 }
 
+// ── 복습 ─────────────────────────────────────────────────
+// 복습 알림의 "지금 하기"(말풍선 · 채팅 · 맥 알림)로 채팅을 덮는 시트를 연다. 웹 테스트와 같은 카드:
+// 누르면(Space · Enter) 뒤집히고, 모름(1) · 외움(2)으로 채점한다. 채점은 main(review.js)이 파일에 적고
+// 서버로 보낸다. 단어장에 추가 폼 위, 설정 아래에 뜬다.
+
+/**
+ * 열려 있으면 { status: "loading" | "ready" | "done" | "empty" | "login" | "error", cards, index, flipped,
+ * turned(방금 뒤집었는지 — 한 번만 움직인다), good, again, message }
+ */
+let review = null;
+let reviewMoodTimer = null;
+
+/** 복습을 시작한다 — 채팅을 열고 시트를 띄운다. 이미 열려 있으면 그대로. */
+function startReview() {
+  hideBubble();
+  if (!chatShown()) openChat();
+  closeSettings();
+  if (review) return;
+  review = { status: "loading", cards: [], index: 0, flipped: false, turned: false, good: 0, again: 0, message: "" };
+  renderReview();
+  void loadReviewCards(review);
+}
+
+async function loadReviewCards(state) {
+  const result = await window.nyaki.reviewCards(prefs.reviewSize).catch(() => ({ error: lines().reviewFailed }));
+  if (review !== state) return;
+  state.index = 0;
+  state.flipped = false;
+  if (result.error === "login") state.status = "login";
+  else if (result.error) {
+    state.status = "error";
+    state.message = result.error;
+  } else {
+    state.cards = result.cards ?? [];
+    state.status = state.cards.length > 0 ? "ready" : state.good + state.again > 0 ? "done" : "empty";
+  }
+  renderReview();
+}
+
+function closeReview() {
+  if (!review) return;
+  const graded = review.good + review.again;
+  review = null;
+  clearTimeout(reviewMoodTimer);
+  setMood("normal");
+  reviewSheet.hidden = true;
+  reviewSheet.replaceChildren();
+  // 복습을 했으면 알림 간격을 지금부터 다시 센다.
+  if (graded > 0) window.nyaki.reviewFinished();
+}
+
+function flipReview() {
+  const state = review;
+  if (state?.status !== "ready") return;
+  state.flipped = !state.flipped;
+  state.turned = true;
+  renderReview();
+}
+
+function gradeReview(value) {
+  const state = review;
+  const card = state?.status === "ready" ? state.cards[state.index] : null;
+  if (!card) return;
+  void window.nyaki.reviewGrade({ wordId: card.wordId, cardId: card.id, grade: value }).catch(() => {});
+  state[value] += 1;
+  // 웹 테스트처럼 외움이면 기뻐하고 모름이면 시무룩 — 잠깐 뒤 원래대로.
+  setMood(value === "good" ? "happy" : "angry");
+  clearTimeout(reviewMoodTimer);
+  reviewMoodTimer = setTimeout(() => setMood("normal"), 1200);
+  state.index += 1;
+  state.flipped = false;
+  state.turned = false;
+  if (state.index >= state.cards.length) state.status = "done";
+  renderReview();
+}
+
+/** 서식 기호(**굵게** · ==형광== · ++밑줄++)를 살려 글자를 그린다 — 단어장에 추가 폼과 같은 모양. */
+function inlineNodes(text) {
+  const holder = document.createElement("span");
+  setEditorMarkup(holder, text);
+  return [...holder.childNodes];
+}
+
+function reviewLine(text, className) {
+  const element = document.createElement("p");
+  element.className = className;
+  element.append(...inlineNodes(text));
+  return element;
+}
+
+/** 빈칸 카드의 문장 — 빈칸은 가렸다가(힌트가 있으면 힌트) 뒤집으면 그 자리에서 답을 보여 준다. */
+function clozeLine(card, flipped) {
+  const element = document.createElement("p");
+  element.className = "review-cloze";
+  const segments = card.cloze.segments;
+  if (segments.length === 0) {
+    element.append(...inlineNodes(flipped ? card.cloze.back : card.cloze.front));
+    return element;
+  }
+  for (const segment of segments) {
+    if (!segment.blank) {
+      element.append(...inlineNodes(segment.text));
+      continue;
+    }
+    const blank = document.createElement("span");
+    blank.className = flipped ? "review-blank shown" : "review-blank";
+    if (flipped) blank.append(...inlineNodes(segment.text));
+    else blank.textContent = segment.hint ? `(${segment.hint})` : "\u00a0";
+    element.append(blank);
+  }
+  return element;
+}
+
+function reviewCardButton(state, card) {
+  const recall = card.kind === "recall";
+  const face = document.createElement("button");
+  face.type = "button";
+  face.className = `review-card${state.turned ? " turned" : ""}`;
+  face.setAttribute("aria-label", state.flipped ? "카드 앞면 보기" : "카드 뒤집기");
+  face.addEventListener("click", flipReview);
+  state.turned = false;
+
+  const kind = card.cloze ? "빈칸" : recall ? "뜻 → 단어" : null;
+  if (kind) face.append(sheetText(kind, "review-kind"));
+
+  if (card.cloze) {
+    face.append(clozeLine(card, state.flipped));
+  } else {
+    const front = recall ? card.meaning : card.term;
+    const big = reviewLine(front, recall ? "review-front ko" : "review-front");
+    if (stripInline(front).length > 14) big.classList.add("long");
+    face.append(big);
+  }
+
+  if (!state.flipped) {
+    face.append(sheetText(card.cloze ? "눌러서 답 보기 · Space" : recall ? "눌러서 단어 보기 · Space" : "눌러서 뜻 보기 · Space", "review-hint"));
+    return face;
+  }
+  if (card.cloze) return face;
+
+  const answer = document.createElement("div");
+  answer.className = "review-answer";
+  if (card.pronunciation) answer.append(reviewLine(card.pronunciation, "review-reading"));
+  answer.append(reviewLine(recall ? card.term : card.meaning, recall ? "review-back ja" : "review-back"));
+  if (card.example || card.exampleMeaning) {
+    const example = document.createElement("div");
+    example.className = "review-example";
+    if (card.example) example.append(reviewLine(card.example, "review-example-ja"));
+    if (card.exampleMeaning) example.append(reviewLine(card.exampleMeaning, "review-example-ko"));
+    answer.append(example);
+  }
+  if (card.photoUrl) {
+    const photo = document.createElement("img");
+    photo.className = "review-photo";
+    photo.src = card.photoUrl;
+    photo.alt = "";
+    // 서명 주소가 끝났거나 못 받으면 칸을 치운다.
+    photo.addEventListener("error", () => photo.remove());
+    answer.append(photo);
+  }
+  face.append(answer);
+  return face;
+}
+
+function renderReview() {
+  const state = review;
+  if (!state) return;
+  const say = lines();
+
+  const head = document.createElement("header");
+  head.className = "sheet-head";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "chat-icon";
+  back.title = "닫기";
+  back.setAttribute("aria-label", "닫기");
+  back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>';
+  back.addEventListener("click", closeReview);
+  const title = sheetText("복습", "sheet-title");
+  title.id = "review-title";
+  head.append(back, title);
+  const parts = [head];
+
+  if (state.status === "ready") {
+    const count = sheetText(`${state.index + 1} / ${state.cards.length}`, "review-count");
+    head.append(count);
+    const progress = document.createElement("div");
+    progress.className = "review-progress";
+    const bar = document.createElement("span");
+    bar.style.width = `${(state.index / state.cards.length) * 100}%`;
+    progress.append(bar);
+    parts.push(progress);
+  }
+
+  const body = document.createElement("div");
+  body.className = "sheet-body";
+  parts.push(body);
+
+  /** 아래 단추 줄 — 카드의 모름 · 외움과 같은 자리 · 모양 */
+  const foot = (actions) => {
+    const element = document.createElement("footer");
+    element.className = "review-foot";
+    element.append(...actions.map(([label, onClick, primary]) => button(label, onClick, primary)));
+    parts.push(element);
+  };
+  const reload = () => {
+    state.status = "loading";
+    renderReview();
+    void loadReviewCards(state);
+  };
+
+  if (state.status === "loading") {
+    body.append(sheetText(say.reviewLoading, "review-note"));
+  } else if (state.status === "login") {
+    body.append(sheetText(say.reviewLogin, "review-note"));
+    foot([
+      ["닫기", closeReview],
+      ["로그인", () => window.nyaki.login(), true],
+    ]);
+  } else if (state.status === "error") {
+    body.append(sheetText(state.message, "review-note"));
+    foot([
+      ["닫기", closeReview],
+      ["다시 하기", reload, true],
+    ]);
+  } else if (state.status === "empty") {
+    body.append(sheetText(say.reviewEmpty, "review-note"));
+    foot([["닫기", closeReview, true]]);
+  } else if (state.status === "done") {
+    const done = document.createElement("div");
+    done.className = "review-done";
+    const score = document.createElement("p");
+    score.className = "review-score";
+    for (const [label, value] of [
+      ["외움", state.good],
+      ["모름", state.again],
+    ]) {
+      const item = document.createElement("span");
+      const number = document.createElement("b");
+      number.textContent = String(value);
+      item.append(number, label);
+      score.append(item);
+    }
+    done.append(sheetText(say.reviewDoneTitle, "review-done-title"), score, sheetText(say.reviewMore, "review-note"));
+    body.append(done);
+    foot([
+      ["닫기", closeReview],
+      ["더 하기", reload, true],
+    ]);
+  } else {
+    body.append(reviewCardButton(state, state.cards[state.index]));
+    foot([
+      ["모름", () => gradeReview("again")],
+      ["외움", () => gradeReview("good"), true],
+    ]);
+  }
+
+  reviewSheet.replaceChildren(...parts);
+  reviewSheet.hidden = false;
+}
+
+// 복습 시트가 열려 있을 때 — Space · Enter 뒤집기, 1 모름, 2 외움(글을 적는 칸에서는 그대로).
+document.addEventListener("keydown", (event) => {
+  if (!review || reviewSheet.hidden || !settingsSheet.hidden) return;
+  if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]")) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === " " || event.key === "Enter") {
+    event.preventDefault();
+    flipReview();
+  } else if (event.key === "1") {
+    gradeReview("again");
+  } else if (event.key === "2") {
+    gradeReview("good");
+  }
+});
+
 // ── main이 보내는 상태 ─────────────────────────────────────
 
 function render(state) {
@@ -2662,8 +3069,13 @@ function render(state) {
       } else {
         if (!chatShown()) openChat();
         const text =
-          state.kind === "empty" ? say_.empty : state.kind === "permission" ? say_.permission : say_.error(state.message ?? "");
-        addEntry({ type: "say", text, createdAt: new Date().toISOString() });
+          state.kind === "empty"
+            ? say_.empty
+            : state.kind === "permission"
+              ? permissionText(say_)
+              : say_.error(state.message ?? "");
+        // 권한 안내에는 "설정 열기"를 단다(고르기 전에 막혔을 때 — 줄이 없어 이 말로 남는다).
+        addEntry({ type: "say", text, permission: state.kind === "permission", createdAt: new Date().toISOString() });
       }
       break;
     }
@@ -2673,6 +3085,18 @@ function render(state) {
       if (!chatShown()) openChat();
       closeSettings();
       if (!wordForm) openWordForm(null);
+      break;
+    case "review-due": {
+      // 복습 알림 — 이미 복습 중이거나 다른 말풍선이 떠 있으면 다음 알림을 기다린다.
+      if (review || !bubble.hidden) break;
+      const text = say_.reviewDue(state.total);
+      if (chatShown()) addEntry({ type: "say", text, review: true, createdAt: new Date().toISOString() });
+      else say(text, { actions: [["지금 하기", startReview, true], ["나중에", hideBubble]] });
+      break;
+    }
+    case "open-review":
+      // 맥 알림을 눌렀을 때
+      startReview();
       break;
     case "open-settings":
       // 메뉴 막대의 "설정…"
@@ -2688,6 +3112,12 @@ function render(state) {
       entries = inFlight();
       if (wordForm) wordForm.data = null;
       if (settings) void loadAccount();
+      // 복습 시트에서 로그인했으면 바로 카드를 불러온다.
+      if (review?.status === "login") {
+        review.status = "loading";
+        renderReview();
+        void loadReviewCards(review);
+      }
       if (chatShown()) void loadHistory();
       else closeWordForm();
       void refreshAi();
@@ -2803,6 +3233,7 @@ for (const character_ of [figure, cat]) {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (settings) closeSettings();
+  else if (review) closeReview();
   else if (wordForm) closeWordForm();
   else if (chatShown()) closeChat();
   else hideBubble();

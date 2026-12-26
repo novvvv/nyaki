@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: nyaki-image:; style-src 'self'; script-src 'self'"
+      content="default-src 'self'; img-src 'self' data: nyaki-image: https://*.r2.cloudflarestorage.com; style-src 'self'; script-src 'self'"
     />
     <title>냐키</title>
     <link rel="stylesheet" href="style.css" />
@@ -63,6 +63,9 @@
       <!-- 단어장에 추가 — 냐키 답의 "단어장에 추가"를 누르면 채팅을 덮는 화면(웹 단어 추가 폼과 같은 칸).
            내용은 renderer.js가 채운다. -->
       <div id="save-sheet" class="save-sheet" role="dialog" aria-modal="true" aria-labelledby="save-title" hidden></div>
+      <!-- 복습 — 복습 알림의 "지금 하기"(또는 맥 알림)를 누르면 채팅을 덮는 화면. 웹 테스트와 같은 카드 · 채점.
+           단어장에 추가 폼 위, 설정 아래에 뜬다. 내용은 renderer.js가 채운다. -->
+      <div id="review-sheet" class="review-sheet" role="dialog" aria-modal="true" aria-labelledby="review-title" hidden></div>
       <!-- 설정 — 머리말 톱니(또는 메뉴 막대 "설정…"). 계정 · 기록 지우기. 단어장에 추가 폼 위에 뜬다. -->
       <div id="settings-sheet" class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden></div>
     </section>

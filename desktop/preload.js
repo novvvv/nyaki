@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld("nyaki", {
   readScreen: () => ipcRenderer.send("nyaki:read-screen"),
   copy: (text) => ipcRenderer.send("nyaki:copy", text),
   openPermissionSettings: () => ipcRenderer.send("nyaki:open-permission"),
+  /** 냐키를 껐다 다시 켠다 — 화면 녹화를 허용한 뒤 맥이 알아채게. */
+  relaunch: () => ipcRenderer.send("nyaki:relaunch"),
   /** 시스템 설정 → 언어 및 지역 — 맨 아래 "번역 언어…"에서 언어 데이터를 받는다. */
   openTranslationSettings: () => ipcRenderer.send("nyaki:open-translation-settings"),
   /** 다른 번역기(papago · deepl · google)에 원문을 넣어 브라우저로 연다. source는 원문 언어(모르면 비움). */
@@ -42,6 +44,10 @@ contextBridge.exposeInMainWorld("nyaki", {
   setPref: (key, value) => ipcRenderer.invoke("nyaki:set-pref", key, value),
   /** nyaki.kr 첫 화면을 브라우저로 연다(설정의 바로가기). */
   openWeb: () => ipcRenderer.send("nyaki:open-web"),
+  /** 복습 — 오늘 낼 카드 limit장({ cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
+  reviewCards: (limit) => ipcRenderer.invoke("nyaki:review-cards", limit),
+  reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
+  reviewFinished: () => ipcRenderer.send("nyaki:review-finished"),
   /** 기록 한 줄 지우기 · 전부 지우기 — 됐으면 true. */
   deleteRead: (id) => ipcRenderer.invoke("nyaki:delete-read", id),
   clearHistory: () => ipcRenderer.invoke("nyaki:clear-history"),
@@ -65,7 +71,7 @@ contextBridge.exposeInMainWorld("nyaki", {
     ipcRenderer.on("nyaki:ai-text", (_event, requestId, text) => callback(requestId, text));
   },
   /** main이 보내는 상태(hint · capturing · capture · result · translation · saved · empty · permission ·
-   *  error · history-changed · add-word · open-settings · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
+   *  error · history-changed · add-word · open-settings · review-due · open-review · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {
     ipcRenderer.on("nyaki:state", (_event, state) => callback(state));
   },

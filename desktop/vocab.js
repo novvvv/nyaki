@@ -131,7 +131,56 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     }
   }
 
-  return { formData, addWord };
+  /** 복습할 단어 수 — 웹 테스트와 같은 기준(하루 한도 · 단어장)으로 서버가 센다. */
+  async function dueCount() {
+    const data = await api("GET", "/v1/review/due/count");
+    return typeof data?.total === "number" ? data.total : 0;
+  }
+
+  /** 오늘 낼 카드 limit장 — 화면이 바로 그릴 모양(toReviewCard)으로. */
+  async function dueCards(limit) {
+    const data = await api("GET", `/v1/review/due?limit=${limit}`);
+    return (Array.isArray(data?.cards) ? data.cards : []).map(toReviewCard).filter(Boolean);
+  }
+
+  /** 채점 묶음(최대 100개)을 보낸다. 같은 id는 서버가 한 번만 센다(재전송해도 된다). */
+  async function sendGrades(grades) {
+    return api("POST", "/v1/review/grades", { grades });
+  }
+
+  return { formData, addWord, dueCount, dueCards, sendGrades };
+}
+
+/**
+ * 서버 카드(DueCardResponse) → 복습 화면이 그릴 것. 빈칸 카드는 단어가 없고 문장 조각(segments)만 있다.
+ * wordId는 채점할 때 보내는 열쇠 — 웹 테스트와 같이 빈칸 카드는 노트 id를 쓴다.
+ */
+function toReviewCard(card) {
+  const word = card?.word ?? null;
+  const cloze = card?.cloze ?? null;
+  if (!card?.id || (!word && !cloze)) return null;
+  return {
+    id: card.id,
+    kind: card.kind,
+    wordId: word?.id ?? cloze?.note_id ?? card.id,
+    term: word?.term ?? "",
+    meaning: word?.meaning ?? "",
+    pronunciation: word?.pronunciation ?? "",
+    example: word?.example ?? "",
+    exampleMeaning: word?.example_meaning ?? "",
+    photoUrl: word?.photo_url ?? null,
+    cloze: cloze
+      ? {
+          front: cloze.front ?? "",
+          back: cloze.back ?? "",
+          segments: (Array.isArray(cloze.segments) ? cloze.segments : []).map((segment) => ({
+            text: String(segment?.text ?? ""),
+            blank: segment?.blank === true,
+            hint: segment?.hint ?? null,
+          })),
+        }
+      : null,
+  };
 }
 
 module.exports = { createVocab, ApiError, WORD_LIMITS };

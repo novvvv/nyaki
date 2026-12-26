@@ -18,8 +18,10 @@ const {
   app,
   BrowserWindow,
   Menu,
+  Notification,
   Tray,
   clipboard,
+  desktopCapturer,
   dialog,
   globalShortcut,
   ipcMain,
@@ -47,6 +49,7 @@ const { createAi } = require("./ai");
 const { LoginCancelled, createAuth } = require("./auth");
 const { loadConfig } = require("./config");
 const { createHistory } = require("./history");
+const { createReview } = require("./review");
 const { WORD_LIMITS, createVocab } = require("./vocab");
 
 /** 화면 글자 읽기 단축키 — 맥 스크린샷(⌘⇧3 · 4 · 5) 옆이라 외우기 쉽다. */
@@ -75,8 +78,8 @@ const PICK_MESSAGES = {
   capture: () => speak("화면을 찍지 못했어요.", "화면을 못 찍었다냥."),
   permission: () =>
     speak(
-      "화면을 볼 수 없어요. 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹화에서 허용해 주세요.",
-      "화면을 볼 수 없다냥. 시스템 설정 → 개인정보 보호 및 보안 → 화면 및 시스템 오디오 녹화에서 허용해 달라냥.",
+      "화면을 볼 수 없어요. 설정 열기에서 냐키를 켠 뒤 냐키를 다시 켜 주세요.",
+      "화면을 볼 수 없다냥. 설정 열기에서 냐키를 켠 뒤 다시 켜 달라냥.",
     ),
 };
 /** 화면 오른쪽 끝에서 띄우는 거리 */
@@ -141,6 +144,10 @@ let history = null;
 let vocab = null;
 /** 냐키 AI 채팅(Pro) — ai.js */
 let ai = null;
+/** 복습 알림 · 채점(review.js) */
+let review = null;
+/** 마지막 맥 알림 — 붙잡아 두지 않으면 사라져서 눌러도 아무 일이 없다. */
+let reviewNotice = null;
 /** 지금 묻는 중인 질문 — 화면이 정한 id → 그만두기 */
 const asking = new Map();
 /** 단어장에 추가할 때 마지막으로 고른 단어장 — 다음에 먼저 고른다(settings.json). */
@@ -189,6 +196,9 @@ function settingsFile() {
  * 큰 티켓이 찢어지는 움직임(끄면 남은 장수 숫자만 굴러 준다).
  * openAtLogin: 맥에 로그인하면 냐키도 켠다(맥 로그인 항목). 설치한 앱에서만 — 커서로 켠 개발
  * 버전(Electron)을 로그인 항목에 넣으면 안 되니 설정 화면에도 보이지 않는다.
+ * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewEvery: 알림 간격(분, 5~1440).
+ * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 밤 11시~아침 8시에는
+ * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수.
  */
 const prefs = {
   capturePhoto: true,
@@ -201,14 +211,29 @@ const prefs = {
   emphasisHighlight: false,
   ticketBurst: true,
   openAtLogin: true,
+  reviewRemind: true,
+  reviewEvery: 180,
+  reviewAlert: "bubble",
+  reviewQuiet: true,
+  reviewSize: 10,
 };
-/** 고르는 설정의 값 — 여기 없는 설정은 켜고 끄는 것(true · false)이다. */
-const PREF_CHOICES = { skin: ["minimal", "nyaki"], theme: ["system", "light", "dark"] };
+/** 고르는 설정의 값 — 여기도 PREF_NUMBERS에도 없는 설정은 켜고 끄는 것(true · false)이다. */
+const PREF_CHOICES = {
+  skin: ["minimal", "nyaki"],
+  theme: ["system", "light", "dark"],
+  reviewAlert: ["bubble", "notify", "both"],
+  reviewSize: [5, 10, 20],
+};
+/** 적는 숫자 설정 — [가장 작은 값, 가장 큰 값](정수) */
+const PREF_NUMBERS = { reviewEvery: [5, 1440] };
 
 function validPref(key, value) {
   if (!Object.hasOwn(prefs, key)) return false;
   const choices = PREF_CHOICES[key];
-  return choices ? choices.includes(value) : typeof value === "boolean";
+  if (choices) return choices.includes(value);
+  const range = PREF_NUMBERS[key];
+  if (range) return Number.isInteger(value) && value >= range[0] && value <= range[1];
+  return typeof value === "boolean";
 }
 
 function loadSettings() {
@@ -489,6 +514,31 @@ function openSettings() {
   showForMenu("open-settings");
 }
 
+/**
+ * 복습할 단어가 있다 — 설정(reviewAlert)대로 말풍선(화면이 그린다) · 맥 알림을 띄운다.
+ * 맥 알림을 누르면 냐키가 보이고 채팅에 복습 화면이 열린다.
+ */
+function remindReview(total) {
+  if (prefs.reviewAlert !== "notify") send({ kind: "review-due", total });
+  if (prefs.reviewAlert === "bubble" || !Notification.isSupported()) return;
+  reviewNotice?.close();
+  reviewNotice = new Notification({
+    title: "냐키",
+    body: speak(`복습할 단어가 ${total}개 있어요.`, `복습할 단어가 ${total}개 있다냥!`),
+  });
+  reviewNotice.on("click", () => showForMenu("open-review"));
+  reviewNotice.show();
+}
+
+/**
+ * 냐키를 껐다 다시 켠다. 화면 녹화를 허용해도 맥은 앱이 다시 켜져야 알아채는데, 냐키는 Dock 아이콘이
+ * 없어 강제 종료 목록에도 나오지 않는다 — 안내 단추와 메뉴 막대에서 바로 다시 켜게 한다.
+ */
+function relaunchApp() {
+  app.relaunch();
+  app.quit();
+}
+
 function updateTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(
@@ -527,6 +577,7 @@ function updateTrayMenu() {
       ...accountMenu(),
       { type: "separator" },
       { label: "화면 녹화 권한 설정 열기", click: () => shell.openExternal(SCREEN_SETTINGS) },
+      { label: "냐키 다시 켜기", click: relaunchApp },
       { type: "separator" },
       { label: "냐키 끝내기", role: "quit" },
     ]),
@@ -569,6 +620,18 @@ function screenAccess() {
   } catch {
     return "unknown";
   }
+}
+
+let screenAsked = false;
+/**
+ * 화면 녹화 허락을 맥에 한 번 요청한다 — 맥이 "화면을 녹화하려고 합니다" 창을 띄우고, 개인정보 보호의
+ * 화면 녹화 목록에 냐키를 올려 둔다. screencapture로 찍기만 해서는 목록에 생기지 않아 +로 찾아 넣어야
+ * 했다. 설치한 앱에서만(개발 중에는 권한이 터미널 앱에 붙는다), 한 번 실행에 한 번만.
+ */
+function askScreenAccess() {
+  if (screenAsked || !app.isPackaged) return;
+  screenAsked = true;
+  desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }).catch(() => {});
 }
 
 function wait(ms) {
@@ -729,6 +792,7 @@ async function readScreen() {
   // 권한을 거절한 게 확실하면 고르게 하지 않고 바로 알린다.
   const access = screenAccess();
   if (access === "denied" || access === "restricted") {
+    askScreenAccess();
     send({ kind: "permission" });
     return;
   }
@@ -839,6 +903,9 @@ ipcMain.on("nyaki:copy", (_event, text) => {
 ipcMain.on("nyaki:open-permission", () => {
   void shell.openExternal(SCREEN_SETTINGS);
 });
+
+// 화면 녹화 권한 안내의 "냐키 다시 켜기" — 맥은 냐키가 다시 켜져야 허락을 알아챈다.
+ipcMain.on("nyaki:relaunch", relaunchApp);
 
 ipcMain.on("nyaki:open-translation-settings", () => {
   void shell.openExternal(TRANSLATION_SETTINGS);
@@ -985,7 +1052,10 @@ function keepPicked(jpeg) {
 ipcMain.handle("nyaki:capture-photo", async () => {
   if (busy || !win) return { error: PICK_MESSAGES.busy() };
   const access = screenAccess();
-  if (access === "denied" || access === "restricted") return { error: PICK_MESSAGES.permission() };
+  if (access === "denied" || access === "restricted") {
+    askScreenAccess();
+    return { error: PICK_MESSAGES.permission(), permission: true };
+  }
   busy = true;
   const file = path.join(os.tmpdir(), `nyaki-photo-${process.pid}-${Date.now()}.png`);
   try {
@@ -1106,6 +1176,22 @@ ipcMain.handle("nyaki:set-pref", (_event, key, value) => {
   return { ...prefs, packaged: app.isPackaged };
 });
 
+// 복습 — 오늘 낼 카드(limit장, 설정의 한 번에 볼 카드 수) · 한 장 채점 · 끝냄.
+ipcMain.handle("nyaki:review-cards", async (_event, limit) => {
+  if (!review || !auth?.account()) return { error: "login" };
+  const size = PREF_CHOICES.reviewSize.includes(limit) ? limit : prefs.reviewSize;
+  try {
+    return { cards: await review.cards(size) };
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: speak("카드를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "카드를 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
+  }
+});
+
+ipcMain.handle("nyaki:review-grade", (_event, input) => Boolean(review?.grade(input ?? {})));
+
+ipcMain.on("nyaki:review-finished", () => review?.reviewed());
+
 // 설정 화면의 바로가기 — nyaki.kr 첫 화면.
 ipcMain.on("nyaki:open-web", () => {
   void shell.openExternal(config?.webBase ?? "https://nyaki.kr");
@@ -1178,6 +1264,14 @@ if (!app.requestSingleInstanceLock()) {
     history = createHistory({ dir: path.join(app.getPath("userData"), "history") });
     vocab = createVocab({ apiBase: config.apiBase, auth });
     ai = createAi({ apiBase: config.apiBase, auth });
+    review = createReview({
+      vocab,
+      isLoggedIn: () => Boolean(auth?.account()),
+      getPrefs: () => prefs,
+      onDue: remindReview,
+      file: path.join(app.getPath("userData"), "review-outbox.json"),
+    });
+    review.start();
     protocol.handle("nyaki-image", (request) => {
       const url = new URL(request.url);
       const file = history.imageFile(url.hostname, url.pathname.slice(1));
@@ -1196,6 +1290,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
+    review?.stop();
     // 브라우저 로그인을 기다리던 127.0.0.1 주소를 닫는다.
     auth?.cancel();
   });

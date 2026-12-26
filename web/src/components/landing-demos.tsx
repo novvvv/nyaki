@@ -1455,3 +1455,158 @@ export function AiTickets({ className }: { className?: string }) {
     </div>
   );
 }
+
+/* ── 맥 화면 녹화 허용 ───────────────────────────────────────────────────────
+   시스템 설정의 "화면 및 시스템 오디오 녹화" 목록을 흉내 낸 그림 — 냐키 스위치를 켜고, 맥이 묻는
+   창에서 "종료 후 다시 열기". 내 맥 화면을 찍으면 다른 앱 · 개인 화면이 들어가서 그림으로 그린다.
+   다른 앱은 이름 없는 회색 아이콘이다. */
+
+// 0 냐키 꺼짐 · 1 냐키 켜짐 · 2 다시 열기 창 · 3 사라짐
+const PERMISSION_STEPS = [1500, 1200, 2800, 600] as const;
+const PERMISSION_LAST = 1;
+
+export function ScreenPermissionDemo({ className }: { className?: string }) {
+  const { ref, phase } = useScene<HTMLDivElement>(
+    PERMISSION_STEPS,
+    PERMISSION_LAST,
+  );
+  const on = phase >= 1 && phase < 3;
+  const asking = phase === 2;
+  return (
+    <div
+      ref={ref}
+      role="img"
+      aria-label="화면 녹화 설정 예시: 시스템 설정의 화면 및 시스템 오디오 녹화 목록에서 냐키 스위치를 켜고, 맥이 묻는 창에서 '종료 후 다시 열기'를 누른다."
+      className={cn(
+        "relative overflow-hidden rounded-[20px] border border-[var(--mk-line)] bg-[var(--mk-soft)]",
+        className,
+      )}
+    >
+      <div aria-hidden className="px-5 pb-6 pt-4">
+        <div className="flex items-center gap-1.5">
+          {[0, 1, 2].map((dot) => (
+            <span
+              key={dot}
+              className="size-2.5 rounded-full bg-[var(--mk-line-strong)]"
+            />
+          ))}
+          <span className="ml-3 text-[14px] font-medium">
+            화면 및 시스템 오디오 녹화
+          </span>
+        </div>
+        <p className="mt-3 text-[12px] leading-relaxed text-[var(--mk-sub)]">
+          아래 앱이 화면을 기록하도록 허용합니다.
+        </p>
+        <ul className="mt-2.5 overflow-hidden rounded-[12px] border border-[var(--mk-line)] bg-[var(--mk-card)] text-[14px]">
+          <PermissionRow icon={<PlainAppIcon shape="circle" />} on>
+            <span className="h-2 w-16 rounded-full bg-[var(--mk-line-strong)]" />
+          </PermissionRow>
+          <PermissionRow icon={<PlainAppIcon shape="square" />} on>
+            <span className="h-2 w-12 rounded-full bg-[var(--mk-line-strong)]" />
+          </PermissionRow>
+          <PermissionRow
+            icon={
+              <span className="grid size-7 place-items-center rounded-[8px] border border-[var(--mk-line)] bg-[var(--mk-soft)]">
+                <CatHead
+                  className="size-[18px] text-[var(--mk-ink)]"
+                  eyeClass="fill-[var(--mk-soft)] stroke-[var(--mk-soft)]"
+                />
+              </span>
+            }
+            on={on}
+            mark
+          >
+            냐키
+          </PermissionRow>
+          <li className="flex gap-4 border-t border-[var(--mk-line)] px-3.5 py-1.5 text-[15px] text-[var(--mk-faint)]">
+            <span>+</span>
+            <span>−</span>
+          </li>
+        </ul>
+      </div>
+
+      <div
+        aria-hidden
+        className={cn(
+          "absolute inset-0 grid place-items-center bg-black/15 px-6 transition-opacity duration-300 motion-reduce:transition-none",
+          asking ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+      >
+        <div
+          className={cn(
+            "mk-frame w-full max-w-[260px] rounded-[16px] border border-[var(--mk-line)] bg-[var(--mk-card)] px-5 pb-4 pt-5 text-center transition-transform duration-300 motion-reduce:transition-none",
+            asking ? "scale-100" : "scale-95",
+          )}
+        >
+          <CatHead
+            className="mx-auto size-8 text-[var(--mk-ink)]"
+            eyeClass="fill-[var(--mk-card)] stroke-[var(--mk-card)]"
+          />
+          <p className="mt-2.5 text-[13px] font-medium leading-snug">
+            냐키를 종료하고 다시 열어야
+            <br />
+            화면을 녹화할 수 있어요
+          </p>
+          <span className="mt-4 block rounded-[8px] bg-[var(--mk-ink)] py-1.5 text-[13px] text-[var(--mk-bg)]">
+            종료 후 다시 열기
+          </span>
+          <span className="mt-1.5 block rounded-[8px] bg-[var(--mk-chip)] py-1.5 text-[13px] text-[var(--mk-sub)]">
+            나중에
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 화면 녹화 목록의 한 줄 — 아이콘 · 이름 · 스위치. mark면 옅게 칠해 눈이 가게. */
+function PermissionRow({
+  icon,
+  on,
+  mark = false,
+  children,
+}: {
+  icon: ReactNode;
+  on: boolean;
+  mark?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-3 border-t border-[var(--mk-line)] px-3.5 py-2.5 first:border-t-0",
+        mark && "bg-[var(--mk-chip)] font-medium",
+      )}
+    >
+      {icon}
+      <span className="flex min-w-0 flex-1 items-center">{children}</span>
+      <span
+        className={cn(
+          "relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-300 motion-reduce:transition-none",
+          on ? "bg-[var(--mk-ink)]" : "bg-[var(--mk-line-strong)]",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-[2px] size-[18px] rounded-full bg-[var(--mk-card)] shadow-sm transition-[left] duration-300 motion-reduce:transition-none",
+            on ? "left-[18px]" : "left-[2px]",
+          )}
+        />
+      </span>
+    </li>
+  );
+}
+
+/** 이름 없는 다른 앱 아이콘 — 회색 칸에 동그라미나 네모. */
+function PlainAppIcon({ shape }: { shape: "circle" | "square" }) {
+  return (
+    <span className="grid size-7 place-items-center rounded-[8px] border border-[var(--mk-line)] bg-[var(--mk-soft)]">
+      <span
+        className={cn(
+          "size-3 border-[1.5px] border-[var(--mk-faint)]",
+          shape === "circle" ? "rounded-full" : "rounded-[3px]",
+        )}
+      />
+    </span>
+  );
+}

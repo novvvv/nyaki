@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { LyingNyaki, useNyakiReaction } from "@/components/lying-nyaki";
 import { Marked } from "@/components/marked";
 import { ProgressBand } from "@/components/progress-band";
 import { Chevron, ItemIcon } from "@/components/tree-icons";
@@ -778,7 +779,9 @@ export default function ReviewPage() {
   );
 
   const current = queue[index];
-  // 고양이 표정 — 외움이면 happy, 모름이면 angry, 잠깐 뒤 normal로 돌아온다.
+  // 브라우저 화면의 엎드린 냐키 — 채점하면 반응을 고르고 1.4초 뒤 다시 엎드린다.
+  const { play: nyakiPlay, react: nyakiReact } = useNyakiReaction();
+  // 앱 화면의 고양이 표정 — 외움이면 happy, 모름이면 angry, 잠깐 뒤 normal로 돌아온다.
   const [mood, setMood] = useState<"normal" | "happy" | "angry">("normal");
   const moodTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(moodTimer.current), []);
@@ -870,6 +873,7 @@ export default function ReviewPage() {
       setResult((prev) => ({ ...prev, [value]: prev[value] + 1 }));
       setFlipped(false);
 
+      nyakiReact(value);
       setMood(value === "good" ? "happy" : "angry");
       clearTimeout(moodTimer.current);
       moodTimer.current = setTimeout(() => setMood("normal"), 1200);
@@ -886,7 +890,7 @@ export default function ReviewPage() {
         setIndex(next);
       }
     },
-    [getToken, index, owner, queue],
+    [getToken, index, nyakiReact, owner, queue],
   );
 
   useEffect(() => {
@@ -1066,7 +1070,8 @@ export default function ReviewPage() {
     const sideBySide = !appMode && !current.cloze && !!current.word?.photoUrl;
 
     // 브라우저 — 머리 한 줄(진행 · 저장 · 그만하기), 가운데 큰 단어 카드, 그 아래
-    // 채점 버튼. 넓으면 오른쪽 칸에 냐키가 표정을 바꾼다. 앱 모양은 아래 그대로다.
+    // 채점 버튼. 냐키는 채점 버튼 위 오른쪽에 엎드려 있다가 채점하면 반응한다
+    // (자리를 따로 차지하지 않는다). 앱 모양은 아래 그대로다.
     if (!appMode) {
       return (
         <div
@@ -1077,10 +1082,7 @@ export default function ReviewPage() {
         >
           <main
             data-nyaki-chat-off
-            className={cn(
-              SCREEN,
-              "grid w-full max-w-6xl gap-x-16 py-10 lg:grid-cols-[minmax(0,1fr)_15rem]",
-            )}
+            className={cn(SCREEN, "grid w-full max-w-[53rem] py-10")}
           >
             <div className="flex min-w-0 flex-col">
               {/* 진행 — 숫자를 크게, 그 아래 띠. 손잡이(저장 · 그만하기)는 오른쪽에 테두리 버튼
@@ -1238,58 +1240,45 @@ export default function ReviewPage() {
                 </button>
               )}
 
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={nyaki(mood)}
-                alt=""
-                width={1792}
-                height={2400}
-                className="mx-auto mb-4 block h-auto w-20 lg:hidden"
-              />
+              <div className="relative">
+                {/* 엎드린 냐키 — 채점 버튼 위 오른쪽 끝. 카드 아래 여백에 겹쳐 앉는다. */}
+                <LyingNyaki
+                  play={nyakiPlay}
+                  className="pointer-events-none absolute bottom-[calc(100%-2px)] right-[5%] w-[92px] lg:w-[116px]"
+                />
 
-              {/* 안키가 버튼 위에 <1m / <10m를 띄우는 것과 같다. 계산은 서버가 한다. */}
-              {showDelays ? (
-                <div className="mb-2 grid grid-cols-2 gap-3 text-center text-xs tabular-nums text-ink/60">
-                  <span>{delays.again}</span>
-                  <span>{delays.good}</span>
+                {/* 안키가 버튼 위에 <1m / <10m를 띄우는 것과 같다. 계산은 서버가 한다. */}
+                {showDelays ? (
+                  <div className="mb-2 grid grid-cols-2 gap-3 text-center text-xs tabular-nums text-ink/60">
+                    <span>{delays.again}</span>
+                    <span>{delays.good}</span>
+                  </div>
+                ) : null}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => grade("again")}
+                    className={cn(
+                      "inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-ink/15 bg-card text-base font-medium text-ink transition-colors hover:border-ink/40",
+                      minimal &&
+                        "rounded-none border-ink bg-transparent hover:border-ink hover:bg-subtle",
+                    )}
+                  >
+                    모름
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => grade("good")}
+                    className={cn(
+                      "inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-ink bg-ink text-base font-medium text-cream transition-colors hover:bg-ink/85",
+                      minimal && "rounded-none",
+                    )}
+                  >
+                    외움
+                  </button>
                 </div>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => grade("again")}
-                  className={cn(
-                    "inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-ink/15 bg-card text-base font-medium text-ink transition-colors hover:border-ink/40",
-                    minimal &&
-                      "rounded-none border-ink bg-transparent hover:border-ink hover:bg-subtle",
-                  )}
-                >
-                  모름
-                </button>
-                <button
-                  type="button"
-                  onClick={() => grade("good")}
-                  className={cn(
-                    "inline-flex h-14 items-center justify-center gap-3 whitespace-nowrap rounded-full border border-ink bg-ink text-base font-medium text-cream transition-colors hover:bg-ink/85",
-                    minimal && "rounded-none",
-                  )}
-                >
-                  외움
-                </button>
               </div>
-            </div>
-
-            {/* 넓은 화면 — 오른쪽 칸에 냐키. 채점하면 표정이 바뀐다. */}
-            <div className="hidden items-end pb-20 lg:flex">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={nyaki(mood)}
-                alt=""
-                width={1792}
-                height={2400}
-                className="block h-auto w-full"
-              />
             </div>
           </main>
         </div>

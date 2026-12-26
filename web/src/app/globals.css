@@ -1110,3 +1110,530 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
     transform: none;
   }
 }
+
+/* ── 엎드린 냐키 (components/lying-nyaki.tsx) ──────────────────────────
+   테스트 화면 채점 버튼 위에 엎드려 있다. 평소에는 숨 쉬고 · 눈을 깜빡이고 ·
+   꼬리 끝을 까딱한다. 채점하면 data-react에 반응 이름이 붙고 1.4초 동안 그 반응을 한다.
+   외움: smile · hop · heart · purr · sparkle / 모름: sweat · puzzled */
+.ln {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.ln * {
+  transform-box: fill-box;
+}
+.ln-fill {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ln-tail {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: round;
+  transform-origin: 0% 0%;
+}
+.ln-eyes ellipse {
+  fill: #2b2d3a;
+}
+.ln-eyes path,
+.ln-mouth {
+  fill: none;
+  stroke: #2b2d3a;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ln-shine {
+  fill: #fff;
+  opacity: 0;
+}
+.ln-blush ellipse {
+  fill: #f4a3b8;
+}
+.ln-blush {
+  opacity: 0;
+}
+.ln-sweat {
+  fill: #9fd0ff;
+  stroke: #6aa7e6;
+  stroke-width: 0.8;
+  opacity: 0;
+}
+.ln-fx > * {
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.ln-heart {
+  fill: #f3869f;
+}
+.ln-star {
+  fill: #f6c453;
+}
+.ln-note,
+.ln-q {
+  fill: #a3acbf;
+  font:
+    700 11px/1 system-ui,
+    sans-serif;
+}
+
+/* 표정 — 반응에 맞는 눈만 보인다. */
+.ln-eyes-happy,
+.ln-eyes-flat,
+.ln-eyes-closed {
+  display: none;
+}
+.ln[data-react="smile"] .ln-eyes-open,
+.ln[data-react="hop"] .ln-eyes-open,
+.ln[data-react="heart"] .ln-eyes-open,
+.ln[data-react="purr"] .ln-eyes-open,
+.ln[data-react="sweat"] .ln-eyes-open {
+  display: none;
+}
+.ln[data-react="smile"] .ln-eyes-happy,
+.ln[data-react="hop"] .ln-eyes-happy,
+.ln[data-react="heart"] .ln-eyes-happy,
+.ln[data-react="purr"] .ln-eyes-closed,
+.ln[data-react="sweat"] .ln-eyes-flat {
+  display: inline;
+}
+
+/* 평소 — 숨쉬기 · 눈 깜빡 · 꼬리 끝 까딱 */
+.ln-all {
+  transform-origin: 50% 100%;
+}
+.ln-breath {
+  transform-origin: 50% 100%;
+  animation: ln-breath 3.2s ease-in-out infinite;
+}
+.ln-eyes-open ellipse {
+  transform-origin: center;
+  animation: ln-blink 4.6s infinite;
+}
+.ln-tail {
+  animation: ln-tail-rest 4s ease-in-out infinite;
+}
+.ln-head {
+  transform-origin: 50% 92%;
+}
+.ln-ear-l {
+  transform-origin: 85% 100%;
+}
+.ln-ear-r {
+  transform-origin: 15% 100%;
+}
+.ln[data-react] .ln-eyes-open ellipse {
+  animation: none;
+}
+@keyframes ln-breath {
+  50% {
+    transform: scaleY(1.02);
+  }
+}
+@keyframes ln-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes ln-tail-rest {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  80% {
+    transform: rotate(-9deg);
+  }
+}
+
+/* 1. 웃음 — ^ ^ 눈, 볼이 발그레, 꼬리 살랑살랑 */
+.ln[data-react="smile"] .ln-blush,
+.ln[data-react="heart"] .ln-blush {
+  animation: ln-fade 1.4s ease-out both;
+}
+.ln[data-react="smile"] .ln-tail,
+.ln[data-react="hop"] .ln-tail {
+  animation: ln-wag 1.4s ease-in-out both;
+}
+.ln[data-react="smile"] .ln-head {
+  animation: ln-nod 1.4s ease-in-out both;
+}
+@keyframes ln-fade {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ln-wag {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  12%,
+  36%,
+  60% {
+    transform: rotate(-26deg);
+  }
+  24%,
+  48% {
+    transform: rotate(4deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes ln-nod {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: rotate(-5deg);
+  }
+  45% {
+    transform: rotate(2deg);
+  }
+  70% {
+    transform: rotate(-2deg);
+  }
+}
+
+/* 2. 깡충 — 움츠렸다 두 번 뛰고, 별이 반짝 */
+.ln[data-react="hop"] .ln-all {
+  animation: ln-hop 1.4s cubic-bezier(0.3, 0.6, 0.4, 1) both;
+}
+.ln[data-react="hop"] .ln-star-1 {
+  animation: ln-twinkle 0.7s 0.25s ease-out both;
+}
+.ln[data-react="hop"] .ln-star-2 {
+  animation: ln-twinkle 0.7s 0.4s ease-out both;
+}
+.ln[data-react="hop"] .ln-star-3 {
+  animation: ln-twinkle 0.7s 0.55s ease-out both;
+}
+@keyframes ln-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  9% {
+    transform: scale(1.04, 0.92);
+  }
+  24% {
+    transform: translateY(-10px) scale(0.98, 1.04);
+  }
+  38% {
+    transform: scale(1.03, 0.95);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+  62% {
+    transform: scale(1.01, 0.98);
+  }
+  74% {
+    transform: none;
+  }
+}
+@keyframes ln-twinkle {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(0);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.2) rotate(30deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6) rotate(70deg);
+  }
+}
+
+/* 3. 하트 — 고개를 기울이고 하트가 떠오른다 */
+.ln[data-react="heart"] .ln-head {
+  animation: ln-lean 1.4s ease-in-out both;
+}
+.ln[data-react="heart"] .ln-heart {
+  animation: ln-heart-up 1.4s ease-out both;
+}
+.ln[data-react="heart"] .ln-tail,
+.ln[data-react="sparkle"] .ln-tail {
+  animation: ln-curl 1.4s ease-in-out both;
+}
+@keyframes ln-lean {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes ln-heart-up {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.25);
+  }
+  30% {
+    transform: translate(0, -1px) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(5px, -18px) scale(0.9);
+  }
+}
+@keyframes ln-curl {
+  0%,
+  100% {
+    transform: none;
+  }
+  25%,
+  70% {
+    transform: rotate(-32deg);
+  }
+}
+
+/* 4. 골골 — 눈을 지그시 감고 고개를 살랑, 음표가 둥실 */
+.ln[data-react="purr"] .ln-head {
+  animation: ln-sway 1.4s ease-in-out both;
+}
+.ln[data-react="purr"] .ln-note-1 {
+  animation: ln-float 1.2s 0.1s ease-out both;
+}
+.ln[data-react="purr"] .ln-note-2 {
+  animation: ln-float 1.2s 0.35s ease-out both;
+}
+.ln[data-react="purr"] .ln-breath {
+  animation: ln-purr 0.18s linear 6;
+}
+@keyframes ln-sway {
+  0%,
+  100% {
+    transform: none;
+  }
+  22% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+  76% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes ln-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+  25%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(7px, -16px) rotate(12deg);
+  }
+}
+@keyframes ln-purr {
+  50% {
+    transform: scaleY(1.025);
+  }
+}
+
+/* 5. 반짝 — 귀가 쫑긋, 눈이 커지며 반짝 */
+.ln[data-react="sparkle"] .ln-ear-l,
+.ln[data-react="sparkle"] .ln-ear-r {
+  animation: ln-perk 1.4s ease-out both;
+}
+.ln[data-react="sparkle"] .ln-eyes-open ellipse {
+  animation: ln-big 1.4s ease-out both;
+}
+.ln[data-react="sparkle"] .ln-shine {
+  animation: ln-fade 1.4s ease-out both;
+}
+.ln[data-react="sparkle"] .ln-head {
+  animation: ln-up 1.4s ease-out both;
+}
+.ln[data-react="sparkle"] .ln-star-2 {
+  animation: ln-twinkle 0.8s 0.15s ease-out both;
+}
+.ln[data-react="sparkle"] .ln-star-4 {
+  animation: ln-twinkle 0.8s 0.35s ease-out both;
+}
+@keyframes ln-perk {
+  0%,
+  100% {
+    transform: none;
+  }
+  15%,
+  75% {
+    transform: scale(1.12, 1.22);
+  }
+}
+@keyframes ln-big {
+  0%,
+  100% {
+    transform: none;
+  }
+  15%,
+  75% {
+    transform: scale(1.3);
+  }
+}
+@keyframes ln-up {
+  0%,
+  100% {
+    transform: none;
+  }
+  15%,
+  75% {
+    transform: translateY(-2px);
+  }
+}
+
+/* 6. (모름) 머쓱 — 귀를 눕히고 눈은 일자, 땀 한 방울 */
+.ln[data-react="sweat"] .ln-ear-l {
+  animation: ln-droop-l 1.4s ease-in-out both;
+}
+.ln[data-react="sweat"] .ln-ear-r {
+  animation: ln-droop-r 1.4s ease-in-out both;
+}
+.ln[data-react="sweat"] .ln-head {
+  animation: ln-down 1.4s ease-in-out both;
+}
+.ln[data-react="sweat"] .ln-sweat {
+  animation: ln-drip 1.4s ease-in both;
+}
+.ln[data-react="sweat"] .ln-tail {
+  animation: none;
+}
+@keyframes ln-droop-l {
+  0%,
+  100% {
+    transform: none;
+  }
+  18%,
+  78% {
+    transform: rotate(-28deg) scale(0.85);
+  }
+}
+@keyframes ln-droop-r {
+  0%,
+  100% {
+    transform: none;
+  }
+  18%,
+  78% {
+    transform: rotate(26deg) scale(0.85);
+  }
+}
+@keyframes ln-down {
+  0%,
+  100% {
+    transform: none;
+  }
+  18%,
+  78% {
+    transform: translateY(1.5px) rotate(-4deg);
+  }
+}
+@keyframes ln-drip {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+
+/* 7. (모름) 갸웃 — 고개를 갸웃, 물음표 뿅 */
+.ln[data-react="puzzled"] .ln-head {
+  animation: ln-tilt 1.4s ease-in-out both;
+}
+.ln[data-react="puzzled"] .ln-ear-r {
+  animation: ln-flick 1.4s ease-in-out both;
+}
+.ln[data-react="puzzled"] .ln-q {
+  animation: ln-pop 1.4s ease-out both;
+}
+@keyframes ln-tilt {
+  0%,
+  100% {
+    transform: none;
+  }
+  22%,
+  76% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes ln-flick {
+  0%,
+  100% {
+    transform: none;
+  }
+  30%,
+  70% {
+    transform: rotate(18deg);
+  }
+}
+@keyframes ln-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  32% {
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.9);
+  }
+}
+
+/* 동작 줄이기 — 움직이지 않는다(표정만 1.4초 바뀐다). */
+@media (prefers-reduced-motion: reduce) {
+  .ln * {
+    animation: none !important;
+  }
+}

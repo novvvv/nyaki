@@ -38,6 +38,11 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
+// 설치한 앱(냐키.app)도 커서로 켠 개발 버전과 같은 데이터 폴더(~/Library/Application Support/
+// nyaki-desktop)를 쓴다 — 채팅 기록 · 설정이 이어지고, 같은 폴더의 "한 번에 하나" 잠금 때문에
+// 둘이 함께 켜지지도 않는다. 이름이 정해지기 전(맨 처음)에 바꿔야 한다.
+app.setPath("userData", path.join(app.getPath("appData"), "nyaki-desktop"));
+
 const { createAi } = require("./ai");
 const { LoginCancelled, createAuth } = require("./auth");
 const { loadConfig } = require("./config");
@@ -77,8 +82,10 @@ const PICK_MESSAGES = {
 /** 화면 오른쪽 끝에서 띄우는 거리 */
 const MARGIN = 16;
 
-const OCR_BIN = path.join(__dirname, "native", "bin", "nyaki-ocr");
-const TRANSLATE_BIN = path.join(__dirname, "native", "bin", "nyaki-translate");
+// 설치한 앱에서는 Swift 도우미가 app.asar 밖(app.asar.unpacked)에 있다 — 묶음 안의 파일은 실행할 수 없다.
+const NATIVE_BIN = path.join(__dirname.replace(/\.asar$/, ".asar.unpacked"), "native", "bin");
+const OCR_BIN = path.join(NATIVE_BIN, "nyaki-ocr");
+const TRANSLATE_BIN = path.join(NATIVE_BIN, "nyaki-translate");
 /** 번역할 언어 */
 const TARGET_LANGUAGE = "ko";
 const SCREEN_SETTINGS =
@@ -180,6 +187,8 @@ function settingsFile() {
  * "AI" — aiEmphasis: AI로 채울 때 예문 속 단어를 칠한다. emphasisBold · emphasisUnderline ·
  * emphasisHighlight: 칠하는 모양(겹쳐도 된다, 처음 값은 굵게 + 밑줄). ticketBurst: 티켓을 쓸 때
  * 큰 티켓이 찢어지는 움직임(끄면 남은 장수 숫자만 굴러 준다).
+ * openAtLogin: 맥에 로그인하면 냐키도 켠다(맥 로그인 항목). 설치한 앱에서만 — 커서로 켠 개발
+ * 버전(Electron)을 로그인 항목에 넣으면 안 되니 설정 화면에도 보이지 않는다.
  */
 const prefs = {
   capturePhoto: true,
@@ -191,6 +200,7 @@ const prefs = {
   emphasisUnderline: true,
   emphasisHighlight: false,
   ticketBurst: true,
+  openAtLogin: true,
 };
 /** 고르는 설정의 값 — 여기 없는 설정은 켜고 끄는 것(true · false)이다. */
 const PREF_CHOICES = { skin: ["minimal", "nyaki"], theme: ["system", "light", "dark"] };
@@ -211,6 +221,16 @@ function loadSettings() {
     }
   } catch {
     // 처음 켤 때는 파일이 없다 — 기본값(냐키).
+  }
+}
+
+/** 맥 로그인 항목을 설정에 맞춘다 — 설치한 앱에서만. */
+function applyLoginItem() {
+  if (!app.isPackaged) return;
+  try {
+    app.setLoginItemSettings({ openAtLogin: prefs.openAtLogin });
+  } catch (error) {
+    console.warn("로그인 항목을 바꾸지 못했어요.", error);
   }
 }
 
@@ -1074,14 +1094,16 @@ ipcMain.handle("nyaki:account", () => {
 });
 
 // 설정 화면의 토글 · 고르기 — { capturePhoto, captureAsExample, skin, theme }. 바꾸면 settings.json에 남긴다.
-ipcMain.handle("nyaki:prefs", () => ({ ...prefs }));
+// packaged: 설치한 앱인지 — 아니면 설정 화면이 "맥을 켜면 냐키도 켜기"를 숨긴다.
+ipcMain.handle("nyaki:prefs", () => ({ ...prefs, packaged: app.isPackaged }));
 
 ipcMain.handle("nyaki:set-pref", (_event, key, value) => {
   if (validPref(key, value)) {
     prefs[key] = value;
     saveSettings();
+    if (key === "openAtLogin") applyLoginItem();
   }
-  return { ...prefs };
+  return { ...prefs, packaged: app.isPackaged };
 });
 
 // 설정 화면의 바로가기 — nyaki.kr 첫 화면.
@@ -1146,6 +1168,7 @@ if (!app.requestSingleInstanceLock()) {
     // Dock에 아이콘을 두지 않는다 — 메뉴 막대와 냐키만.
     app.dock?.hide();
     loadSettings();
+    applyLoginItem();
     config = loadConfig();
     auth = createAuth({
       config,

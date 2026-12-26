@@ -6,9 +6,51 @@
   "main": "main.js",
   "scripts": {
     "build:ocr": "node scripts/build-ocr.js",
-    "start": "npm run build:ocr && electron ."
+    "start": "npm run build:ocr && electron .",
+    "dist": "npm run build:ocr && electron-builder --mac"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "kr.nyaki.desktop",
+    "productName": "냐키",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!native/*.swift",
+      "!scripts/**",
+      "!config.example.json",
+      "!README.md"
+    ],
+    "asarUnpack": [
+      "native/bin/**"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/icon/icon.icns",
+      "category": "public.app-category.education",
+      "minimumSystemVersion": "13.0",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "dmg": {
+      "title": "냐키"
+    }
   }
 }

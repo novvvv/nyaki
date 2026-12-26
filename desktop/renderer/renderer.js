@@ -79,6 +79,7 @@ const LINES = {
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 둬요. 활용된 꼴(食べた)도 찾아요.",
     burstHelp: "티켓을 쓸 때 큰 티켓이 찢어져요. 끄면 남은 장수만 바뀌어요.",
+    loginHelp: "맥에 로그인하면 냐키가 저절로 켜져요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
     clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -146,6 +147,7 @@ const LINES = {
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 두겠다냥. 활용된 꼴(食べた)도 찾는다냥.",
     burstHelp: "티켓을 쓸 때 큰 티켓을 찢어 보이겠다냥. 끄면 남은 장수만 바뀐다냥.",
+    loginHelp: "맥에 로그인하면 냐키도 저절로 켜지겠다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
     clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -404,7 +406,8 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
-/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기, AI 강조 · 티켓 찢기. */
+/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기 · 자동 실행,
+ *  AI 강조 · 티켓 찢기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -415,6 +418,8 @@ let prefs = {
   emphasisUnderline: true,
   emphasisHighlight: false,
   ticketBurst: true,
+  openAtLogin: true,
+  packaged: false,
 };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -1490,6 +1495,8 @@ function renderSettings() {
       ]),
     );
   }
+  // 맥을 켜면 냐키도 — 설치한 앱에서만(커서로 켠 개발 버전은 로그인 항목에 넣지 않는다)
+  if (prefs.packaged) look.push(settingsToggle("맥을 켜면 냐키도 켜기", say.loginHelp, "openAtLogin"));
   body.append(settingsGroup("화면", ...look));
 
   // 단어장에 추가 — 캡처한 줄에서 폼을 열 때

@@ -219,9 +219,6 @@ export function LyingNyaki({
           <text className="ln-note ln-note-2" x="74" y="38">
             ♫
           </text>
-          <text className="ln-q" x="66" y="40">
-            ?
-          </text>
         </g>
       </g>
     </svg>

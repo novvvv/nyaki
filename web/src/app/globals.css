@@ -1170,8 +1170,7 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
 .ln-star {
   fill: #f6c453;
 }
-.ln-note,
-.ln-q {
+.ln-note {
   fill: #a3acbf;
   font:
     700 11px/1 system-ui,
@@ -1579,15 +1578,12 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   }
 }
 
-/* 7. (모름) 갸웃 — 고개를 갸웃, 물음표 뿅 */
+/* 7. (모름) 갸웃 — 고개를 갸웃 */
 .ln[data-react="puzzled"] .ln-head {
   animation: ln-tilt 1.4s ease-in-out both;
 }
 .ln[data-react="puzzled"] .ln-ear-r {
   animation: ln-flick 1.4s ease-in-out both;
-}
-.ln[data-react="puzzled"] .ln-q {
-  animation: ln-pop 1.4s ease-out both;
 }
 @keyframes ln-tilt {
   0%,
@@ -1607,27 +1603,6 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   30%,
   70% {
     transform: rotate(18deg);
-  }
-}
-@keyframes ln-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0);
-  }
-  22% {
-    opacity: 1;
-    transform: scale(1.3);
-  }
-  32% {
-    transform: scale(1);
-  }
-  78% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.9);
   }
 }
 

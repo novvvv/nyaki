@@ -49,6 +49,17 @@ contextBridge.exposeInMainWorld("nyaki", {
   openWordBooks: () => ipcRenderer.send("nyaki:open-word-books"),
   /** nyaki.kr 요금제를 브라우저로 연다(단어장에 추가 화면의 카드 사진 안내에서). */
   openPricing: () => ipcRenderer.send("nyaki:open-pricing"),
+  /** 냐키 AI 채팅을 쓸 수 있는지 · 남은 티켓 — { aiChat, tickets: { limit, left, resetsAt } | null }. */
+  aiStatus: () => ipcRenderer.invoke("nyaki:ai-status"),
+  /** 냐키에게 묻기(Pro). messages: [{ role: "user" | "assistant", content }] — 마지막이 지금 질문.
+   *  돌려주는 것 — { type: "done", tickets } · { type: "refusal" | "error", message } · { type: "aborted" }. */
+  askNyaki: (requestId, messages) => ipcRenderer.invoke("nyaki:ai-ask", requestId, messages),
+  /** 묻는 중인 질문을 그만둔다. */
+  cancelAsk: (requestId) => ipcRenderer.send("nyaki:ai-cancel", requestId),
+  /** 답 글자 조각 — callback(requestId, text). */
+  onAiText: (callback) => {
+    ipcRenderer.on("nyaki:ai-text", (_event, requestId, text) => callback(requestId, text));
+  },
   /** main이 보내는 상태(hint · capturing · capture · result · translation · saved · empty · permission ·
    *  error · history-changed · add-word · open-settings · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {

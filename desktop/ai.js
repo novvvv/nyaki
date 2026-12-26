@@ -1,0 +1,135 @@
+// 냐키 AI 채팅 — 웹 냐키 채팅과 같은 서버 API(api.nyangki.com)를 부른다.
+//
+// - 쓸 수 있는지 · 남은 티켓: GET /v1/me/features(ai_chat · ai_tickets · ai_tickets_left · ai_tickets_reset_at)
+// - 묻기: POST /v1/ai/chat { messages } — 답은 SSE("data: {...}" + 빈 줄)로 온다.
+//     {"type":"text","text":"..."}  글자 조각(여러 번)
+//     {"type":"done","tickets":{...}}  끝 — 티켓 한 장을 썼다
+//     {"type":"refusal"|"error","message":"..."}  끝 — 티켓은 그대로
+//   Pro가 아니거나 티켓이 없거나 너무 빨리 물으면 처음부터 403 · 429로 막는다(detail에 안내 문구).
+//
+// Pro인지 · 티켓이 남았는지는 서버가 정한다. 여기서는 화면을 여닫을 값만 받아 온다.
+// 바깥(fetch · 로그인)은 받아서 쓴다 — 가짜로 바꿔 시험할 수 있게.
+
+const LOGIN_AGAIN = "로그인이 끝났어요. 다시 로그인해 주세요.";
+const BROKEN = "답이 중간에 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.";
+const OFFLINE = "연결이 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.";
+
+const LOCKED = { aiChat: false, tickets: null };
+
+function toTickets(value) {
+  if (!value || typeof value.limit !== "number" || typeof value.left !== "number") return null;
+  return { limit: value.limit, left: value.left, resetsAt: value.resets_at ?? null };
+}
+
+function createAi({ apiBase, auth, fetchImpl = fetch }) {
+  /** { aiChat, tickets: { limit, left, resetsAt } | null }. 모르면 잠긴 것으로 본다. */
+  async function status() {
+    const token = await auth.getIdToken().catch(() => null);
+    if (!token) return LOCKED;
+    try {
+      const response = await fetchImpl(`${apiBase}/v1/me/features`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return LOCKED;
+      const data = await response.json();
+      if (data?.ai_chat !== true) return LOCKED;
+      return {
+        aiChat: true,
+        tickets: {
+          limit: Number(data.ai_tickets) || 0,
+          left: Number(data.ai_tickets_left) || 0,
+          resetsAt: data.ai_tickets_reset_at ?? null,
+        },
+      };
+    } catch {
+      return LOCKED;
+    }
+  }
+
+  /**
+   * 묻는다 — 글자가 오는 대로 onText(text)를 부르고, 끝난 모양을 돌려준다.
+   * { type: "done", tickets } · { type: "refusal" | "error", message } · { type: "aborted" }.
+   * 던지지 않는다 — 서버가 막은 것도 error로 돌려준다(안내 문구는 서버 detail).
+   */
+  async function ask(messages, onText, signal) {
+    let response;
+    try {
+      const token = await auth.getIdToken();
+      if (!token) return { type: "error", message: LOGIN_AGAIN };
+      response = await fetchImpl(`${apiBase}/v1/ai/chat`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ messages }),
+        signal,
+      });
+    } catch {
+      return signal?.aborted ? { type: "aborted" } : { type: "error", message: OFFLINE };
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      const message =
+        typeof data?.detail === "string"
+          ? data.detail
+          : response.status === 422
+            ? "질문이 너무 길다냥. 1,000자 안으로 줄여 달라냥."
+            : `서버 오류 (${response.status})`;
+      return { type: "error", message, status: response.status };
+    }
+    const reader = response.body?.getReader();
+    if (!reader) return { type: "error", message: BROKEN };
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (value) buffer += decoder.decode(value, { stream: true });
+        let cut = buffer.indexOf("\n\n");
+        while (cut >= 0) {
+          const end = readEvent(buffer.slice(0, cut), onText);
+          buffer = buffer.slice(cut + 2);
+          if (end) {
+            reader.cancel().catch(() => undefined);
+            return end;
+          }
+          cut = buffer.indexOf("\n\n");
+        }
+        if (done) return { type: "error", message: BROKEN };
+      }
+    } catch {
+      return signal?.aborted ? { type: "aborted" } : { type: "error", message: BROKEN };
+    }
+  }
+
+  return { status, ask };
+}
+
+/** 사건 하나 — 끝 사건이면 그 모양, 글자면 onText를 부르고 null. */
+function readEvent(block, onText) {
+  const data = block
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trimStart())
+    .join("\n");
+  if (!data) return null;
+  let event;
+  try {
+    event = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (event.type === "text") {
+    if (event.text) onText(event.text);
+    return null;
+  }
+  if (event.type === "done") return { type: "done", tickets: toTickets(event.tickets) };
+  if (event.type === "refusal" || event.type === "error") {
+    return { type: event.type, message: event.message || BROKEN };
+  }
+  return null;
+}
+
+module.exports = { createAi };

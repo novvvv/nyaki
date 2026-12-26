@@ -5,6 +5,9 @@
 // 읽은 것은 이 맥에만 남는다. 냐키 답의 "단어장에 추가"를 누르면 채팅을 덮는 폼이 열린다 — 웹 단어
 // 추가 폼과 같은 칸(단어장 · 단어 · 의미 · 발음 · 설명 · 예문 · 예문 뜻 · 사진 · 태그 · 북마크)이고,
 // 원문은 단어, 번역은 의미에 미리 채운다. 넣으면 냐키 단어장(nyaki.kr)에 단어가 생긴다(main.js · vocab.js).
+// Pro면 아래 입력칸에서 냐키 AI에게 일본어를 물을 수 있다(main.js · ai.js → 서버 /v1/ai/chat). 질문 한 번에 티켓
+// 한 장 — 머리말에 남은 장수, 입력칸 아래에 다시 차는 날. 읽은 줄의 "물어보기"를 누르면 그 원문 · 번역을 질문에
+// 붙여 보낸다. AI 문답은 이 실행 동안만 보인다(이 맥에도 서버에도 남기지 않는다).
 // 끌면 옮기기. 투명한 자리는 클릭이 뒤 창으로 통과한다.
 // 캐릭터는 냥키(사람 그림, 키 nyaki) 또는 냐키(하얀 고양이, 키 cat, 코드로 그림) — 냐키는 냥체로 말한다. 냐키는
 // 아무것도 안 띄우고 가만히 두면 웅크렸다가 잠들고, 마우스를 올리면 일어선다.
@@ -18,6 +21,12 @@ const chatNotice = document.getElementById("chat-notice");
 const chatName = document.getElementById("chat-name");
 const chatPlan = document.getElementById("chat-plan");
 const chatLocked = document.getElementById("chat-locked");
+const composer = document.getElementById("composer");
+const composerLock = document.getElementById("composer-lock");
+const composerContext = document.getElementById("composer-context");
+const chatInput = document.getElementById("chat-input");
+const chatSend = document.getElementById("chat-send");
+const chatTickets = document.getElementById("chat-tickets");
 const settingsSheet = document.getElementById("settings-sheet");
 const saveSheet = document.getElementById("save-sheet");
 const figure = document.getElementById("nyaki");
@@ -51,6 +60,11 @@ const LINES = {
     greetingTitle: "무엇을 읽어 드릴까요?",
     greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
     chatLocked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
+    askPlaceholder: "일본어 단어나 문장을 물어보세요",
+    askAboutPlaceholder: "이 글에서 궁금한 걸 물어보세요",
+    noTickets: "이번 달 티켓을 다 썼어요",
+    answering: "답을 쓰는 중이에요",
+    askOffline: "물어보지 못했어요. 티켓은 그대로예요.",
     clearArmed: "한 번 더 누르면 기록을 다 지울게요",
     accountLoading: "계정을 확인하는 중이에요…",
     accountIn: "웹 냐키 계정으로 로그인돼 있어요. 단어장에 넣은 단어는 이 계정에 들어가요.",
@@ -108,6 +122,11 @@ const LINES = {
     greetingTitle: "뭘 읽어 줄까냥?",
     greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
     chatLocked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
+    askPlaceholder: "일본어 단어나 문장을 물어봐 달라냥",
+    askAboutPlaceholder: "이 글에서 궁금한 걸 물어봐 달라냥",
+    noTickets: "이번 달 티켓을 다 썼다냥",
+    answering: "답을 쓰는 중이다냥",
+    askOffline: "물어보지 못했다냥. 티켓은 그대로다냥.",
     clearArmed: "한 번 더 누르면 기록을 다 지운다냥",
     accountLoading: "계정을 확인하는 중이다냥…",
     accountIn: "웹 냐키 계정으로 로그인돼 있다냥. 단어장에 넣은 단어는 이 계정에 들어간다냥.",
@@ -176,6 +195,8 @@ let currentMood = "normal";
 
 const languageNames = new Intl.DisplayNames(["ko"], { type: "language" });
 const dayFormat = new Intl.DateTimeFormat("ko", { month: "long", day: "numeric", weekday: "short" });
+/** 티켓이 다시 차는 날 — "1월 26일"(한국 날짜) */
+const resetFormat = new Intl.DateTimeFormat("ko", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
 function setMood(mood) {
   currentMood = MOODS[mood] ? mood : "normal";
@@ -358,6 +379,8 @@ function copyAction(text) {
 //     text, translation, source, fail?: { kind, message }, note?,
 //     local(이 맥에 남김), added(단어장에 넣은 것 — [{ bookTitle, term, photo, ... }]) }
 //   { type: "say", text, createdAt } — 저장하지 않는 냐키 말(로그인 소식 등)
+//   { type: "ask", id, createdAt, question, quote(붙인 읽은 글 — 짧게) | null, content(서버에 보낸 질문),
+//     text(답), status: "waiting" | "streaming" | "done" | "failed" } — 냐키 AI 문답(이번 실행에서만)
 
 /** @type {any[]} */
 let entries = [];
@@ -381,6 +404,17 @@ void window.nyaki
   })
   .catch(() => {});
 
+/** 냐키 AI 채팅(Pro) — main.js ai-status. tickets: { limit, left, resetsAt } */
+let aiState = { aiChat: false, tickets: null };
+/** 입력칸에 붙여 둔 읽은 글(읽은 줄의 "물어보기") — { text, translation } | null */
+let askContext = null;
+/** 지금 묻는 중인 문답 id — 하나씩만 묻는다. */
+let askingId = null;
+/** 질문 한 번의 글자 수(붙인 읽은 글 포함) — 서버와 같다. */
+const MAX_QUESTION = 1000;
+/** 다음 질문에 같이 보내는 지난 문답 수 */
+const HISTORY_EXCHANGES = 4;
+
 /** 닫는 중(사라지는 애니메이션) — 끝나면 숨긴다. */
 let closingTimer = null;
 /** 닫는 애니메이션 길이(style.css .chat.closing과 같다) */
@@ -396,7 +430,7 @@ async function loadHistory() {
   chatState.error = data.error ?? null;
   const loaded = (data.items ?? []).map((item) => ({ type: item.kind === "word" ? "word" : "read", status: "done", ...item }));
   const ids = new Set(loaded.map((entry) => entry.id));
-  entries = [...loaded, ...inFlight().filter((entry) => !ids.has(entry.id))];
+  entries = [...loaded, ...inFlight().filter((entry) => !ids.has(entry.id))].sort(byTime);
   renderChat({ toBottom: true });
   // 로그인 · 로그아웃하고 돌아왔으면 폼 자료(단어장)를 다시 받는다.
   if (wordForm && !wordForm.loading && wordForm.data?.loggedIn !== chatState.loggedIn) void loadWordForm(wordForm);
@@ -406,8 +440,15 @@ async function loadHistory() {
 /** 아직 이 맥에 남기기 전인 것(읽는 중 · 방금 읽음) — 기록을 다시 불러와도 남긴다. */
 function inFlight() {
   return entries.filter(
-    (entry) => entry.type === "read" && (entry.status === "reading" || (entry.status === "done" && !entry.local)),
+    (entry) =>
+      entry.type === "ask" ||
+      (entry.type === "read" && (entry.status === "reading" || (entry.status === "done" && !entry.local))),
   );
+}
+
+/** 시간 순서로 — 기록을 다시 불러오면 AI 문답이 제자리에 끼게. */
+function byTime(a, b) {
+  return (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
 }
 
 /** 채팅이 떠 있는지 — 닫는 중이면 아니다. */
@@ -429,6 +470,7 @@ function openChat() {
   chat.hidden = false;
   if (!chatState.loaded && !chatState.loading) void loadHistory();
   else renderChat({ toBottom: true });
+  void refreshAi();
 }
 
 // 닫을 때도 열 때(pop)처럼 — 살짝 내려가며 흐려진 뒤 숨긴다. 그동안 폼 · 설정도 그대로 같이 사라진다.
@@ -634,6 +676,7 @@ function readRows(entry) {
   const under = [
     actionsRow([
       ...(entry.local ? [["단어장에 추가", () => openWordForm(entry), "accent"]] : []),
+      ...(aiState.aiChat && !outOfTickets() && entry.text ? [["물어보기", () => askAbout(entry)]] : []),
       [line ? "원문 복사" : "복사", copyAction(entry.text), true],
       ...(status === "ok" ? [["번역 복사", copyAction(entry.translation.text ?? "")]] : []),
       ...(status === "needs-download" ? [["번역 언어 받기", () => window.nyaki.openTranslationSettings()]] : []),
@@ -658,6 +701,37 @@ function addedRow(entry, added) {
   const row = nyakiRow([[[textBlock(say.added(added.bookTitle), "msg-text")]], [[card]]]);
   row.dataset.addedFor = entry.id;
   return row;
+}
+
+/** AI 문답 한 번 → 내 질문(검은 말풍선, 붙인 읽은 글은 위에 작게) + 냐키 답 */
+function askRows(entry) {
+  const say = lines();
+  const me = document.createElement("li");
+  me.className = "row me";
+  const mine = document.createElement("div");
+  mine.className = "me-bubble text-only";
+  if (entry.quote) mine.append(textBlock(entry.quote, "me-quote"));
+  mine.append(textBlock(entry.question, "me-text"));
+  me.append(mine);
+
+  if (entry.status === "waiting") {
+    const label = document.createElement("span");
+    label.textContent = say.answering;
+    const dots = document.createElement("span");
+    dots.className = "dots";
+    dots.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
+    return [me, nyakiRow([[[label, dots], "typing"]])];
+  }
+  const answer = textBlock(entry.text, "msg-text");
+  answer.dataset.ask = entry.id;
+  const remove = ["지우기", () => removeAsk(entry)];
+  const under =
+    entry.status === "done"
+      ? [actionsRow([["복사", copyAction(entry.text), true], remove])]
+      : entry.status === "failed"
+        ? [actionsRow([remove])]
+        : [];
+  return [me, nyakiRow([[[answer], entry.status === "failed" ? "answer muted" : "answer"]], under)];
 }
 
 /** 채팅 맨 위 — 큰 냐키 그림과 인사 말풍선(채팅 앱에서 캐릭터가 먼저 말을 거는 것처럼). 늘 맨 위에. */
@@ -700,14 +774,207 @@ function renderNotice() {
   chatNotice.replaceChildren(body, ...(actions.length ? [actionsRow(actions)] : []));
 }
 
-/** 머리말 — 가운데 이름과 그 아래 플랜. */
+/** 머리말 — 가운데 이름과 그 아래 플랜(Pro면 남은 AI 티켓). */
 function renderHead() {
   const say = lines();
   chatName.textContent = character === "cat" ? "냐키" : "냥키";
-  chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
-  chatPlan.title = "nyaki.kr 요금제 보기";
+  const tickets = aiState.aiChat ? aiState.tickets : null;
+  chatPlan.classList.toggle("tickets", Boolean(tickets));
+  chatPlan.classList.toggle("empty", Boolean(tickets && tickets.left <= 0));
+  if (tickets) {
+    const icon = document.createElement("span");
+    icon.className = "ticket-icon";
+    icon.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h14a1.5 1.5 0 0 1 1.5 1.5v2a2.5 2.5 0 0 0 0 5v2A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5v-2a2.5 2.5 0 0 0 0-5z" /><path class="cut" d="M14.5 6.5v11" /></svg>';
+    chatPlan.replaceChildren(
+      icon,
+      textSpan(tickets.left.toLocaleString("ko"), "ticket-left"),
+      textSpan(`/ ${tickets.limit.toLocaleString("ko")}`, "ticket-limit"),
+    );
+    chatPlan.title = ticketHelp(tickets);
+    chatPlan.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${tickets.left}장 남음`);
+  } else {
+    chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
+    chatPlan.title = "nyaki.kr 요금제 보기";
+    chatPlan.removeAttribute("aria-label");
+  }
   chatLocked.textContent = say.chatLocked;
 }
+
+/** "질문 한 번에 티켓 1장 · 1월 26일 300장 충전" */
+function ticketHelp(tickets) {
+  const limit = tickets.limit.toLocaleString("ko");
+  const reset = tickets.resetsAt ? new Date(tickets.resetsAt) : null;
+  const when =
+    reset && !Number.isNaN(reset.getTime()) ? `${resetFormat.format(reset)} ${limit}장 충전` : `첫 질문부터 한 달마다 ${limit}장`;
+  return `질문 한 번에 티켓 1장 · ${when}`;
+}
+
+// ── 냐키 AI 채팅(Pro) ───────────────────────────────────────
+// 입력칸 — Enter로 보내고 Shift+Enter로 줄바꿈(한글 조합 중 Enter는 보내지 않는다). 답 글자는 main이
+// "nyaki:ai-text"로 보내는 대로 그 말풍선에 붙인다. 끝까지 받은 문답만 다음 질문에 같이 보낸다.
+
+async function refreshAi() {
+  const status = await window.nyaki.aiStatus().catch(() => null);
+  const next = status?.aiChat ? { aiChat: true, tickets: status.tickets ?? null } : { aiChat: false, tickets: null };
+  // 묻는 중에 받은 값은 그 답이 끝나며 받는 값보다 오래됐다 — 그때는 쓸 수 있는지만 바꾼다.
+  aiState = askingId && next.aiChat ? { ...next, tickets: aiState.tickets ?? next.tickets } : next;
+  if (!aiState.aiChat) askContext = null;
+  if (!chat.hidden) renderChat();
+}
+
+function outOfTickets() {
+  return Boolean(aiState.tickets && aiState.tickets.left <= 0);
+}
+
+function renderComposer() {
+  const say = lines();
+  const on = aiState.aiChat;
+  composer.classList.toggle("ai", on);
+  composerLock.hidden = on;
+  chatInput.hidden = !on;
+  chatSend.hidden = !on;
+  const empty = on && outOfTickets();
+  chatInput.disabled = empty;
+  chatInput.placeholder = empty ? say.noTickets : askContext ? say.askAboutPlaceholder : say.askPlaceholder;
+  chatSend.disabled = empty || askingId !== null || chatInput.value.trim() === "";
+  composerContext.hidden = !(on && askContext);
+  if (on && askContext) {
+    const close = document.createElement("button");
+    close.type = "button";
+    close.title = "빼기";
+    close.setAttribute("aria-label", "붙인 글 빼기");
+    close.textContent = "×";
+    close.addEventListener("click", () => {
+      askContext = null;
+      renderComposer();
+      chatInput.focus();
+    });
+    composerContext.replaceChildren(textSpan("읽은 글", "context-label"), textSpan(shorten(askContext.text, 40), "context-text"), close);
+  } else {
+    composerContext.replaceChildren();
+  }
+  const tickets = on ? aiState.tickets : null;
+  chatTickets.hidden = !tickets;
+  chatTickets.textContent = tickets ? ticketHelp(tickets) : "";
+}
+
+/** 입력칸은 쓴 만큼 늘어난다(네 줄쯤까지). */
+function growInput() {
+  chatInput.style.height = "auto";
+  chatInput.style.height = `${Math.min(chatInput.scrollHeight, 92)}px`;
+}
+
+/** 읽은 줄의 "물어보기" — 원문 · 번역을 입력칸에 붙이고 질문을 기다린다. */
+function askAbout(entry) {
+  if (!aiState.aiChat) return;
+  askContext = { text: entry.text ?? "", translation: translatedMeaning(entry) };
+  renderComposer();
+  chatInput.focus();
+}
+
+/** 서버에 보낼 질문 — 붙인 읽은 글이 있으면 위에 적는다. 모두 합쳐 MAX_QUESTION 안으로. */
+function withContext(question, context) {
+  if (!context?.text) return question;
+  const room = MAX_QUESTION - question.length - 30;
+  if (room < 40) return question;
+  const original = shorten(context.text, Math.min(600, room));
+  let block = `화면에서 읽은 글:\n${original}`;
+  const left = room - original.length;
+  if (context.translation && left > 40) block += `\n번역:\n${shorten(context.translation, left - 10)}`;
+  return `${block}\n\n${question}`;
+}
+
+function newAskId() {
+  return `ask-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function sendQuestion() {
+  if (!aiState.aiChat || askingId || outOfTickets()) return;
+  const question = chatInput.value.trim();
+  if (!question) return;
+  const content = withContext(question, askContext);
+  const history = entries
+    .filter((item) => item.type === "ask" && item.status === "done")
+    .slice(-HISTORY_EXCHANGES)
+    .flatMap((item) => [
+      { role: "user", content: item.content },
+      { role: "assistant", content: item.text },
+    ]);
+  const entry = {
+    type: "ask",
+    id: newAskId(),
+    createdAt: new Date().toISOString(),
+    question,
+    quote: askContext ? shorten(askContext.text, 60) : null,
+    content,
+    text: "",
+    status: "waiting",
+  };
+  chatInput.value = "";
+  growInput();
+  askContext = null;
+  askingId = entry.id;
+  setMood("fighting");
+  addEntry(entry);
+
+  const end = await window.nyaki
+    .askNyaki(entry.id, [...history, { role: "user", content }])
+    .catch(() => ({ type: "error", message: lines().askOffline }));
+  if (askingId === entry.id) askingId = null;
+  if (end.type === "aborted") {
+    // 지우기로 그만둔 것 — 이미 빠졌다.
+  } else if (end.type === "done") {
+    entry.status = "done";
+    if (end.tickets) aiState = { ...aiState, tickets: end.tickets };
+    setMood("happy");
+  } else {
+    entry.status = "failed";
+    entry.text = end.message || lines().askOffline;
+    setMood("normal");
+    // 서버가 막은 이유(Pro가 아님 · 티켓 없음)를 머리말 · 입력칸에도 맞춘다.
+    if (end.status === 403 || end.status === 429) void refreshAi();
+  }
+  if (!chat.hidden) renderChat({ toBottom: stickToBottom });
+}
+
+function removeAsk(entry) {
+  if (askingId === entry.id) {
+    window.nyaki.cancelAsk(entry.id);
+    askingId = null;
+    setMood("normal");
+  }
+  entries = entries.filter((item) => item !== entry);
+  renderChat();
+}
+
+window.nyaki.onAiText((requestId, text) => {
+  const entry = entries.find((item) => item.type === "ask" && item.id === requestId);
+  if (!entry || askingId !== requestId) return;
+  const first = entry.status === "waiting";
+  entry.text += text;
+  entry.status = "streaming";
+  if (chat.hidden) return;
+  // 첫 글자 때만 다시 그린다(점 세 개 → 말풍선). 그 뒤로는 그 말풍선 글만 바꾼다.
+  const element = first ? null : chatList.querySelector(`[data-ask="${requestId}"]`);
+  if (element) {
+    element.textContent = entry.text;
+    if (stickToBottom) chatList.scrollTop = chatList.scrollHeight;
+  } else {
+    renderChat();
+  }
+});
+
+chatInput.addEventListener("input", () => {
+  growInput();
+  chatSend.disabled = outOfTickets() || askingId !== null || chatInput.value.trim() === "";
+});
+chatInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  void sendQuestion();
+});
+chatSend.addEventListener("click", () => void sendQuestion());
 
 function textSpan(text, className) {
   const span = document.createElement("span");
@@ -716,11 +983,14 @@ function textSpan(text, className) {
   return span;
 }
 
-chatPlan.addEventListener("click", () => window.nyaki.openPricing());
+chatPlan.addEventListener("click", () => {
+  if (!aiState.aiChat) window.nyaki.openPricing();
+});
 
 /** 채팅 전체를 다시 그린다(많아야 백몇십 줄). */
 function renderChat({ toBottom = false } = {}) {
   renderHead();
+  renderComposer();
   renderNotice();
   const rows = [];
   if (!chatState.loading) rows.push(...introRows());
@@ -733,6 +1003,7 @@ function renderChat({ toBottom = false } = {}) {
       lastDay = day;
     }
     if (entry.type === "read") rows.push(...readRows(entry));
+    else if (entry.type === "ask") rows.push(...askRows(entry));
     else if (entry.type === "word") {
       rows.push(...(entry.added ?? []).map((added) => addedRow(entry, added)));
       // 사진만 못 붙였을 때(이번 실행에서만)
@@ -1505,6 +1776,7 @@ function render(state) {
       if (settings) void loadAccount();
       if (chatShown()) void loadHistory();
       else closeWordForm();
+      void refreshAi();
       break;
     // ── 웹 냐키 계정 로그인(main.js startLogin) ──
     case "login-waiting":

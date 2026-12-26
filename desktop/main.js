@@ -38,6 +38,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
+const { createAi } = require("./ai");
 const { LoginCancelled, createAuth } = require("./auth");
 const { loadConfig } = require("./config");
 const { createHistory } = require("./history");
@@ -131,6 +132,10 @@ let auth = null;
 let history = null;
 /** 냐키 단어장에 단어 넣기(vocab.js) */
 let vocab = null;
+/** 냐키 AI 채팅(Pro) — ai.js */
+let ai = null;
+/** 지금 묻는 중인 질문 — 화면이 정한 id → 그만두기 */
+const asking = new Map();
 /** 단어장에 추가할 때 마지막으로 고른 단어장 — 다음에 먼저 고른다(settings.json). */
 let lastBookId = null;
 /** 폼에서 고른 사진 — 열쇠 → 줄인 JPEG. 화면에는 열쇠와 미리보기만 준다. 마지막 하나만 둔다. */
@@ -815,6 +820,50 @@ ipcMain.handle("nyaki:history", async () => {
 });
 
 // 단어장에 추가 화면을 열 때 — { loggedIn, books, cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? }.
+// 냐키 AI 채팅 — Pro인지 · 남은 티켓. { aiChat, tickets: { limit, left, resetsAt } | null }.
+ipcMain.handle("nyaki:ai-status", async () => {
+  if (!auth?.account() || !ai) return { aiChat: false, tickets: null };
+  return ai.status();
+});
+
+// 냐키에게 묻기 — 답 글자는 오는 대로 "nyaki:ai-text"(id, 글자)로 보내고, 끝난 모양을 돌려준다.
+// { type: "done", tickets } · { type: "refusal" | "error", message } · { type: "aborted" }.
+ipcMain.handle("nyaki:ai-ask", async (event, requestId, messages) => {
+  if (!ai || typeof requestId !== "string" || !Array.isArray(messages)) {
+    return { type: "error", message: "물어볼 수 없다냥." };
+  }
+  if (!auth?.account()) {
+    return { type: "error", message: "웹 냐키 계정으로 로그인하면 물어볼 수 있다냥." };
+  }
+  const turns = messages
+    .filter(
+      (turn) =>
+        (turn?.role === "user" || turn?.role === "assistant") &&
+        typeof turn.content === "string" &&
+        turn.content.trim() !== "",
+    )
+    .slice(-20)
+    .map((turn) => ({ role: turn.role, content: turn.content }));
+  const controller = new AbortController();
+  asking.get(requestId)?.abort();
+  asking.set(requestId, controller);
+  try {
+    return await ai.ask(
+      turns,
+      (text) => {
+        if (!event.sender.isDestroyed()) event.sender.send("nyaki:ai-text", requestId, text);
+      },
+      controller.signal,
+    );
+  } finally {
+    if (asking.get(requestId) === controller) asking.delete(requestId);
+  }
+});
+
+ipcMain.on("nyaki:ai-cancel", (_event, requestId) => {
+  asking.get(requestId)?.abort();
+});
+
 ipcMain.handle("nyaki:word-form", async () => {
   const base = {
     loggedIn: Boolean(auth?.account()),
@@ -1058,6 +1107,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     history = createHistory({ dir: path.join(app.getPath("userData"), "history") });
     vocab = createVocab({ apiBase: config.apiBase, auth });
+    ai = createAi({ apiBase: config.apiBase, auth });
     protocol.handle("nyaki-image", (request) => {
       const url = new URL(request.url);
       const file = history.imageFile(url.hostname, url.pathname.slice(1));

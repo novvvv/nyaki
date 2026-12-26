@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ApiError,
   fetchDueCounts,
   fetchDueWords,
+  fetchFeatures,
   fetchProgress,
   pushGrades,
+  streamChat,
   updateSettings,
   uploadWordPhoto,
 } from "./api-client";
@@ -310,5 +313,123 @@ describe("uploadWordPhoto", () => {
       uploadWordPhoto(TOKEN, "w1", new Blob(["x"], { type: "image/webp" })),
     ).rejects.toThrow("사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("fetchFeatures", () => {
+  it("AI 티켓을 camelCase로 옮긴다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockJson({
+        card_photos: true,
+        photo_limit: null,
+        photos_used: 3,
+        ai_chat: true,
+        ai_tickets: 300,
+        ai_tickets_left: 287,
+        ai_tickets_reset_at: "2027-01-26T03:00:00Z",
+      }),
+    );
+    const features = await fetchFeatures(TOKEN);
+    expect(features.aiChat).toBe(true);
+    expect(features.aiTickets).toEqual({
+      limit: 300,
+      left: 287,
+      resetsAt: "2027-01-26T03:00:00Z",
+    });
+  });
+
+  it("AI 칸이 없는 예전 서버면 잠긴 것으로 본다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockJson({ card_photos: false, photo_limit: 0, photos_used: 0 }),
+    );
+    const features = await fetchFeatures(TOKEN);
+    expect(features.aiChat).toBe(false);
+    expect(features.aiTickets).toEqual({ limit: 0, left: 0, resetsAt: null });
+  });
+});
+
+describe("streamChat", () => {
+  /** 서버가 보내는 SSE를 주어진 토막으로 잘라 흘려보내는 응답 */
+  function sse(pieces: string[], status = 200) {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const piece of pieces) controller.enqueue(encoder.encode(piece));
+        controller.close();
+      },
+    });
+    return vi.fn().mockResolvedValue(
+      new Response(body, {
+        status,
+        headers: { "Content-Type": "text/event-stream" },
+      }),
+    );
+  }
+
+  const event = (payload: unknown) => `data: ${JSON.stringify(payload)}\n\n`;
+
+  it("글자 조각을 차례로 넘기고, 끝나면 남은 티켓을 돌려준다", async () => {
+    const all =
+      event({ type: "text", text: "猫(ねこ)는 " }) +
+      event({ type: "text", text: "고양이다냥." }) +
+      event({
+        type: "done",
+        tickets: { limit: 300, left: 299, resets_at: "2027-01-26T03:00:00Z" },
+      });
+    // 사건 중간에서 끊겨 와도 이어 붙여 읽는다.
+    const fetchMock = sse([all.slice(0, 17), all.slice(17, 60), all.slice(60)]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const texts: string[] = [];
+    const end = await streamChat(
+      TOKEN,
+      [{ role: "user", content: "猫는 뭐야?" }],
+      (text) => texts.push(text),
+    );
+
+    expect(texts.join("")).toBe("猫(ねこ)는 고양이다냥.");
+    expect(end).toEqual({
+      type: "done",
+      tickets: { limit: 300, left: 299, resetsAt: "2027-01-26T03:00:00Z" },
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/v1\/ai\/chat$/);
+    expect(init.method).toBe("POST");
+    expect(init.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    expect(JSON.parse(init.body)).toEqual({
+      messages: [{ role: "user", content: "猫는 뭐야?" }],
+    });
+  });
+
+  it("거절이면 안내 문구를 돌려준다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      sse([event({ type: "refusal", message: "그건 답할 수 없다냥." })]),
+    );
+    const end = await streamChat(TOKEN, [{ role: "user", content: "?" }], () => {});
+    expect(end).toEqual({ type: "refusal", message: "그건 답할 수 없다냥." });
+  });
+
+  it("끝 사건 없이 끊기면 실패로 본다", async () => {
+    vi.stubGlobal("fetch", sse([event({ type: "text", text: "반쯤" })]));
+    const end = await streamChat(TOKEN, [{ role: "user", content: "?" }], () => {});
+    expect(end.type).toBe("error");
+  });
+
+  it("서버가 처음부터 막으면 그 말로 ApiError를 던진다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      mockJson({ detail: "이번 달 티켓 300장을 다 썼어요. 1월 26일에 다시 채워져요." }, 429),
+    );
+    const error = await streamChat(
+      TOKEN,
+      [{ role: "user", content: "?" }],
+      () => {},
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(429);
+    expect((error as ApiError).message).toMatch(/티켓 300장을 다 썼어요/);
   });
 });

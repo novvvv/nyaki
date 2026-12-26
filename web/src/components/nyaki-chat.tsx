@@ -4,7 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { useAuth } from "@/components/auth-provider";
 import { CatHead, NyakiFace } from "@/components/nyaki-face";
+import {
+  ApiError,
+  streamChat,
+  type AiTickets,
+  type ChatTurn,
+} from "@/lib/api-client";
+import { useFeatures } from "@/lib/features";
 import { isMarketingPath } from "@/lib/marketing-paths";
 import { useNyakiSkin } from "@/lib/nyaki-skin";
 import { useSiteSkin } from "@/lib/site-skin";
@@ -13,10 +21,14 @@ import { cn } from "@/lib/utils";
 /**
  * 냐키에게 물어보기 — 오른쪽 아래에 떠 있는 냐키 버튼과 채팅 창.
  *
- * 아직 진짜 AI가 아니다. 미리 적어 둔 질문을 말풍선 칩으로 보여 주고, 누르면 적어 둔 답을
- * 한다(서비스 소개 · 사용 방법 · 기록 보는 법 · 요금제와 계정). 아래 입력칸은 나중에 붙일
- * 냐키와 채팅 자리라 지금은 잠겨 있다(Pro 플랜부터). 답의 내용은 소개 · 요금제 · 로그인 ·
- * 설정 화면의 문구와 같다 — 화면 문구가 바뀌면 여기도 같이 고친다.
+ * 칩은 미리 적어 둔 질문이다 — 누르면 적어 둔 답을 한다(서비스 소개 · 사용 방법 · 기록 보는 법
+ * · 요금제와 계정). 답의 내용은 소개 · 요금제 · 로그인 · 설정 화면의 문구와 같다 — 화면 문구가
+ * 바뀌면 여기도 같이 고친다.
+ *
+ * 아래 입력칸은 냐키 AI 채팅(서버 /v1/ai/chat, Claude Haiku)이다. Pro만 열리고 그 밖에는
+ * 자물쇠다. 질문 한 번(끝까지 받은 답)에 티켓 한 장 — 머리말에 남은 장수, 입력칸 아래에 다시
+ * 차는 날을 보인다. 답은 글자가 오는 대로 그린다. 대화는 서버에 남지 않고, 이 창에서 받은
+ * 답만 최근 몇 개를 다음 질문에 같이 보낸다. AI는 늘 냐키(하얀 고양이) 말투로 답한다.
  *
  * 모양은 데스크탑 냐키 채팅과 같다 — 연회색 바탕, 동그란 닫기(∨) · 가운데 이름과 플랜,
  * 내 말은 검은 말풍선, 냐키 말은 흰 말풍선. 사이트 스킨을 따르지 않고 흔한 메신저처럼
@@ -264,6 +276,12 @@ const VOICES: Record<
     again: string;
     locked: string;
     typing: string;
+    /** AI 입력칸 안내 */
+    ask: string;
+    /** 이번 달 티켓을 다 썼을 때 입력칸 안내 */
+    noTickets: string;
+    /** 연결이 끊겼을 때 */
+    offline: string;
   }
 > = {
   cat: {
@@ -275,6 +293,9 @@ const VOICES: Record<
     again: "또 궁금한 게 있으면 골라 달라냥.",
     locked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
     typing: "냐키가 답을 쓰는 중",
+    ask: "일본어 단어나 문장을 물어봐 달라냥",
+    noTickets: "이번 달 티켓을 다 썼다냥",
+    offline: "연결이 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.",
   },
   person: {
     name: "냥키",
@@ -285,6 +306,9 @@ const VOICES: Record<
     again: "또 궁금한 게 있으면 골라 주세요.",
     locked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
     typing: "냥키가 답을 쓰는 중",
+    ask: "일본어 단어나 문장을 물어보세요",
+    noTickets: "이번 달 티켓을 다 썼어요",
+    offline: "연결이 끊겼어요. 티켓은 그대로니 다시 물어봐 주세요.",
   },
 };
 
@@ -298,6 +322,10 @@ const AGAIN: Said = { cat: [VOICES.cat.again], person: [VOICES.person.again] };
 const TYPING_MS = 650;
 /** 닫히는 움직임(globals.css nyaki-chat-out)이 끝나는 시간 */
 const CLOSE_MS = 170;
+/** 질문 한 번의 글자 수 — 서버와 같다. */
+const MAX_QUESTION = 1000;
+/** 다음 질문에 같이 보내는 지난 문답 수 (서버는 최근 10개 말만 쓴다) */
+const HISTORY_EXCHANGES = 4;
 
 /** 미니멀 스킨이 그림자 클래스를 지우므로 그림자는 style로 준다. */
 const PANEL_SHADOW = {
@@ -309,7 +337,16 @@ const ROUND_SHADOW = { boxShadow: "0 1px 3px rgb(0 0 0 / 0.08)" };
 type ChatLink = { href: string; label: string };
 type Message =
   | { id: number; from: "nyaki"; say: Said; link?: ChatLink }
-  | { id: number; from: "me"; text: string };
+  | { id: number; from: "me"; text: string }
+  | {
+      id: number;
+      from: "ai";
+      /** 이 답을 부른 질문 — 다음 질문에 지난 문답으로 같이 보낸다. */
+      question: string;
+      text: string;
+      /** waiting: 첫 글자 전 · streaming: 받는 중 · done: 끝(티켓 한 장) · failed: 실패(text는 안내) */
+      status: "waiting" | "streaming" | "done" | "failed";
+    };
 
 /** 냐키가 하는 말 한 번 — 말풍선 몇 개와 (있으면) 가 볼 화면 링크. */
 type NyakiReply = { say: Said; link?: ChatLink };
@@ -332,6 +369,49 @@ function openedLabel(at: Date): string {
     minute: "2-digit",
   }).format(at);
   return `오늘 ${time}`;
+}
+
+/** "1월 26일" — 티켓이 다시 차는 날(한국 날짜). */
+function resetLabel(at: string): string {
+  return new Intl.DateTimeFormat("ko-KR", {
+    month: "long",
+    day: "numeric",
+    timeZone: "Asia/Seoul",
+  }).format(new Date(at));
+}
+
+function TicketIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinejoin="round"
+      className="size-[13px] shrink-0"
+    >
+      <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h14a1.5 1.5 0 0 1 1.5 1.5v2a2.5 2.5 0 0 0 0 5v2A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5v-2a2.5 2.5 0 0 0 0-5z" />
+      <path d="M14.5 6.5v11" strokeDasharray="1.6 2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  );
 }
 
 function ChevronDown() {
@@ -388,12 +468,31 @@ export function NyakiChat() {
   const tabBar = skin === "nyaki" && !isMarketingPath(pathname);
   const voice: Voice = useNyakiSkin() === "cat" ? "cat" : "person";
   const { name, locked, typing: typingLabel } = VOICES[voice];
+  const { user, getToken } = useAuth();
+  const uid = user?.uid ?? null;
+  const features = useFeatures();
+  const aiChat = features?.aiChat === true;
+  // 질문할 때마다 서버가 남은 티켓을 알려 준다 — 그 값이 기능 확인 값보다 새것이다.
+  const [lastTickets, setLastTickets] = useState<{
+    uid: string;
+    value: AiTickets;
+  } | null>(null);
+  const tickets: AiTickets | null = aiChat
+    ? lastTickets && lastTickets.uid === uid
+      ? lastTickets.value
+      : (features?.aiTickets ?? null)
+    : null;
+  const outOfTickets = tickets !== null && tickets.left <= 0;
 
   const [phase, setPhase] = useState<Phase>("closed");
   const [messages, setMessages] = useState<Message[]>([]);
   const [menu, setMenu] = useState<Menu>({ topic: null });
   const [typing, setTyping] = useState(false);
   const [openedAt, setOpenedAt] = useState<Date | null>(null);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const askAbort = useRef<AbortController | null>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
   const nextId = useRef(0);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -408,9 +507,18 @@ export function NyakiChat() {
     () => () => {
       if (typingTimer.current) clearTimeout(typingTimer.current);
       if (closeTimer.current) clearTimeout(closeTimer.current);
+      askAbort.current?.abort();
     },
     [],
   );
+
+  // 입력칸은 쓴 만큼 늘어난다(다섯 줄쯤까지).
+  useEffect(() => {
+    const box = draftRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 120)}px`;
+  }, [draft]);
 
   // 새 말이 붙으면 맨 아래로.
   useEffect(() => {
@@ -455,12 +563,15 @@ export function NyakiChat() {
   function restart() {
     if (typingTimer.current) clearTimeout(typingTimer.current);
     setTyping(false);
+    askAbort.current?.abort();
+    askAbort.current = null;
+    setSending(false);
     greet();
   }
 
   /** 내 말을 붙이고, 잠깐 "…" 한 뒤 냐키의 답과 다음 질문 칩을 보인다. */
   function ask(text: string, reply: NyakiReply, nextMenu: Menu) {
-    if (typing) return;
+    if (typing || sending) return;
     setMessages((prev) => [...prev, { id: id(), from: "me", text }]);
     setTyping(true);
     typingTimer.current = setTimeout(() => {
@@ -468,6 +579,77 @@ export function NyakiChat() {
       setMenu(nextMenu);
       setTyping(false);
     }, TYPING_MS);
+  }
+
+  /** 입력칸의 질문을 AI 냐키에게 보낸다 — 답은 글자가 오는 대로 말풍선에 붙는다. */
+  async function send() {
+    const question = draft.trim();
+    if (!aiChat || outOfTickets || sending || typing || !question) return;
+    if (question.length > MAX_QUESTION) return;
+
+    // 이 창에서 끝까지 받은 문답만 지난 대화로 보낸다(칩 문답 · 실패한 답은 빼고).
+    const history: ChatTurn[] = messages
+      .flatMap((message): ChatTurn[] =>
+        message.from === "ai" && message.status === "done"
+          ? [
+              { role: "user", content: message.question },
+              { role: "assistant", content: message.text },
+            ]
+          : [],
+      )
+      .slice(-HISTORY_EXCHANGES * 2);
+    const meId = id();
+    const answerId = id();
+    setMessages((prev) => [
+      ...prev,
+      { id: meId, from: "me", text: question },
+      { id: answerId, from: "ai", question, text: "", status: "waiting" },
+    ]);
+    setDraft("");
+    setSending(true);
+    const controller = new AbortController();
+    askAbort.current = controller;
+    const update = (text: string, status: "streaming" | "done" | "failed") =>
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === answerId && message.from === "ai"
+            ? { ...message, text, status }
+            : message,
+        ),
+      );
+
+    try {
+      const token = await getToken();
+      if (!token) throw new ApiError("다시 로그인해 주세요.", 401);
+      let text = "";
+      const end = await streamChat(
+        token,
+        [...history, { role: "user", content: question }],
+        (chunk) => {
+          text += chunk;
+          update(text, "streaming");
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (end.type === "done") {
+        update(text, "done");
+        if (end.tickets && uid) setLastTickets({ uid, value: end.tickets });
+      } else {
+        update(end.message, "failed");
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      update(
+        error instanceof ApiError ? error.message : VOICES[voice].offline,
+        "failed",
+      );
+    } finally {
+      if (askAbort.current === controller) {
+        askAbort.current = null;
+        setSending(false);
+      }
+    }
   }
 
   // 지금 보일 질문 칩 — 무엇을 말하고(label) 냐키가 무엇으로 답하고(reply)
@@ -534,16 +716,37 @@ export function NyakiChat() {
               <p id={titleId} className="text-[15px] font-semibold">
                 {name}
               </p>
-              <Link
-                href="/pricing"
-                onClick={() => setPhase("closed")}
-                className="mt-0.5 inline-block text-[11px] text-ink/55 transition-colors hover:text-ink"
-              >
-                무료 플랜 ·{" "}
-                <span className="underline decoration-ink/25 underline-offset-2">
-                  업그레이드
-                </span>
-              </Link>
+              {tickets ? (
+                <p
+                  aria-label={`AI 티켓 ${tickets.limit}장 중 ${tickets.left}장 남음`}
+                  title={
+                    tickets.resetsAt
+                      ? `${resetLabel(tickets.resetsAt)}에 ${tickets.limit}장으로 다시 차요`
+                      : `첫 질문부터 한 달마다 ${tickets.limit}장`
+                  }
+                  className={cn(
+                    "mt-1 inline-flex items-center gap-1 rounded-full bg-ink/[0.06] px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink/65 dark:bg-white/[0.08]",
+                    outOfTickets && "text-ink/40",
+                  )}
+                >
+                  <TicketIcon />
+                  {tickets.left.toLocaleString("ko-KR")}
+                  <span className="text-ink/35">
+                    / {tickets.limit.toLocaleString("ko-KR")}
+                  </span>
+                </p>
+              ) : (
+                <Link
+                  href="/pricing"
+                  onClick={() => setPhase("closed")}
+                  className="mt-0.5 inline-block text-[11px] text-ink/55 transition-colors hover:text-ink"
+                >
+                  무료 플랜 ·{" "}
+                  <span className="underline decoration-ink/25 underline-offset-2">
+                    업그레이드
+                  </span>
+                </Link>
+              )}
             </div>
             <button
               type="button"
@@ -605,10 +808,40 @@ export function NyakiChat() {
                       ) : null}
                     </div>
                   </div>
+                ) : message.from === "ai" ? (
+                  <div
+                    key={message.id}
+                    className="nyaki-chat-pop flex items-start gap-2"
+                  >
+                    <NyakiFace className="size-8 ring-2 ring-[#fcfbf8] dark:ring-[#2c2b29]" />
+                    {message.status === "waiting" ? (
+                      <p
+                        role="status"
+                        aria-label={typingLabel}
+                        className="nyaki-chat-dots flex h-9 items-center gap-1 rounded-[20px] rounded-tl-[6px] bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 text-ink/40"
+                      >
+                        <i />
+                        <i />
+                        <i />
+                      </p>
+                    ) : (
+                      <p
+                        aria-busy={message.status === "streaming"}
+                        className={cn(
+                          "min-w-0 max-w-[82%] whitespace-pre-wrap break-words rounded-[20px] rounded-tl-[6px] bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 py-2",
+                          message.status === "failed"
+                            ? "text-ink/55"
+                            : "text-ink",
+                        )}
+                      >
+                        {message.text}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <p
                     key={message.id}
-                    className="nyaki-chat-pop ml-auto w-fit max-w-[78%] rounded-[20px] rounded-br-[6px] bg-ink px-3.5 py-2 text-cream"
+                    className="nyaki-chat-pop ml-auto w-fit max-w-[78%] whitespace-pre-wrap break-words rounded-[20px] rounded-br-[6px] bg-ink px-3.5 py-2 text-cream"
                   >
                     {message.text}
                   </p>
@@ -637,7 +870,7 @@ export function NyakiChat() {
               <button
                 key={choice.label}
                 type="button"
-                disabled={typing}
+                disabled={typing || sending}
                 onClick={() => ask(choice.label, choice.reply, choice.next)}
                 className="rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 py-1.5 text-[13px] text-ink ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-cream hover:ring-ink disabled:opacity-40 dark:hover:bg-ink"
               >
@@ -646,49 +879,97 @@ export function NyakiChat() {
             ))}
           </div>
 
-          {/* 아래 입력칸 — 나중에 붙일 채팅 자리. 지금은 잠겨 있다. */}
-          <div className="px-3.5 pb-3.5">
-            <div
-              style={ROUND_SHADOW}
-              className="flex items-center gap-2 rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] py-1.5 pl-4 pr-1.5"
+          {/* 아래 입력칸 — Pro는 냐키 AI에게 묻는 칸, 그 밖에는 자물쇠. */}
+          {aiChat ? (
+            <form
+              className="px-3.5 pb-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void send();
+              }}
             >
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="size-4 shrink-0 text-ink/40"
+              <div
+                style={ROUND_SHADOW}
+                className="flex items-end gap-2 rounded-[22px] bg-[#fcfbf8] dark:bg-[#2c2b29] py-1.5 pl-4 pr-1.5"
               >
-                <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-                <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
-              </svg>
-              <p className="min-w-0 flex-1 truncate text-[13px] text-ink/45">
-                {locked}
-              </p>
-              <button
-                type="button"
-                disabled
-                aria-label="보내기 — Pro 플랜부터"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink/35"
+                <textarea
+                  ref={draftRef}
+                  rows={1}
+                  value={draft}
+                  maxLength={MAX_QUESTION}
+                  disabled={outOfTickets}
+                  aria-label={`${name}에게 질문`}
+                  placeholder={
+                    outOfTickets ? VOICES[voice].noTickets : VOICES[voice].ask
+                  }
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    // 한글 조합 중 Enter는 글자를 끝내는 것이라 보내지 않는다.
+                    if (
+                      event.key !== "Enter" ||
+                      event.shiftKey ||
+                      event.nativeEvent.isComposing ||
+                      event.keyCode === 229
+                    )
+                      return;
+                    event.preventDefault();
+                    void send();
+                  }}
+                  className="max-h-[120px] min-w-0 flex-1 resize-none self-center bg-transparent py-1 text-[14px] leading-snug text-ink outline-none placeholder:text-ink/40 disabled:cursor-not-allowed"
+                />
+                <button
+                  type="submit"
+                  disabled={
+                    outOfTickets || sending || typing || draft.trim() === ""
+                  }
+                  aria-label="보내기"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-cream transition-opacity disabled:opacity-25"
+                >
+                  <SendIcon />
+                </button>
+              </div>
+              {tickets ? (
+                <p className="mt-1.5 text-center text-[11px] text-ink/40">
+                  질문 한 번에 티켓 1장 ·{" "}
+                  {tickets.resetsAt
+                    ? `${resetLabel(tickets.resetsAt)}에 ${tickets.limit.toLocaleString("ko-KR")}장 충전`
+                    : `첫 질문부터 한 달마다 ${tickets.limit.toLocaleString("ko-KR")}장`}
+                </p>
+              ) : null}
+            </form>
+          ) : (
+            <div className="px-3.5 pb-3.5">
+              <div
+                style={ROUND_SHADOW}
+                className="flex items-center gap-2 rounded-full bg-[#fcfbf8] dark:bg-[#2c2b29] py-1.5 pl-4 pr-1.5"
               >
                 <svg
                   aria-hidden
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth={2}
+                  strokeWidth={1.8}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="size-4"
+                  className="size-4 shrink-0 text-ink/40"
                 >
-                  <path d="M12 19V5M6 11l6-6 6 6" />
+                  <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+                  <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
                 </svg>
-              </button>
+                <p className="min-w-0 flex-1 truncate text-[13px] text-ink/45">
+                  {locked}
+                </p>
+                <button
+                  type="button"
+                  disabled
+                  aria-label="보내기 — Pro 플랜부터"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink/35"
+                >
+                  <SendIcon />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ) : null}
 

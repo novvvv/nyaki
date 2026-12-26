@@ -109,19 +109,22 @@ async function request<T>(
       ...options.headers,
     },
   });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    // 422(입력 검사)는 detail이 목록이다 — 그대로 넣으면 "[object Object]"가 뜬다.
-    const detail =
-      typeof body?.detail === "string"
-        ? body.detail
-        : response.status === 422
-          ? "입력한 내용이 너무 길거나 형식이 맞지 않아요."
-          : null;
-    throw new ApiError(detail ?? "서버 요청에 실패했습니다.", response.status);
-  }
+  if (!response.ok) throw await errorFrom(response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+/** 실패한 답에서 사람이 읽을 말을 꺼낸다. */
+async function errorFrom(response: Response): Promise<ApiError> {
+  const body = await response.json().catch(() => null);
+  // 422(입력 검사)는 detail이 목록이다 — 그대로 넣으면 "[object Object]"가 뜬다.
+  const detail =
+    typeof body?.detail === "string"
+      ? body.detail
+      : response.status === 422
+        ? "입력한 내용이 너무 길거나 형식이 맞지 않아요."
+        : null;
+  return new ApiError(detail ?? "서버 요청에 실패했습니다.", response.status);
 }
 
 function now() {
@@ -485,6 +488,20 @@ export interface Features {
   photoLimit: number | null;
   /** 지금 사진이 붙어 있는 카드 수 */
   photosUsed: number;
+  /** 냐키 AI 채팅 — Pro이고 서버에 AI가 켜져 있을 때만 true. */
+  aiChat: boolean;
+  /** AI 티켓 — aiChat이 false면 모두 0 · null이다. */
+  aiTickets: AiTickets;
+}
+
+/** 냐키 AI 티켓. 질문 한 번(끝까지 받은 답)에 한 장. */
+export interface AiTickets {
+  /** 한 달에 받는 장수 */
+  limit: number;
+  /** 이번 달 남은 장수 */
+  left: number;
+  /** 다시 꽉 차는 때(ISO). 아직 한 번도 묻지 않았으면 null — 첫 질문부터 한 달을 센다. */
+  resetsAt: string | null;
 }
 
 export async function fetchFeatures(token: string): Promise<Features> {
@@ -492,12 +509,118 @@ export async function fetchFeatures(token: string): Promise<Features> {
     card_photos: boolean;
     photo_limit?: number | null;
     photos_used?: number;
+    ai_chat?: boolean;
+    ai_tickets?: number;
+    ai_tickets_left?: number;
+    ai_tickets_reset_at?: string | null;
   }>("/v1/me/features", token);
   return {
     cardPhotos: value.card_photos,
     photoLimit: value.photo_limit ?? null,
     photosUsed: value.photos_used ?? 0,
+    aiChat: value.ai_chat ?? false,
+    aiTickets: {
+      limit: value.ai_tickets ?? 0,
+      left: value.ai_tickets_left ?? 0,
+      resetsAt: value.ai_tickets_reset_at ?? null,
+    },
   };
+}
+
+/** AI 채팅에 보내는 말 하나. 마지막은 늘 지금 묻는 질문(user)이다. */
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/** AI 답이 끝난 모양. done이면 티켓 한 장을 썼다(tickets는 쓴 뒤 남은 값). */
+export type ChatEnd =
+  | { type: "done"; tickets: AiTickets | null }
+  | { type: "refusal" | "error"; message: string };
+
+const CHAT_BROKEN = "답이 중간에 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.";
+
+/**
+ * 냐키에게 묻는다 — 답 글자가 오는 대로 onText로 넘기고, 끝난 모양을 돌려준다.
+ * 서버가 처음부터 막으면(Pro 아님 · 티켓 없음 · 너무 빠름) ApiError를 던진다.
+ * signal로 끊으면 fetch처럼 AbortError가 난다.
+ */
+export async function streamChat(
+  token: string,
+  messages: ChatTurn[],
+  onText: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<ChatEnd> {
+  const response = await fetch(`${apiBaseUrl}/v1/ai/chat`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ messages }),
+    signal,
+  });
+  if (!response.ok) throw await errorFrom(response);
+  const reader = response.body?.getReader();
+  if (!reader) return { type: "error", message: CHAT_BROKEN };
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    // 한 사건은 "data: {...}" 줄 + 빈 줄
+    let cut = buffer.indexOf("\n\n");
+    while (cut >= 0) {
+      const end = chatEvent(buffer.slice(0, cut), onText);
+      buffer = buffer.slice(cut + 2);
+      if (end) {
+        void reader.cancel().catch(() => undefined);
+        return end;
+      }
+      cut = buffer.indexOf("\n\n");
+    }
+    if (done) return { type: "error", message: CHAT_BROKEN };
+  }
+}
+
+/** 사건 하나를 읽는다. 끝 사건이면 그 모양을, 글자면 onText를 부르고 null. */
+function chatEvent(
+  block: string,
+  onText: (text: string) => void,
+): ChatEnd | null {
+  const data = block
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trimStart())
+    .join("\n");
+  if (!data) return null;
+  let event: {
+    type?: string;
+    text?: string;
+    message?: string;
+    tickets?: { limit: number; left: number; resets_at: string | null };
+  };
+  try {
+    event = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (event.type === "text") {
+    if (event.text) onText(event.text);
+    return null;
+  }
+  if (event.type === "done") {
+    const t = event.tickets;
+    return {
+      type: "done",
+      tickets: t ? { limit: t.limit, left: t.left, resetsAt: t.resets_at } : null,
+    };
+  }
+  if (event.type === "refusal" || event.type === "error") {
+    return { type: event.type, message: event.message ?? CHAT_BROKEN };
+  }
+  return null;
 }
 
 /**

@@ -53,7 +53,7 @@ function shortDate(date: string): string {
 }
 
 /** 오른쪽 끝 이름표 둘이 겹치지 않게 위아래로 벌린다(단위: 높이 %). */
-function spreadLabels(a: number, b: number, gap = 16): [number, number] {
+export function spreadLabels(a: number, b: number, gap = 16): [number, number] {
   if (Math.abs(a - b) >= gap) return [a, b];
   const top = Math.max(0, Math.min((a + b) / 2 - gap / 2, 100 - gap));
   return a <= b ? [top, top + gap] : [top + gap, top];
@@ -71,11 +71,14 @@ export function MemoryCurve({
   points,
   series = "ok",
   span = 30,
+  todayColor = null,
 }: {
   points: MemoryPoint[];
   series?: MemorySeries;
   /** 장기 기억(series="long")의 기준 — 다음 복습까지 며칠 이상 남은 카드를 셀지. */
   span?: MemorySpan;
+  /** 오늘 점의 색(마이페이지 → 대시보드 그래프). null이면 먹색. */
+  todayColor?: string | null;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const label = SERIES_LABEL[series];
@@ -160,11 +163,15 @@ export function MemoryCurve({
           />
         </svg>
 
-        {/* 오늘 점 */}
+        {/* 오늘 점 — 고른 강조색이 있으면 그 색으로 */}
         <span
           aria-hidden
-          className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream bg-ink"
-          style={{ left: "100%", top: `${y(value(last))}%` }}
+          className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream ${todayColor ? "" : "bg-ink"}`}
+          style={{
+            left: "100%",
+            top: `${y(value(last))}%`,
+            backgroundColor: todayColor ?? undefined,
+          }}
         />
 
         {/* 끝 이름표 — 범례 대신 */}

@@ -1,11 +1,39 @@
 "use client";
 
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DraggableSyntheticListeners,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
 import Link from "next/link";
 import {
   createContext,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -16,6 +44,7 @@ import {
   MEMORY_SPANS,
   MemoryCurve,
   longCount,
+  spreadLabels,
   type MemoryPoint,
   type MemorySeries,
   type MemorySpan,
@@ -31,6 +60,12 @@ import {
   type MasteryPoint,
 } from "@/lib/api-client";
 import {
+  periodLabel,
+  periodShort,
+  useChartPrefs,
+  type ChartPeriod,
+} from "@/lib/chart-prefs";
+import {
   WIDGET_NAMES,
   type DashboardLayout,
   type DashboardSkin,
@@ -43,9 +78,6 @@ import {
 } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
-
-/** 그래프가 보는 기간(일) */
-export const CURVE_DAYS = 30;
 
 /** 장기 기억 곡선에서 고른 기준(일)을 이 브라우저에 기억해 둔다. */
 const SPAN_STORAGE_KEY = "nyaki.home.longTermSpan";
@@ -109,15 +141,18 @@ function sumByDate(history: Record<string, MasteryPoint[]>): MemoryPoint[] {
 
 /**
  * 서버에서 한 번 받아 오는 그래프 자료. enabled가 false면 받지 않는다(그 그래프를 뺐을 때).
- * 받다가 실패하면 빈 값으로 둔다 — 그래프 하나 때문에 대시보드를 못 보게 만들지 않는다.
+ * days(기간)가 바뀌면 다시 받고, 새 값이 올 때까지는 "불러오는 중"으로 둔다 — 30일 자료를
+ * "최근 90일" 머리글 아래 잠깐 보여 주지 않게. 받다가 실패하면 빈 값으로 둔다 — 그래프
+ * 하나 때문에 대시보드를 못 보게 만들지 않는다.
  */
 function useStat<T>(
   enabled: boolean,
+  days: number,
   load: (token: string) => Promise<T>,
   empty: T,
 ): T | null {
   const { getToken } = useAuth();
-  const [value, setValue] = useState<T | null>(null);
+  const [state, setState] = useState<{ days: number; value: T } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -127,9 +162,9 @@ function useStat<T>(
       if (!token) return;
       try {
         const next = await load(token);
-        if (!cancelled) setValue(next);
+        if (!cancelled) setState({ days, value: next });
       } catch {
-        if (!cancelled) setValue(empty);
+        if (!cancelled) setState({ days, value: empty });
       }
     })();
     return () => {
@@ -137,9 +172,9 @@ function useStat<T>(
     };
     // load · empty는 부르는 쪽에서 매번 새로 만드는 값이라 지켜보지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, getToken]);
+  }, [enabled, days, getToken]);
 
-  return value;
+  return state && state.days === days ? state.value : null;
 }
 
 export interface MemoryNote {
@@ -148,10 +183,14 @@ export interface MemoryNote {
 }
 
 /** 기억 곡선 — 통계 화면과 같은 API(/v1/stats/mastery-history)로 받는다. */
-export function useMemoryNote(enabled = true): MemoryNote {
+export function useMemoryNote(
+  enabled = true,
+  days: ChartPeriod = 30,
+): MemoryNote {
   const history = useStat<Record<string, MasteryPoint[]>>(
     enabled,
-    (token) => fetchMasteryHistory(token, CURVE_DAYS),
+    days,
+    (token) => fetchMasteryHistory(token, days),
     {},
   );
   const curve = useMemo(() => (history ? sumByDate(history) : null), [history]);
@@ -163,16 +202,20 @@ export interface AddedNote {
   added: DailyCount[] | null;
 }
 
-/** 단어 추가 막대 — 통계 화면과 같은 API(/v1/stats/daily-added), 곡선과 같은 30일. */
-export function useAddedNote(enabled = true): AddedNote {
+/** 단어 추가 막대 — 통계 화면과 같은 API(/v1/stats/daily-added), 곡선과 같은 기간. */
+export function useAddedNote(
+  enabled = true,
+  days: ChartPeriod = 30,
+): AddedNote {
   const rows = useStat<DailyAdded[]>(
     enabled,
-    (token) => fetchDailyAdded(token, CURVE_DAYS),
+    days,
+    (token) => fetchDailyAdded(token, days),
     [],
   );
   const added = useMemo(
-    () => (rows ? fillDailyCounts(rows, CURVE_DAYS) : null),
-    [rows],
+    () => (rows ? fillDailyCounts(rows, days) : null),
+    [rows, days],
   );
   return { added };
 }
@@ -183,10 +226,14 @@ export interface ReviewedNote {
 }
 
 /** 복습한 단어 막대 — 통계 화면과 같은 API(/v1/stats/daily-reviewed). 카드 수로 센다. */
-export function useReviewedNote(enabled = true): ReviewedNote {
+export function useReviewedNote(
+  enabled = true,
+  days: ChartPeriod = 30,
+): ReviewedNote {
   const rows = useStat<DailyReviewed[]>(
     enabled,
-    (token) => fetchDailyReviewed(token, CURVE_DAYS),
+    days,
+    (token) => fetchDailyReviewed(token, days),
     [],
   );
   const reviewed = useMemo(
@@ -194,15 +241,15 @@ export function useReviewedNote(enabled = true): ReviewedNote {
       rows
         ? fillDailyCounts(
             rows.map((row) => ({ date: row.date, count: row.count })),
-            CURVE_DAYS,
+            days,
           )
         : null,
-    [rows],
+    [rows, days],
   );
   return { reviewed };
 }
 
-/** 숫자 요약 칸 — 단어장 · 전체 항목 · 즐겨찾기 · 최근 30일에 공부한 날 */
+/** 숫자 요약 칸 — 단어장 · 전체 항목 · 즐겨찾기 · 고른 기간에 공부한 날 */
 export interface DashboardNumbers {
   books: number;
   items: number;
@@ -220,13 +267,15 @@ export interface DashboardData {
 
 /**
  * 고른 그래프에 필요한 자료만 받는다 — 뺀 그래프 때문에 서버를 부르지 않게.
+ * 기간은 마이페이지의 그래프 설정(lib/chart-prefs.ts)을 따른다.
  * 단어장 수 · 항목 수는 단어장 목록(useVocab)에서 센다(통계 화면과 같은 값).
  */
 export function useDashboardData(widgets: readonly WidgetId[]): DashboardData {
   const on = (id: WidgetId) => widgets.includes(id);
-  const { curve } = useMemoryNote(on("long") || on("mastery"));
-  const { added } = useAddedNote(on("added"));
-  const { reviewed } = useReviewedNote(on("reviewed") || on("numbers"));
+  const { days } = useChartPrefs();
+  const { curve } = useMemoryNote(on("long") || on("mastery"), days);
+  const { added } = useAddedNote(on("added"), days);
+  const { reviewed } = useReviewedNote(on("reviewed") || on("numbers"), days);
   const { wordBooks, summaries, loading } = useVocab();
   const numbers = useMemo<DashboardNumbers | null>(() => {
     if (loading && wordBooks.length === 0) return null;
@@ -393,6 +442,7 @@ export function CurveColumn({
   onSpan?: (span: MemorySpan) => void;
 }) {
   const text = useWidgetText();
+  const { days, todayColor } = useChartPrefs();
   const spans = curve && series === "long" ? availableSpans(curve) : [];
   // 고른 기준을 이 서버가 안 보내면(예전 서버) 보내는 기준으로 그린다.
   const span = spans.includes(chosenSpan) ? chosenSpan : (spans.at(-1) ?? 30);
@@ -406,7 +456,7 @@ export function CurveColumn({
 
   return (
     <section aria-labelledby={id}>
-      <WidgetHead id={id} title={title} sub={`최근 ${CURVE_DAYS}일`}>
+      <WidgetHead id={id} title={title} sub={periodLabel(days)}>
         {onSpan && spans.length > 1 ? (
           <SpanChips spans={spans} value={span} onChange={onSpan} />
         ) : null}
@@ -424,7 +474,7 @@ export function CurveColumn({
           {gained !== null && gained !== 0 ? (
             <span className="text-ink/45">
               {" "}
-              · {CURVE_DAYS}일 새 {gained > 0 ? "+" : ""}
+              · {periodShort(days)} 새 {gained > 0 ? "+" : ""}
               {gained}
             </span>
           ) : null}
@@ -432,7 +482,12 @@ export function CurveColumn({
       ) : null}
       <div className="mt-4 pl-7">
         {points ? (
-          <MemoryCurve points={points} series={series} span={span} />
+          <MemoryCurve
+            points={points}
+            series={series}
+            span={span}
+            todayColor={todayColor}
+          />
         ) : (
           <p className="flex h-40 items-center text-ink/45">불러오는 중…</p>
         )}
@@ -458,11 +513,13 @@ function shortDate(date: string): string {
 }
 
 /**
- * 날짜별 막대 — 옆 기억 곡선(MemoryCurve)과 같은 틀.
+ * 날짜별 개수 — 옆 기억 곡선(MemoryCurve)과 같은 틀.
  * 그림 칸 높이(160px) · 오른쪽 이름표 자리 · 옅은 가로 눈금 셋 · 처음 날과 "오늘"만
- * 적는 날짜 줄 · 말풍선을 곡선과 똑같이 둔다. 오늘 막대만 진하게(곡선의 오늘 점),
- * 나머지는 옅게. 올린 날도 진하게 하고 그날 숫자를 보여 준다.
- * 화면 읽기 프로그램에는 같은 내용을 표로 준다.
+ * 적는 날짜 줄 · 말풍선을 곡선과 똑같이 둔다. 마이페이지의 그래프 설정을 따른다:
+ * - 모양: 막대(칸 가운데 60% 폭) 또는 꺾은선(처음 날이 왼쪽 끝, 오늘이 오른쪽 끝)
+ * - 오늘 강조색: 오늘 막대 · 점의 색(없으면 먹색). 나머지 막대는 옅게.
+ * - 가장 많았던 날: 그 높이에 점선을 긋고 오른쪽에 "최고 N"(오늘이 최고면 오늘 이름표에).
+ * 올린 날은 진하게 하고 그날 숫자를 보여 준다. 화면 읽기 프로그램에는 같은 내용을 표로 준다.
  */
 function DayBars({
   days,
@@ -478,7 +535,9 @@ function DayBars({
   /** 하나도 없을 때 */
   empty: string;
 }) {
+  const { style, todayColor, showPeak } = useChartPrefs();
   const [hover, setHover] = useState<number | null>(null);
+  const line = style === "line";
   const n = days.length;
   const top = Math.max(0, ...days.map((day) => day.count));
 
@@ -494,13 +553,32 @@ function DayBars({
   const maxY = Math.max(step, Math.ceil(top / step) * step);
   const band = 100 / n;
   const height = (count: number) => (count / maxY) * 100;
+  const y = (count: number) => 100 - height(count);
+  const x = (i: number) =>
+    line ? (n === 1 ? 100 : (i / (n - 1)) * 100) : (i + 0.5) * band;
   const last = days[n - 1]!;
   const shown = hover === null ? null : days[hover]!;
+
+  // 가장 많았던 날 — 같은 날이 여럿이면 가장 최근 날. 오늘이면 오늘 이름표에 붙인다.
+  let peak = 0;
+  days.forEach((day, i) => {
+    if (day.count >= days[peak]!.count) peak = i;
+  });
+  const peakMark = showPeak && peak !== n - 1;
+  const peakTodayMark = showPeak && peak === n - 1;
+  const [todayLabelY, peakLabelY] = peakMark
+    ? spreadLabels(y(last.count), y(days[peak]!.count))
+    : [y(last.count), 0];
+
+  const path = days
+    .map((day, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(day.count)}`)
+    .join(" ");
 
   function pick(event: React.PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const ratio = (event.clientX - rect.left) / rect.width;
-    setHover(Math.min(n - 1, Math.max(0, Math.floor(ratio * n))));
+    const index = line ? Math.round(ratio * (n - 1)) : Math.floor(ratio * n);
+    setHover(Math.min(n - 1, Math.max(0, index)));
   }
 
   return (
@@ -522,43 +600,128 @@ function DayBars({
           </div>
         ))}
 
-        {/* 막대 — 칸 가운데 60% 폭. 0인 날은 그리지 않는다. */}
-        {days.map((day, i) =>
-          day.count === 0 ? null : (
-            <span
-              key={day.date}
-              aria-hidden
-              className={cn(
-                "absolute bottom-0 transition-colors duration-150",
-                i === n - 1 || i === hover ? "bg-ink" : "bg-ink/25",
-              )}
-              style={{
-                left: `${(i + 0.2) * band}%`,
-                width: `${band * 0.6}%`,
-                height: `${height(day.count)}%`,
-                minHeight: 2,
-              }}
+        {/* 가장 많았던 날 — 그 높이에서 오른쪽 이름표까지 점선 */}
+        {peakMark ? (
+          <span
+            aria-hidden
+            className="absolute right-0 border-t border-dashed border-ink/45"
+            style={{ left: `${x(peak)}%`, top: `${y(days[peak]!.count)}%` }}
+          />
+        ) : null}
+
+        {line ? (
+          <svg
+            aria-hidden
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full overflow-visible"
+          >
+            <path d={`${path} L100,100 L0,100 Z`} className="fill-ink/[0.06]" />
+            <path
+              d={path}
+              fill="none"
+              className="stroke-ink/70"
+              strokeWidth={1.5}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
             />
-          ),
+          </svg>
+        ) : (
+          // 막대 — 칸 가운데 60% 폭. 0인 날은 그리지 않는다.
+          days.map((day, i) => {
+            if (day.count === 0) return null;
+            const today = i === n - 1;
+            return (
+              <span
+                key={day.date}
+                aria-hidden
+                className={cn(
+                  "absolute bottom-0 transition-colors duration-150",
+                  today
+                    ? !todayColor && "bg-ink"
+                    : i === hover
+                      ? "bg-ink"
+                      : peakMark && i === peak
+                        ? "bg-ink/55"
+                        : "bg-ink/25",
+                )}
+                style={{
+                  left: `${(i + 0.2) * band}%`,
+                  width: `${band * 0.6}%`,
+                  height: `${height(day.count)}%`,
+                  minHeight: 2,
+                  backgroundColor: today && todayColor ? todayColor : undefined,
+                }}
+              />
+            );
+          })
         )}
 
-        {/* 끝 이름표 — 범례 대신. 오늘 막대 꼭대기 높이에. */}
+        {/* 꺾은선의 점 — 가장 많았던 날, 오늘(고른 강조색) */}
+        {line && peakMark ? (
+          <span
+            aria-hidden
+            className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink/60"
+            style={{ left: `${x(peak)}%`, top: `${y(days[peak]!.count)}%` }}
+          />
+        ) : null}
+        {line ? (
+          <span
+            aria-hidden
+            className={cn(
+              "absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream",
+              !todayColor && "bg-ink",
+            )}
+            style={{
+              left: "100%",
+              top: `${y(last.count)}%`,
+              backgroundColor: todayColor ?? undefined,
+            }}
+          />
+        ) : null}
+
+        {/* 끝 이름표 — 범례 대신. 오늘 값 높이에, 가장 많았던 날은 그 아래 · 위로 벌려서. */}
         <span
           aria-hidden
           className="absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs text-ink"
-          style={{ top: `${100 - height(last.count)}%` }}
+          style={{ top: `${todayLabelY}%` }}
         >
           오늘 <b className="font-semibold tabular-nums">{last.count}</b>
+          {peakTodayMark ? (
+            <span className="ml-1 text-[10px] text-ink/50">최고</span>
+          ) : null}
         </span>
+        {peakMark ? (
+          <span
+            aria-hidden
+            className="absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs text-ink/55"
+            style={{ top: `${peakLabelY}%` }}
+          >
+            최고{" "}
+            <b className="font-semibold tabular-nums">{days[peak]!.count}</b>
+          </span>
+        ) : null}
 
-        {/* 올렸을 때 — 그날 숫자 */}
+        {/* 올렸을 때 — 꺾은선은 세로선 · 점, 막대는 그 막대를 진하게. 그날 숫자. */}
+        {line && hover !== null ? (
+          <>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-px bg-ink/30"
+              style={{ left: `${x(hover)}%` }}
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink"
+              style={{ left: `${x(hover)}%`, top: `${y(days[hover]!.count)}%` }}
+            />
+          </>
+        ) : null}
         {shown && hover !== null ? (
           <div
             aria-hidden
             className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 border border-taupe bg-cream px-2.5 py-1.5 text-xs shadow-sm"
-            style={{
-              left: `${Math.min(85, Math.max(15, (hover + 0.5) * band))}%`,
-            }}
+            style={{ left: `${Math.min(85, Math.max(15, x(hover)))}%` }}
           >
             <p className="text-ink/50">{shortDate(shown.date)}</p>
             <p className="tabular-nums text-ink">
@@ -611,11 +774,12 @@ function DayBars({
  */
 export function AddedColumn({ title, added }: AddedNote & { title: string }) {
   const text = useWidgetText();
+  const { days } = useChartPrefs();
   const total = added?.reduce((sum, day) => sum + day.count, 0) ?? 0;
   const today = added?.at(-1)?.count ?? 0;
   return (
     <section aria-labelledby="added-title">
-      <WidgetHead id="added-title" title={title} sub={`최근 ${CURVE_DAYS}일`} />
+      <WidgetHead id="added-title" title={title} sub={periodLabel(days)} />
       <p className="mt-1 text-[11px] text-ink/45">하루에 새로 추가한 단어</p>
       {total > 0 ? (
         <p className="mt-4 text-ink/70">
@@ -648,15 +812,12 @@ export function ReviewedColumn({
   reviewed,
 }: ReviewedNote & { title: string }) {
   const text = useWidgetText();
+  const { days } = useChartPrefs();
   const total = reviewed?.reduce((sum, day) => sum + day.count, 0) ?? 0;
   const today = reviewed?.at(-1)?.count ?? 0;
   return (
     <section aria-labelledby="reviewed-title">
-      <WidgetHead
-        id="reviewed-title"
-        title={title}
-        sub={`최근 ${CURVE_DAYS}일`}
-      />
+      <WidgetHead id="reviewed-title" title={title} sub={periodLabel(days)} />
       <p className="mt-1 text-[11px] text-ink/45">하루에 복습한 카드</p>
       {total > 0 ? (
         <p className="mt-4 text-ink/70">
@@ -692,6 +853,7 @@ export function WeekColumn({
   week: WeekDay[];
 }) {
   const text = useWidgetText();
+  const { todayColor } = useChartPrefs();
   const studied = week.filter((day) => day.reviews > 0).length;
   const most = Math.max(1, ...week.map((day) => day.reviews));
   return (
@@ -724,9 +886,13 @@ export function WeekColumn({
                 <span
                   className={cn(
                     "block h-full",
-                    day.isToday ? "bg-ink" : "bg-ink/40",
+                    day.isToday ? !todayColor && "bg-ink" : "bg-ink/40",
                   )}
-                  style={{ width: `${(day.reviews / most) * 100}%` }}
+                  style={{
+                    width: `${(day.reviews / most) * 100}%`,
+                    backgroundColor:
+                      day.isToday && todayColor ? todayColor : undefined,
+                  }}
                 />
               ) : null}
             </span>
@@ -812,11 +978,12 @@ export function NumbersColumn({
   numbers: DashboardNumbers | null;
 }) {
   const text = useWidgetText();
+  const { days } = useChartPrefs();
   const cells: [string, number | null, string][] = [
     ["단어장", numbers?.books ?? null, "개"],
     ["전체 항목", numbers?.items ?? null, "개"],
     ["즐겨찾기", numbers?.bookmarked ?? null, "개"],
-    [`공부한 날 · ${CURVE_DAYS}일`, numbers?.studyDays ?? null, "일"],
+    [`공부한 날 · ${periodShort(days)}`, numbers?.studyDays ?? null, "일"],
   ];
   return (
     <section aria-labelledby="numbers-title">
@@ -907,10 +1074,266 @@ export function DashboardWidget({
 
 // ── 고르기 ───────────────────────────────────────────────────
 
+/** 아래 칩을 끌 때의 id — 칸 id(WidgetId)와 겹치지 않게 앞에 붙인다. */
+const ADD_PREFIX = "add:";
+/** 칸들을 담은 판 — 칩을 칸이 아닌 빈 곳에 놓으면 맨 뒤에 넣는다. */
+const BOARD_ID = "widget-board";
+
+function chipWidget(id: UniqueIdentifier): WidgetId | null {
+  const value = String(id);
+  return value.startsWith(ADD_PREFIX)
+    ? (value.slice(ADD_PREFIX.length) as WidgetId)
+    : null;
+}
+
+function widgetName(id: UniqueIdentifier): string {
+  const widget = (chipWidget(id) ?? id) as WidgetId;
+  return WIDGET_NAMES[widget]?.ko ?? "";
+}
+
+/**
+ * 끌어서 놓을 자리 찾기. 칩은 포인터가 실제로 칸 · 판 위에 있을 때만 자리로 본다 —
+ * 집자마자 가장 가까운 칸에 끼어들지 않게. 칸끼리는 가장 가까운 칸 가운데로(판은 빼고).
+ */
+const findDrop: CollisionDetection = (args) => {
+  if (chipWidget(args.active.id) !== null) {
+    const within = pointerWithin(args);
+    const card = within.find((hit) => hit.id !== BOARD_ID);
+    return card ? [card] : within;
+  }
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(
+      (container) => container.id !== BOARD_ID,
+    ),
+  });
+};
+
+/** 화면 읽기 프로그램에 읽어 줄 말 — 키보드로 옮길 때. */
+const SCREEN_READER = {
+  draggable:
+    "스페이스나 엔터로 집고, 방향키로 옮긴 뒤 다시 스페이스나 엔터로 놓아요. 그만두려면 Esc를 눌러요.",
+};
+
+const ANNOUNCEMENTS: Announcements = {
+  onDragStart: ({ active }) => `‘${widgetName(active.id)}’ 칸을 집었어요.`,
+  onDragOver: ({ over }) =>
+    over && over.id !== BOARD_ID
+      ? `‘${widgetName(over.id)}’ 자리 위에 있어요.`
+      : undefined,
+  onDragEnd: ({ active, over }) =>
+    over
+      ? `‘${widgetName(active.id)}’ 칸을 놓았어요.`
+      : `‘${widgetName(active.id)}’ 칸을 제자리에 뒀어요.`,
+  onDragCancel: ({ active }) =>
+    `‘${widgetName(active.id)}’ 옮기기를 그만뒀어요.`,
+};
+
+/**
+ * 끌기 리스너를 나눈다 — 마우스 · 터치는 칸 전체에, 키보드는 손잡이 버튼에만.
+ * 칸 전체에 role="button"을 씌우면 그 안의 '빼기' 버튼과 겹친다(버튼 안의 버튼).
+ */
+function splitListeners(listeners: DraggableSyntheticListeners) {
+  const map = (listeners ?? {}) as Record<
+    string,
+    ((event: unknown) => void) | undefined
+  >;
+  return {
+    pointer: { onMouseDown: map.onMouseDown, onTouchStart: map.onTouchStart },
+    onKeyDown: map.onKeyDown,
+  };
+}
+
+/** 손잡이 점 여섯 개 */
+function GripIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 10 16"
+      className="h-3.5 w-2.5 shrink-0 fill-current text-ink/40"
+    >
+      {[3, 8, 13].map((cy) =>
+        [2.5, 7.5].map((cx) => (
+          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={1.3} />
+        )),
+      )}
+    </svg>
+  );
+}
+
+/** 칩을 칸 · 빈 곳에 놓을 수 있게 하는 판(칩을 끄는 동안만 켠다). */
+function BoardDrop({
+  enabled,
+  className,
+  children,
+}: {
+  enabled: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { setNodeRef } = useDroppable({ id: BOARD_ID, disabled: !enabled });
+  return (
+    <div ref={setNodeRef} className={className}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * 판의 칸 하나. 고르는 중이면 칸 전체를 끌어서 옮긴다(터치는 꾹 눌러서). 머리의 손잡이는
+ * 키보드로 옮길 때 쓰고, 옆 '빼기'로 뺀다. 그래프는 흐리게 두고 누를 수 없게(inert).
+ */
+function SortableWidget({
+  id,
+  editing,
+  minimal,
+  className,
+  onRemove,
+  children,
+}: {
+  id: WidgetId;
+  editing: boolean;
+  minimal: boolean;
+  className?: string;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id,
+    disabled: !editing,
+    attributes: { roleDescription: "옮길 수 있는 칸" },
+  });
+  const { pointer, onKeyDown } = splitListeners(listeners);
+  const name = WIDGET_NAMES[id].ko;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      {...(editing ? pointer : {})}
+      className={cn(
+        className,
+        editing &&
+          "cursor-grab touch-manipulation select-none [-webkit-touch-callout:none]",
+        // 집은 칸은 점선 대신 실선 테두리로 들어 올린 듯이(미니멀), 그림자로(냐키 스킨).
+        isDragging &&
+          (minimal
+            ? "relative z-10 cursor-grabbing bg-cream outline-solid outline-ink/50 ring-[12px] ring-cream"
+            : "relative z-10 cursor-grabbing shadow-xl"),
+      )}
+    >
+      {editing ? (
+        <div className="mb-4 flex items-center gap-3 text-[12px]">
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            onKeyDown={onKeyDown}
+            aria-label={`${name} 옮기기`}
+            className="mr-auto inline-flex cursor-grab items-center gap-2 font-medium text-ink"
+          >
+            <GripIcon />
+            {name}
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`${name} 빼기`}
+            className="text-ink/60 transition-colors hover:text-ink"
+          >
+            빼기
+          </button>
+        </div>
+      ) : null}
+      <div
+        inert={editing || undefined}
+        className={editing ? "select-none opacity-50" : undefined}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** 칩을 끌고 판 위에 왔을 때 들어갈 자리 — 놓으면 그 칸이 이 자리에 생긴다. */
+function DropSpot({
+  id,
+  minimal,
+  className,
+}: {
+  id: WidgetId;
+  minimal: boolean;
+  className?: string;
+}) {
+  const { setNodeRef } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "flex min-h-48 items-center justify-center text-[13px] text-ink/60",
+        // 미니멀 칸의 점선은 12px 바깥에 긋는다 — 자리표도 같은 자리에.
+        minimal
+          ? "outline outline-1 outline-offset-[12px] outline-dashed outline-ink/50"
+          : "rounded-[24px] border border-dashed border-ink/30",
+        className,
+      )}
+    >
+      여기에 ‘{WIDGET_NAMES[id].ko}’
+    </div>
+  );
+}
+
+const CHIP = {
+  minimal: "border-taupe hover:border-ink",
+  nyaki: "rounded-full border-ink/15 hover:border-ink/40",
+} as const;
+
+/** 아래 '더 넣을 수 있어요'의 칩 — 끌어서 원하는 자리에 놓거나, 누르면 맨 뒤에 넣는다. */
+function AddChip({
+  id,
+  skin,
+  onAdd,
+}: {
+  id: WidgetId;
+  skin: DashboardSkin;
+  onAdd: () => void;
+}) {
+  const { listeners, setNodeRef, isDragging } = useDraggable({
+    id: `${ADD_PREFIX}${id}`,
+  });
+  // 키보드는 누르기(맨 뒤에 넣기)로 충분하다 — 엔터가 끌기를 시작하지 않게 포인터만.
+  const { pointer } = splitListeners(listeners);
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      {...pointer}
+      onClick={onAdd}
+      className={cn(
+        "cursor-grab touch-manipulation select-none border px-3.5 py-2 text-[13px] text-ink transition-colors [-webkit-touch-callout:none]",
+        CHIP[skin],
+        isDragging && "opacity-40",
+      )}
+    >
+      + {WIDGET_NAMES[id].ko}
+    </button>
+  );
+}
+
 /**
  * 대시보드 그래프 판 — 고른 그래프를 세 단(넓은 화면) · 두 단 · 한 단으로 깐다.
- * "그래프 고르기"를 누르면 칸마다 앞으로 · 뒤로 · 빼기가 붙고, 뺀 것은 아래에서 다시 넣는다.
- * 고른 것과 순서는 이 브라우저에 남는다(lib/dashboard-layout.ts).
+ * "그래프 고르기"를 누르면 칸을 끌어서 순서를 바꾸고(터치는 꾹 눌러서, 키보드는 손잡이에서
+ * 스페이스 · 방향키), '빼기'로 뺀다. 뺀 것은 아래 칩을 끌어다 원하는 자리에 놓거나 눌러서
+ * 맨 뒤에 넣는다. 고른 것과 순서는 이 브라우저에 남는다(lib/dashboard-layout.ts).
+ * 그래프 모양 · 기간 · 색은 마이페이지에서 고른다(lib/chart-prefs.ts).
  * 미니멀은 상자 없이 여백으로, 냐키 스킨은 둥근 카드로 칸을 나눈다.
  */
 export function WidgetBoard({
@@ -923,139 +1346,218 @@ export function WidgetBoard({
   render: (id: WidgetId, title: string) => ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  /** 칩을 끄는 동안 — 그 칸이 들어갈 자리를 넣은 순서. 놓으면 이대로 남긴다. */
+  const [preview, setPreview] = useState<WidgetId[] | null>(null);
+  const [dragging, setDragging] = useState<UniqueIdentifier | null>(null);
+  /** 칩을 끌어 놓은 직후 그 칩에 눌림이 들어가 맨 뒤에 한 번 더 넣지 않게. */
+  const justDropped = useRef(false);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // 터치는 꾹 눌러야 집는다 — 그냥 밀면 화면이 내려간다.
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 220, tolerance: 8 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
   const minimal = skin === "minimal";
+  const items = preview ?? layout.widgets;
+  const placing = dragging === null ? null : chipWidget(dragging);
   const title = (id: WidgetId) =>
     minimal ? WIDGET_NAMES[id].en : WIDGET_NAMES[id].ko;
-  const odd = layout.widgets.length % 2 === 1;
+  const odd = items.length % 2 === 1;
   const button = minimal
     ? "text-[12px] text-ink/55 underline decoration-ink/20 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
     : "rounded-full border border-ink/15 px-3.5 py-1.5 text-sm text-ink/70 transition-colors hover:border-ink/40 hover:text-ink";
 
-  return (
-    <section aria-label="대시보드 그래프">
-      <div className="flex min-h-8 flex-wrap items-center justify-end gap-x-4 gap-y-2">
-        {editing ? (
-          <p className="mr-auto text-[13px] text-ink/60">
-            보고 싶은 것만 남겨 두세요. 순서도 바꿀 수 있어요.
-          </p>
-        ) : null}
-        {editing ? (
-          <button type="button" onClick={layout.reset} className={button}>
-            처음대로
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-pressed={editing}
-          onClick={() => setEditing((value) => !value)}
-          className={cn(
-            button,
-            editing &&
-              (minimal
-                ? "text-ink decoration-ink"
-                : "border-ink bg-ink text-cream hover:bg-ink/85 hover:text-cream"),
-          )}
-        >
-          {editing ? "다 골랐어요" : "그래프 고르기"}
-        </button>
-      </div>
+  function handleDragOver({
+    active,
+    over,
+    activatorEvent,
+    delta,
+  }: DragOverEvent) {
+    const id = chipWidget(active.id);
+    if (id === null) return;
+    const current = preview ?? layout.widgets;
+    const without = current.filter((item) => item !== id);
+    let next: WidgetId[] | null = null;
+    if (over && over.id === BOARD_ID) {
+      next = current.includes(id) ? current : [...without, id];
+    } else if (over && over.id === id) {
+      next = current;
+    } else if (over) {
+      // 칸 위 — 포인터가 칸 오른쪽 절반이면 그 뒤에, 왼쪽 절반이면 그 앞에.
+      const at = without.indexOf(over.id as WidgetId);
+      if (at < 0) return;
+      const start = getEventCoordinates(activatorEvent);
+      const pointerX = (start?.x ?? 0) + delta.x;
+      const after = pointerX > over.rect.left + over.rect.width / 2;
+      const index = after ? at + 1 : at;
+      next = [...without.slice(0, index), id, ...without.slice(index)];
+    }
+    setPreview((previous) =>
+      previous?.join() === next?.join() ? previous : next,
+    );
+  }
 
-      <WidgetSkin.Provider value={skin}>
-        {layout.widgets.length > 0 ? (
-          <div
+  function finish() {
+    setPreview(null);
+    setDragging(null);
+  }
+
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    const id = chipWidget(active.id);
+    if (id !== null) {
+      if (preview?.includes(id)) layout.reorder(preview);
+      justDropped.current = true;
+      setTimeout(() => {
+        justDropped.current = false;
+      }, 0);
+    } else if (over && active.id !== over.id) {
+      const from = layout.widgets.indexOf(active.id as WidgetId);
+      const to = layout.widgets.indexOf(over.id as WidgetId);
+      if (from >= 0 && to >= 0) {
+        layout.reorder(arrayMove(layout.widgets, from, to));
+      }
+    }
+    finish();
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={findDrop}
+      accessibility={{
+        announcements: ANNOUNCEMENTS,
+        screenReaderInstructions: SCREEN_READER,
+      }}
+      onDragStart={({ active }) => setDragging(active.id)}
+      onDragOver={handleDragOver}
+      onDragEnd={handleDragEnd}
+      onDragCancel={finish}
+    >
+      <section aria-label="대시보드 그래프">
+        <div className="flex min-h-8 flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          {editing ? (
+            <p className="mr-auto text-[13px] text-ink/60">
+              카드를 끌어서 순서를 바꿔요. 아래에서 끌어다 넣을 수도 있어요.
+            </p>
+          ) : null}
+          {editing ? (
+            <button type="button" onClick={layout.reset} className={button}>
+              처음대로
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-pressed={editing}
+            onClick={() => setEditing((value) => !value)}
             className={cn(
-              "mt-6 grid md:grid-cols-2 lg:grid-cols-3",
-              minimal ? "gap-x-12 gap-y-14" : "gap-6",
+              button,
+              editing &&
+                (minimal
+                  ? "text-ink decoration-ink"
+                  : "border-ink bg-ink text-cream hover:bg-ink/85 hover:text-cream"),
             )}
           >
-            {layout.widgets.map((id, index) => (
-              <div
-                key={id}
-                className={cn(
-                  odd &&
-                    index === layout.widgets.length - 1 &&
-                    "md:col-span-2 lg:col-span-1",
-                  !minimal &&
-                    "rounded-[24px] border border-ink/10 bg-card p-6 text-[13px] leading-relaxed",
-                  editing &&
-                    (minimal
-                      ? "outline outline-1 outline-offset-[12px] outline-dashed outline-taupe"
-                      : "border-dashed border-ink/30"),
-                )}
-              >
-                {editing ? (
-                  <div className="mb-4 flex items-center gap-3 text-[12px]">
-                    <span className="mr-auto font-medium text-ink">
-                      {WIDGET_NAMES[id].ko}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => layout.move(id, -1)}
-                      disabled={index === 0}
-                      aria-label={`${WIDGET_NAMES[id].ko} 앞으로`}
-                      className="text-ink/60 transition-colors hover:text-ink disabled:text-ink/20"
-                    >
-                      ← 앞으로
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => layout.move(id, 1)}
-                      disabled={index === layout.widgets.length - 1}
-                      aria-label={`${WIDGET_NAMES[id].ko} 뒤로`}
-                      className="text-ink/60 transition-colors hover:text-ink disabled:text-ink/20"
-                    >
-                      뒤로 →
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => layout.remove(id)}
-                      aria-label={`${WIDGET_NAMES[id].ko} 빼기`}
-                      className="text-ink/60 transition-colors hover:text-ink"
-                    >
-                      빼기
-                    </button>
-                  </div>
-                ) : null}
-                <div
-                  inert={editing || undefined}
-                  className={editing ? "select-none opacity-50" : undefined}
-                >
-                  {render(id, title(id))}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-6 flex h-32 items-center justify-center border border-dashed border-taupe text-ink/55">
-            {editing
-              ? "아래에서 보고 싶은 그래프를 넣어 주세요."
-              : "그래프를 다 뺐어요. ‘그래프 고르기’에서 다시 넣을 수 있어요."}
-          </p>
-        )}
-      </WidgetSkin.Provider>
-
-      {editing && layout.hidden.length > 0 ? (
-        <div className="mt-12 border-t border-taupe pt-6">
-          <p className="text-[13px] text-ink/60">더 넣을 수 있어요</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {layout.hidden.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => layout.add(id)}
-                className={cn(
-                  "border px-3.5 py-2 text-[13px] text-ink transition-colors",
-                  minimal
-                    ? "border-taupe hover:border-ink"
-                    : "rounded-full border-ink/15 hover:border-ink/40",
-                )}
-              >
-                + {WIDGET_NAMES[id].ko}
-              </button>
-            ))}
-          </div>
+            {editing ? "다 골랐어요" : "그래프 고르기"}
+          </button>
         </div>
-      ) : null}
-    </section>
+
+        <WidgetSkin.Provider value={skin}>
+          {items.length > 0 ? (
+            <SortableContext items={items} strategy={rectSortingStrategy}>
+              <BoardDrop
+                enabled={editing && placing !== null}
+                className={cn(
+                  "mt-6 grid md:grid-cols-2 lg:grid-cols-3",
+                  minimal ? "gap-x-12 gap-y-14" : "gap-6",
+                )}
+              >
+                {items.map((id, index) => {
+                  const wide =
+                    odd &&
+                    index === items.length - 1 &&
+                    "md:col-span-2 lg:col-span-1";
+                  if (id === placing) {
+                    return (
+                      <DropSpot
+                        key={id}
+                        id={id}
+                        minimal={minimal}
+                        className={cn(wide)}
+                      />
+                    );
+                  }
+                  return (
+                    <SortableWidget
+                      key={id}
+                      id={id}
+                      editing={editing}
+                      minimal={minimal}
+                      onRemove={() => layout.remove(id)}
+                      className={cn(
+                        wide,
+                        !minimal &&
+                          "rounded-[24px] border border-ink/10 bg-card p-6 text-[13px] leading-relaxed",
+                        editing &&
+                          (minimal
+                            ? "outline outline-1 outline-offset-[12px] outline-dashed outline-taupe"
+                            : "border-dashed border-ink/30"),
+                      )}
+                    >
+                      {render(id, title(id))}
+                    </SortableWidget>
+                  );
+                })}
+              </BoardDrop>
+            </SortableContext>
+          ) : (
+            <BoardDrop
+              enabled={editing && placing !== null}
+              className="mt-6 flex h-32 items-center justify-center border border-dashed border-taupe text-ink/55"
+            >
+              {editing
+                ? "아래에서 보고 싶은 그래프를 끌어다 넣거나 눌러 주세요."
+                : "그래프를 다 뺐어요. ‘그래프 고르기’에서 다시 넣을 수 있어요."}
+            </BoardDrop>
+          )}
+        </WidgetSkin.Provider>
+
+        {editing && layout.hidden.length > 0 ? (
+          <div className="mt-12 border-t border-taupe pt-6">
+            <p className="text-[13px] text-ink/60">더 넣을 수 있어요</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {layout.hidden.map((id) => (
+                <AddChip
+                  key={id}
+                  id={id}
+                  skin={skin}
+                  onAdd={() => {
+                    if (!justDropped.current) layout.add(id);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <DragOverlay dropAnimation={null}>
+        {placing ? (
+          <span
+            className={cn(
+              "inline-block cursor-grabbing border bg-cream px-3.5 py-2 text-[13px] text-ink",
+              CHIP[skin],
+              "border-ink",
+            )}
+          >
+            + {WIDGET_NAMES[placing].ko}
+          </span>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }

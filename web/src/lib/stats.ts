@@ -67,7 +67,8 @@ function toDateKey(date: Date): string {
  */
 export function fillDailyCounts(
   rows: DailyAdded[],
-  range: RangePreset,
+  // 통계 화면의 7 · 30 · 90 · 전체 말고도 대시보드의 2주(14)처럼 아무 날 수나 받는다.
+  range: RangePreset | number,
 ): DailyCount[] {
   const counts = new Map(rows.map((row) => [row.date, row.count]));
 

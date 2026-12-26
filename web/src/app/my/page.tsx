@@ -20,6 +20,13 @@ import {
   type ReviewSkin,
 } from "@/lib/review";
 import { useAppMode } from "@/lib/app-mode";
+import {
+  CHART_PERIODS,
+  periodShort,
+  setChartPrefs,
+  useChartPrefs,
+  type ChartStyle,
+} from "@/lib/chart-prefs";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
@@ -218,6 +225,138 @@ function SiteSkinPicker() {
         );
       })}
     </div>
+  );
+}
+
+/** 웹의 고르기 — 테두리 버튼 줄. 고른 칸만 먹색으로 채운다(화면 스킨 고르기와 같은 모양). */
+function Choices<T extends string | number>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((option) => {
+        const on = value === option.value;
+        return (
+          <SubtleButton
+            key={String(option.value)}
+            aria-pressed={on}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "px-3.5 py-1.5 text-xs",
+              on && "border-ink bg-ink text-cream hover:text-cream",
+            )}
+          >
+            {option.label}
+          </SubtleButton>
+        );
+      })}
+    </div>
+  );
+}
+
+const CHART_STYLES: { value: ChartStyle; label: string }[] = [
+  { value: "bar", label: "막대" },
+  { value: "line", label: "꺾은선" },
+];
+
+const PERIOD_OPTIONS = CHART_PERIODS.map((days) => ({
+  value: days,
+  label: periodShort(days),
+}));
+
+const PEAK_OPTIONS = [
+  { value: "on", label: "표시" },
+  { value: "off", label: "안 함" },
+] as const;
+
+/**
+ * 오늘 강조색 — 색상표에서 아무 색이나. 고른 적 없으면 먹색(테마를 따라 다크에선 밝게).
+ * 색상표 입력은 보이지 않게 덮어 두고, 보이는 건 지금 색 동그라미와 이름이다.
+ */
+function TodayColorPicker() {
+  const { todayColor } = useChartPrefs();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="ui-btn-subtle relative inline-flex cursor-pointer items-center gap-2 rounded-full border border-ink/15 px-3.5 py-1.5 text-xs text-ink/70 transition hover:border-ink/40 hover:text-ink focus-within:border-ink">
+        <span
+          aria-hidden
+          className={cn(
+            "size-3.5 rounded-full border border-ink/20",
+            !todayColor && "bg-ink",
+          )}
+          style={{ backgroundColor: todayColor ?? undefined }}
+        />
+        {todayColor ? todayColor.toUpperCase() : "먹색 (기본)"}
+        <input
+          type="color"
+          aria-label="오늘 강조색 고르기"
+          value={todayColor ?? "#1d1c1a"}
+          onChange={(event) =>
+            setChartPrefs({ todayColor: event.target.value })
+          }
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+        />
+      </label>
+      {todayColor ? (
+        <SubtleButton
+          className="px-3.5 py-1.5 text-xs"
+          onClick={() => setChartPrefs({ todayColor: null })}
+        >
+          먹색으로
+        </SubtleButton>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 대시보드 그래프 설정 — 이 브라우저에만 남고 누르는 즉시 대시보드에 보인다
+ * (lib/chart-prefs.ts). 그래프를 넣고 빼고 순서를 바꾸는 건 대시보드의 '그래프 고르기'.
+ */
+function ChartSettings() {
+  const prefs = useChartPrefs();
+  return (
+    <>
+      <Field
+        title="그래프 모양"
+        hint="복습한 단어 · 단어 추가를 막대나 꺾은선으로 보여 줘요"
+      >
+        <Choices
+          options={CHART_STYLES}
+          value={prefs.style}
+          onChange={(style) => setChartPrefs({ style })}
+        />
+      </Field>
+      <Field title="기간" hint="그래프가 보여 주는 날 수예요">
+        <Choices
+          options={PERIOD_OPTIONS}
+          value={prefs.days}
+          onChange={(days) => setChartPrefs({ days })}
+        />
+      </Field>
+      <Field
+        title="오늘 강조색"
+        hint="오늘 막대와 곡선의 오늘 점을 칠할 색이에요"
+      >
+        <TodayColorPicker />
+      </Field>
+      <Field
+        title="가장 많았던 날"
+        hint="기간 안에서 가장 많았던 날을 점선과 ‘최고’ 이름표로 보여 줘요"
+      >
+        <Choices
+          options={PEAK_OPTIONS}
+          value={prefs.showPeak ? "on" : "off"}
+          onChange={(value) => setChartPrefs({ showPeak: value === "on" })}
+        />
+      </Field>
+    </>
   );
 }
 
@@ -1022,6 +1161,13 @@ export default function MyPage() {
           >
             <SiteSkinPicker />
           </Field>
+        </div>
+      </section>
+
+      <section id="graph" className="mb-12 scroll-mt-24">
+        <p className={SECTION_LABEL[skin]}>대시보드 그래프</p>
+        <div className={SECTION_BOX[skin]}>
+          <ChartSettings />
         </div>
       </section>
 

@@ -51,7 +51,8 @@ let fallback: string | null = null;
 
 function isWidgetId(value: unknown): value is WidgetId {
   return (
-    typeof value === "string" && (WIDGET_IDS as readonly string[]).includes(value)
+    typeof value === "string" &&
+    (WIDGET_IDS as readonly string[]).includes(value)
   );
 }
 
@@ -114,8 +115,8 @@ export interface DashboardLayout {
   widgets: WidgetId[];
   /** 고를 수 있지만 지금 뺀 것 */
   hidden: WidgetId[];
-  /** 순서를 한 칸 앞(-1) · 뒤(+1)로 */
-  move: (id: WidgetId, by: -1 | 1) => void;
+  /** 끌어서 바꾼 순서 그대로 남긴다(끌어다 넣은 것도 함께). 이 스킨에 없는 것 · 겹친 것은 버린다. */
+  reorder: (ids: readonly WidgetId[]) => void;
   remove: (id: WidgetId) => void;
   /** 맨 뒤에 넣는다 */
   add: (id: WidgetId) => void;
@@ -132,13 +133,8 @@ export function useDashboardLayout(skin: DashboardSkin): DashboardLayout {
   return {
     widgets,
     hidden,
-    move(id, by) {
-      const from = widgets.indexOf(id);
-      const to = from + by;
-      if (from < 0 || to < 0 || to >= widgets.length) return;
-      const next = [...widgets];
-      [next[from], next[to]] = [next[to]!, next[from]!];
-      save(next);
+    reorder(ids) {
+      save(parseWidgets(JSON.stringify(ids), skin));
     },
     remove(id) {
       save(widgets.filter((item) => item !== id));

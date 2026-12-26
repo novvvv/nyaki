@@ -629,10 +629,26 @@ body {
 
 .chat-head {
   display: grid;
-  grid-template-columns: 32px 1fr 32px;
+  grid-template-columns: 72px 1fr 72px;
   align-items: center;
   gap: 8px;
   padding: 12px 12px 6px;
+}
+
+/* 이름이 가운데에 남게 — 왼쪽 칸은 닫기 하나, 오른쪽 칸은 크게 보기 · 설정 */
+.chat-head > .chat-round {
+  justify-self: start;
+}
+
+.chat-head-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 크게 보기 — 채팅 창(복습 · 단어장에 추가 · 설정 포함)을 넓게. 창은 main이 왼쪽으로 넓힌다. */
+body.chat-wide .chat {
+  width: 600px;
 }
 
 /* 머리말 양쪽 동그란 단추 — 흰 동그라미에 회색 그림 */
@@ -2638,13 +2654,14 @@ select.form-input {
   white-space: pre-line;
 }
 
-/* 다 봤을 때 — 외움 · 모름 수 */
+/* 다 봤을 때 — 외움 · 모름 수, 맞힌 비율, 아래로 이번에 본 단어(모름 · 외움) */
 .review-done {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 26px 16px 20px;
+  padding: 22px 18px 18px;
   border-radius: 20px;
   background: var(--paper);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
@@ -2676,6 +2693,137 @@ select.form-input {
   font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.review-rate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.review-rate-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  overflow: hidden;
+}
+
+.review-rate-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+
+.review-rate-number {
+  margin: 0;
+  min-width: 3ch;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.review-group {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.review-group-head {
+  margin: 4px 4px 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.review-group-head b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.review-rows {
+  margin: 0;
+  padding: 2px 14px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+  list-style: none;
+}
+
+.review-rows li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.review-rows li:first-child {
+  border-top: 0;
+}
+
+.review-row-term {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  font-family: var(--font-ja);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-row-meaning {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 크게 보기 — 카드 글자도 조금 크게 */
+body.chat-wide .review-card {
+  min-height: 280px;
+  padding: 28px 32px;
+}
+
+body.chat-wide .review-front {
+  font-size: 40px;
+}
+
+body.chat-wide .review-front.long {
+  font-size: 28px;
+}
+
+body.chat-wide .review-front.ko {
+  font-size: 30px;
+}
+
+body.chat-wide .review-cloze {
+  font-size: 22px;
+}
+
+body.chat-wide .review-back {
+  font-size: 20px;
+}
+
+body.chat-wide .review-back.ja {
+  font-size: 26px;
+}
+
+body.chat-wide .review-example {
+  font-size: 14px;
+}
+
+body.chat-wide .review-photo {
+  max-height: 180px;
 }
 
 /* 설정 — 분 단위로 직접 적는 칸 */
@@ -2733,7 +2881,8 @@ select.form-input {
 .settings-toggle-name,
 .review-kind,
 .review-foot button,
-.review-done-title {
+.review-done-title,
+.review-group-head {
   font-family: var(--font-cute);
   font-weight: 400;
 }

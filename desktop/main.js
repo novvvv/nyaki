@@ -59,6 +59,13 @@ const SHORTCUT_LABEL = "⌘⇧2";
 /** 창 크기 — 냐키(오른쪽 아래)와 그 위 채팅 창(340×640)이 들어갈 만큼. 투명한 자리는 클릭이 뒤로 간다. */
 const WIN_WIDTH = 380;
 const WIN_HEIGHT = 860;
+/** 크게 보기(prefs.chatWide) — 채팅 창 600에 양옆 여백은 보통과 같게. 왼쪽으로 넓어진다. */
+const WIDE_WIN_WIDTH = 640;
+
+/** 지금 창 너비 — 크게 보기면 넓게. */
+function winWidth() {
+  return prefs.chatWide ? WIDE_WIN_WIDTH : WIN_WIDTH;
+}
 /** 채팅 사진 — 긴 쪽을 이만큼으로 줄여 JPEG로. 서버 한도(2MB)보다 넉넉히 작게. */
 const PHOTO_MAX_SIDE = 1600;
 const PHOTO_MAX_BYTES = 1_500_000;
@@ -198,7 +205,9 @@ function settingsFile() {
  * 버전(Electron)을 로그인 항목에 넣으면 안 되니 설정 화면에도 보이지 않는다.
  * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewEvery: 알림 간격(분, 5~1440).
  * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 밤 11시~아침 8시에는
- * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수.
+ * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수. reviewShuffle: 랜덤 섞기 — 오늘 복습할
+ * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로).
+ * chatWide: 크게 보기 — 채팅 머리말의 단추로 켜고 끈다. 창이 왼쪽으로 넓어지고 캐릭터 자리는 그대로.
  */
 const prefs = {
   capturePhoto: true,
@@ -216,6 +225,8 @@ const prefs = {
   reviewAlert: "bubble",
   reviewQuiet: true,
   reviewSize: 10,
+  reviewShuffle: true,
+  chatWide: false,
 };
 /** 고르는 설정의 값 — 여기도 PREF_NUMBERS에도 없는 설정은 켜고 끄는 것(true · false)이다. */
 const PREF_CHOICES = {
@@ -282,7 +293,7 @@ function setCharacter(next) {
 function homePosition() {
   const { workArea } = screen.getPrimaryDisplay();
   return {
-    x: workArea.x + workArea.width - WIN_WIDTH - MARGIN,
+    x: workArea.x + workArea.width - winWidth() - MARGIN,
     y: workArea.y + workArea.height - WIN_HEIGHT,
   };
 }
@@ -291,10 +302,10 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
-/** 창을 (x, y)에 놓고 캐릭터를 창 안에서 (right, up)만큼 민다. */
+/** 창을 (x, y)에 놓고 캐릭터를 창 안에서 (right, up)만큼 민다. 너비는 크게 보기에 따라. */
 function setPlacement(x, y, right, up) {
   placed = { x, y };
-  win?.setPosition(x, y);
+  win?.setBounds({ x, y, width: winWidth(), height: WIN_HEIGHT });
   if (right !== shift.right || up !== shift.up) {
     shift = { right, up };
     send({ kind: "shift", ...shift });
@@ -309,12 +320,13 @@ function setPlacement(x, y, right, up) {
 function placeAt(anchorX, anchorY, display) {
   const { workArea } = display;
   const box = CHARACTER_BOX[character];
-  const x = clamp(anchorX, workArea.x, workArea.x + workArea.width - WIN_WIDTH);
+  const width = winWidth();
+  const x = clamp(anchorX, workArea.x, workArea.x + workArea.width - width);
   const y = clamp(anchorY, workArea.y, workArea.y + workArea.height - WIN_HEIGHT);
   setPlacement(
     x,
     y,
-    clamp(x - anchorX, 0, WIN_WIDTH - box.right - box.width),
+    clamp(x - anchorX, 0, width - box.right - box.width),
     clamp(y - anchorY, 0, WIN_HEIGHT - box.bottom - box.height),
   );
 }
@@ -328,14 +340,25 @@ function goHome() {
 function placeAgain() {
   if (!win) return;
   const [x, y] = win.getPosition();
-  placeAt(x - shift.right, y - shift.up, screen.getDisplayMatching({ x, y, width: WIN_WIDTH, height: WIN_HEIGHT }));
+  placeAt(x - shift.right, y - shift.up, screen.getDisplayMatching({ x, y, width: winWidth(), height: WIN_HEIGHT }));
+}
+
+/**
+ * 크게 보기를 켜고 끈 뒤 — 캐릭터가 화면의 같은 자리에 남게, 늘어난(줄어든) 만큼 창을 왼쪽(오른쪽)으로.
+ * 왼쪽에 자리가 모자라면 placeAt이 창을 화면 안에 두고 캐릭터를 창 안에서 민다.
+ */
+function placeForWidth(oldWidth) {
+  if (!win) return;
+  const [x, y] = win.getPosition();
+  const anchorX = x - shift.right - (winWidth() - oldWidth);
+  placeAt(anchorX, y - shift.up, screen.getDisplayMatching({ x, y, width: oldWidth, height: WIN_HEIGHT }));
 }
 
 function createWindow() {
   placed = homePosition();
   win = new BrowserWindow({
     ...placed,
-    width: WIN_WIDTH,
+    width: winWidth(),
     height: WIN_HEIGHT,
     transparent: true,
     backgroundColor: "#00000000",
@@ -346,7 +369,7 @@ function createWindow() {
     maximizable: false,
     fullscreenable: false,
     // 맥이 이 창을 직접 옮기지 못하게. macOS 15의 창 타일링이 화면 귀퉁이로 끌어 놓은
-    // 창을 화면 4분의 1 칸 가운데로 옮겨 버렸다. 옮기는 건 우리(setPosition)만 한다.
+    // 창을 화면 4분의 1 칸 가운데로 옮겨 버렸다. 옮기는 건 우리(setBounds)만 한다.
     movable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
@@ -396,14 +419,14 @@ function createWindow() {
       const same =
         bounds.x === placed.x &&
         bounds.y === placed.y &&
-        bounds.width === WIN_WIDTH &&
+        bounds.width === winWidth() &&
         bounds.height === WIN_HEIGHT;
       if (same) return;
       // 되돌린 지 1초 안에 또 옮겨지면 맥이 고집하는 것(화면 배치가 바뀐 때 등) — 그 자리를
       // 받아들이되, 캐릭터가 화면 안에 남게 다시 맞춘다.
       if (Date.now() - restoredAt < 1000) return void placeAgain();
       restoredAt = Date.now();
-      win.setBounds({ x: placed.x, y: placed.y, width: WIN_WIDTH, height: WIN_HEIGHT });
+      win.setBounds({ x: placed.x, y: placed.y, width: winWidth(), height: WIN_HEIGHT });
     }, 250);
   });
 }
@@ -1174,19 +1197,23 @@ ipcMain.handle("nyaki:prefs", () => ({ ...prefs, packaged: app.isPackaged }));
 
 ipcMain.handle("nyaki:set-pref", (_event, key, value) => {
   if (validPref(key, value)) {
+    const oldWidth = winWidth();
     prefs[key] = value;
     saveSettings();
     if (key === "openAtLogin") applyLoginItem();
+    if (key === "chatWide" && winWidth() !== oldWidth) placeForWidth(oldWidth);
   }
   return { ...prefs, packaged: app.isPackaged };
 });
 
-// 복습 — 오늘 낼 카드(limit장, 설정의 한 번에 볼 카드 수) · 한 장 채점 · 끝냄.
-ipcMain.handle("nyaki:review-cards", async (_event, limit) => {
+// 복습 — 오늘 낼 카드(limit장, 설정의 한 번에 볼 카드 수 · 이번에 이미 본 카드 exclude는 빼고) ·
+// 한 장 채점 · 끝냄.
+ipcMain.handle("nyaki:review-cards", async (_event, limit, exclude) => {
   if (!review || !auth?.account()) return { error: "login" };
   const size = PREF_CHOICES.reviewSize.includes(limit) ? limit : prefs.reviewSize;
+  const seen = Array.isArray(exclude) ? exclude.filter((id) => typeof id === "string").slice(0, 1000) : [];
   try {
-    return { cards: await review.cards(size) };
+    return { cards: await review.cards(size, seen) };
   } catch (error) {
     if (error?.status === 401) return { error: "login" };
     return { error: speak("카드를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "카드를 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };

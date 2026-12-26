@@ -128,12 +128,12 @@ const LINES = {
     reviewEmpty: "지금 복습할 단어가 없어요.\n다음에 알려 드릴게요.",
     reviewFailed: "카드를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
     reviewDoneTitle: "다 봤어요!",
-    reviewMore: "더 볼 카드가 있으면 이어서 볼 수 있어요.",
     reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 드려요. 웹 테스트와 같은 단어예요.",
     reviewEveryHelp: "분 단위로 적어요(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보여요. 처음에 맥이 알림 허용을 물어요.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 알리지 않아요.",
     reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있어요.",
+    reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 골라요. 끄면 오래 밀린 순서대로 나와요.",
   },
   cat: {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
@@ -208,12 +208,12 @@ const LINES = {
     reviewEmpty: "지금 복습할 단어가 없다냥.\n다음에 알려 주겠다냥.",
     reviewFailed: "카드를 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
     reviewDoneTitle: "다 봤다냥!",
-    reviewMore: "더 볼 카드가 있으면 이어서 볼 수 있다냥.",
     reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
     reviewEveryHelp: "분 단위로 적어 달라냥(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보인다냥. 처음에 맥이 알림 허용을 묻는다냥.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
     reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있다냥.",
+    reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로 나온다냥.",
   },
 };
 
@@ -433,7 +433,7 @@ let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
 /** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기 · 자동 실행,
- *  AI 강조 · 티켓 찢기, 복습 알림. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
+ *  AI 강조 · 티켓 찢기, 복습 알림 · 랜덤 섞기, 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -450,6 +450,8 @@ let prefs = {
   reviewAlert: "bubble",
   reviewQuiet: true,
   reviewSize: 10,
+  reviewShuffle: true,
+  chatWide: false,
   packaged: false,
 };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -469,6 +471,7 @@ void window.nyaki
   .then((saved) => {
     prefs = { ...prefs, ...saved };
     applyLook();
+    applyWide();
   })
   .catch(() => {});
 
@@ -1348,6 +1351,61 @@ document.getElementById("chat-read").addEventListener("click", () => window.nyak
 document.getElementById("chat-word").addEventListener("click", () => openWordForm(null));
 document.getElementById("chat-review").addEventListener("click", startReview);
 document.getElementById("chat-settings").addEventListener("click", openSettings);
+document.getElementById("chat-wide").addEventListener("click", () => void toggleWide());
+
+// ── 크게 보기 ─────────────────────────────────────────────
+// 머리말 톱니 왼쪽 단추 — 채팅 창(복습 · 단어장에 추가 · 설정 포함)을 340 → 600으로. main이 창을 왼쪽으로
+// 넓히고 캐릭터는 화면의 같은 자리에 둔다. 높이는 그대로. 고른 값은 설정(chatWide)에 남는다.
+const wideButton = document.getElementById("chat-wide");
+const WIDE_CHAT_WIDTH = 600;
+const WIDE_ICONS = {
+  off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-5.5 5.5M5 19l5.5-5.5" /></svg>',
+  on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10h-5V5M5 14h5v5M14 10l5.5-5.5M10 14l-5.5 5.5" /></svg>',
+};
+
+function applyWide() {
+  const on = Boolean(prefs.chatWide);
+  document.body.classList.toggle("chat-wide", on);
+  wideButton.innerHTML = on ? WIDE_ICONS.on : WIDE_ICONS.off;
+  const label = on ? "작게 보기" : "크게 보기";
+  wideButton.title = label;
+  wideButton.setAttribute("aria-label", label);
+  wideButton.setAttribute("aria-pressed", String(on));
+  placePanel();
+}
+
+/** 창이 min만큼 넓어지길 기다린다(조금 기다려도 안 되면 그냥 간다). */
+function waitForWidth(min) {
+  if (window.innerWidth >= min) return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (window.innerWidth >= min) done();
+    };
+    const done = () => {
+      window.removeEventListener("resize", check);
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(done, 400);
+    window.addEventListener("resize", check);
+  });
+}
+
+async function toggleWide() {
+  const next = !prefs.chatWide;
+  // 좁힐 때는 채팅부터 줄이고 창을 줄인다. 넓힐 때는 창이 넓어진 뒤에 채팅을 넓힌다(왼쪽이 잘리지 않게).
+  if (!next) {
+    prefs = { ...prefs, chatWide: false };
+    applyWide();
+  }
+  const saved = await window.nyaki.setPref("chatWide", next).catch(() => null);
+  if (saved) prefs = { ...prefs, ...saved };
+  if (prefs.chatWide) await waitForWidth(WIDE_CHAT_WIDTH + EDGE_X * 2);
+  applyWide();
+}
+
+applyWide();
+window.addEventListener("resize", placePanel);
 
 // ── 설정 ─────────────────────────────────────────────────
 // 머리말 오른쪽 톱니(또는 메뉴 막대 "설정…") → 채팅을 덮는 밝은 화면(단어장에 추가 폼보다 위).
@@ -1626,6 +1684,7 @@ function renderSettings() {
       [10, "10장"],
       [20, "20장"],
     ]),
+    settingsToggle("랜덤 섞기", say.reviewShuffleHelp, "reviewShuffle"),
   );
   body.append(settingsGroup("복습", ...reviewParts));
 
@@ -2709,7 +2768,8 @@ function fillMeaningFromTranslation(entry) {
 
 /**
  * 열려 있으면 { status: "loading" | "ready" | "done" | "empty" | "login" | "error", cards, index, flipped,
- * turned(방금 뒤집었는지 — 한 번만 움직인다), good, again, message }
+ * turned(방금 뒤집었는지 — 한 번만 움직인다), good, again, results(이번에 채점한 [카드, 점수] — 결과
+ * 목록과, 더 하기에서 같은 카드를 빼는 데 쓴다), message }
  */
 let review = null;
 let reviewMoodTimer = null;
@@ -2720,13 +2780,14 @@ function startReview() {
   if (!chatShown()) openChat();
   closeSettings();
   if (review) return;
-  review = { status: "loading", cards: [], index: 0, flipped: false, turned: false, good: 0, again: 0, message: "" };
+  review = { status: "loading", cards: [], index: 0, flipped: false, turned: false, good: 0, again: 0, results: [], message: "" };
   renderReview();
   void loadReviewCards(review);
 }
 
 async function loadReviewCards(state) {
-  const result = await window.nyaki.reviewCards(prefs.reviewSize).catch(() => ({ error: lines().reviewFailed }));
+  const seen = state.results.map(([card]) => card.id);
+  const result = await window.nyaki.reviewCards(prefs.reviewSize, seen).catch(() => ({ error: lines().reviewFailed }));
   if (review !== state) return;
   state.index = 0;
   state.flipped = false;
@@ -2767,6 +2828,7 @@ function gradeReview(value) {
   if (!card) return;
   void window.nyaki.reviewGrade({ wordId: card.wordId, cardId: card.id, grade: value }).catch(() => {});
   state[value] += 1;
+  state.results.push([card, value]);
   // 웹 테스트처럼 외움이면 기뻐하고 모름이면 시무룩 — 잠깐 뒤 원래대로.
   setMood(value === "good" ? "happy" : "angry");
   clearTimeout(reviewMoodTimer);
@@ -2866,6 +2928,82 @@ function reviewCardButton(state, card) {
   return face;
 }
 
+/** 결과 맨 위 — 다 봤다는 말, 외움 · 모름 수, 맞힌 비율 막대 */
+function reviewSummary(state, say) {
+  const done = document.createElement("div");
+  done.className = "review-done";
+  const score = document.createElement("p");
+  score.className = "review-score";
+  for (const [label, value] of [
+    ["외움", state.good],
+    ["모름", state.again],
+  ]) {
+    const item = document.createElement("span");
+    const number = document.createElement("b");
+    number.textContent = String(value);
+    item.append(number, label);
+    score.append(item);
+  }
+  const total = state.good + state.again;
+  const percent = total > 0 ? Math.round((state.good / total) * 100) : 0;
+  const rate = document.createElement("div");
+  rate.className = "review-rate";
+  rate.setAttribute("aria-label", `맞힌 비율 ${percent}%`);
+  const bar = document.createElement("span");
+  bar.className = "review-rate-bar";
+  const fill = document.createElement("span");
+  fill.style.width = `${percent}%`;
+  bar.append(fill);
+  rate.append(bar, sheetText(`${percent}%`, "review-rate-number"));
+  done.append(sheetText(say.reviewDoneTitle, "review-done-title"), score, rate);
+  return done;
+}
+
+/** 결과 목록의 한 줄 — 왼쪽 단어(빈칸 카드는 빈칸의 답), 오른쪽 뜻(빈칸 카드는 문장) */
+function reviewResultRow(card) {
+  const row = document.createElement("li");
+  let term = stripInline(card.term);
+  let meaning = stripInline(card.meaning);
+  if (card.cloze) {
+    const segments = card.cloze.segments;
+    term = segments.filter((segment) => segment.blank).map((segment) => stripInline(segment.text)).join(" · ");
+    meaning = stripInline(segments.length > 0 ? segments.map((segment) => segment.text).join("") : card.cloze.back);
+  }
+  const left = document.createElement("span");
+  left.className = "review-row-term";
+  left.textContent = term;
+  const right = document.createElement("span");
+  right.className = "review-row-meaning";
+  right.textContent = meaning;
+  row.append(left, right);
+  return row;
+}
+
+/** 이번에 본 단어 — 모름 먼저, 그다음 외움. 한 묶음이 비면 그 묶음은 빼고. */
+function reviewResultGroups(state) {
+  const groups = [];
+  for (const [value, label] of [
+    ["again", "모름"],
+    ["good", "외움"],
+  ]) {
+    const cards = state.results.filter(([, grade]) => grade === value).map(([card]) => card);
+    if (cards.length === 0) continue;
+    const group = document.createElement("section");
+    group.className = `review-group ${value}`;
+    const head = document.createElement("p");
+    head.className = "review-group-head";
+    const count = document.createElement("b");
+    count.textContent = String(cards.length);
+    head.append(`${label} `, count);
+    const list = document.createElement("ul");
+    list.className = "review-rows";
+    list.append(...cards.map(reviewResultRow));
+    group.append(head, list);
+    groups.push(group);
+  }
+  return groups;
+}
+
 function renderReview() {
   const state = review;
   if (!state) return;
@@ -2931,22 +3069,7 @@ function renderReview() {
     body.append(sheetText(say.reviewEmpty, "review-note"));
     foot([["닫기", closeReview, true]]);
   } else if (state.status === "done") {
-    const done = document.createElement("div");
-    done.className = "review-done";
-    const score = document.createElement("p");
-    score.className = "review-score";
-    for (const [label, value] of [
-      ["외움", state.good],
-      ["모름", state.again],
-    ]) {
-      const item = document.createElement("span");
-      const number = document.createElement("b");
-      number.textContent = String(value);
-      item.append(number, label);
-      score.append(item);
-    }
-    done.append(sheetText(say.reviewDoneTitle, "review-done-title"), score, sheetText(say.reviewMore, "review-note"));
-    body.append(done);
+    body.append(reviewSummary(state, say), ...reviewResultGroups(state));
     foot([
       ["닫기", closeReview],
       ["더 하기", reload, true],

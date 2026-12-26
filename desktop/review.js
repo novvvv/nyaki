@@ -4,6 +4,10 @@
 // 지났으면 복습할 단어 수를 센다. 있으면 onDue(total). 맥이 잠든 동안은 타이머도 멈춰서 깨어난 뒤
 // 한 번만 알린다. 켠 뒤 처음은 1분 뒤에 센다. 밤에는 쉬기를 켜면 밤 11시~아침 8시에는 세지 않는다.
 //
+// 카드: 랜덤 섞기(reviewShuffle)를 켜면 오늘 복습할 카드를 최대 200장 받아 그중에서 무작위로 고르고,
+// 끄면 오래 밀린 순서 그대로. 어느 쪽이든 이번에 이미 본 카드(exclude)는 다시 내지 않는다
+// — 더 하기를 눌렀을 때 채점이 아직 서버에 닿지 않았어도 같은 카드가 또 나오지 않게.
+//
 // 채점: 보내기 전에 outbox 파일에 적어 두고 보낸다 — 보내다 실패하거나 앱을 꺼도 다음에 다시 보낸다
 // (웹 grade-outbox와 같다). 서버가 id로 겹침을 거르니 두 번 보내도 한 번만 센다.
 
@@ -18,11 +22,30 @@ const QUIET_FROM = 23;
 const QUIET_UNTIL = 8;
 /** 서버 /v1/review/grades가 한 번에 받는 개수 */
 const SEND_MAX = 100;
+/** 랜덤 섞기 — 이만큼 받아 그 안에서 고른다(오늘 복습할 카드가 더 많으면 오래 밀린 200장 안에서). */
+const SHUFFLE_POOL = 200;
 const GRADES = ["again", "good"];
 
 function isQuietHour(date) {
   const hour = date.getHours();
   return hour >= QUIET_FROM || hour < QUIET_UNTIL;
+}
+
+/**
+ * 받은 카드에서 이번에 낼 limit장. 이미 본 카드(exclude의 id)는 빼고, shuffle이면 무작위로 골라 섞는다.
+ * @param {{ id: string }[]} cards
+ * @param {{ limit: number, exclude?: string[], shuffle?: boolean, random?: () => number }} options
+ */
+function pickCards(cards, { limit, exclude = [], shuffle = false, random = Math.random }) {
+  const seen = new Set(exclude);
+  const left = cards.filter((card) => !seen.has(card.id));
+  if (shuffle) {
+    for (let i = left.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [left[i], left[j]] = [left[j], left[i]];
+    }
+  }
+  return left.slice(0, limit);
 }
 
 function validGrade(item) {
@@ -39,7 +62,7 @@ function validGrade(item) {
  * @param {{
  *   vocab: { dueCount: () => Promise<number>, dueCards: (limit: number) => Promise<object[]>, sendGrades: (grades: object[]) => Promise<unknown> },
  *   isLoggedIn: () => boolean,
- *   getPrefs: () => { reviewRemind: boolean, reviewEvery: number, reviewQuiet: boolean },
+ *   getPrefs: () => { reviewRemind: boolean, reviewEvery: number, reviewQuiet: boolean, reviewShuffle: boolean },
  *   onDue: (total: number) => void,
  *   file: string,
  *   now?: () => number,
@@ -145,7 +168,14 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, file, now = () => Da
     return true;
   }
 
-  return { start, stop, tick, reviewed, flush, grade, cards: (limit) => vocab.dueCards(limit) };
+  /** 이번에 낼 카드 limit장 — 랜덤 섞기면 넉넉히 받아 무작위로, 아니면 오래 밀린 순서대로. */
+  async function cards(limit, exclude = []) {
+    const shuffle = Boolean(getPrefs().reviewShuffle);
+    const fetch = shuffle ? SHUFFLE_POOL : Math.min(SHUFFLE_POOL, limit + exclude.length);
+    return pickCards(await vocab.dueCards(fetch), { limit, exclude, shuffle });
+  }
+
+  return { start, stop, tick, reviewed, flush, grade, cards };
 }
 
-module.exports = { createReview, isQuietHour };
+module.exports = { createReview, isQuietHour, pickCards };

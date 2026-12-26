@@ -44,8 +44,8 @@ contextBridge.exposeInMainWorld("nyaki", {
   setPref: (key, value) => ipcRenderer.invoke("nyaki:set-pref", key, value),
   /** nyaki.kr 첫 화면을 브라우저로 연다(설정의 바로가기). */
   openWeb: () => ipcRenderer.send("nyaki:open-web"),
-  /** 복습 — 오늘 낼 카드 limit장({ cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
-  reviewCards: (limit) => ipcRenderer.invoke("nyaki:review-cards", limit),
+  /** 복습 — 오늘 낼 카드 limit장(이번에 본 카드 id exclude는 빼고, { cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
+  reviewCards: (limit, exclude) => ipcRenderer.invoke("nyaki:review-cards", limit, exclude),
   reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
   reviewFinished: () => ipcRenderer.send("nyaki:review-finished"),
   /** 기록 한 줄 지우기 · 전부 지우기 — 됐으면 true. */

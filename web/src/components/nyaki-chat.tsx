@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatHead, NyakiFace } from "@/components/nyaki-face";
+import { TicketIcon } from "@/components/ticket-icon";
 import {
   ApiError,
   streamChat,
@@ -15,8 +16,11 @@ import {
 import { useFeatures } from "@/lib/features";
 import { isMarketingPath } from "@/lib/marketing-paths";
 import { useNyakiSkin } from "@/lib/nyaki-skin";
+import { exampleFor, PICK_MAX, sentenceAround } from "@/lib/pick-word";
 import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
+import { useVocab } from "@/lib/vocab-store";
+import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
 
 /**
  * 냐키에게 물어보기 — 오른쪽 아래에 떠 있는 냐키 버튼과 채팅 창.
@@ -26,8 +30,11 @@ import { cn } from "@/lib/utils";
  * 바뀌면 여기도 같이 고친다.
  *
  * 아래 입력칸은 냐키 AI 채팅(서버 /v1/ai/chat, Claude Haiku)이다. Pro만 열리고 그 밖에는
- * 자물쇠다. 질문 한 번(끝까지 받은 답)에 티켓 한 장 — 머리말에 남은 장수, 입력칸 아래에 다시
- * 차는 날을 보인다. 답은 글자가 오는 대로 그린다. 대화는 서버에 남지 않고, 이 창에서 받은
+ * 자물쇠다. 질문 한 번(끝까지 받은 답)에 티켓 한 장 — 머리말에 남은 장수를 보이고(다시 차는
+ * 날은 그 위에 마우스를 올리면), 보내는 순간 티켓이 찢긴다.
+ *
+ * 말풍선(AI 답 · 내 질문)에서 글자를 끌어 고르면 위에 작은 메뉴가 뜬다 — '단어 추가'는 그
+ * 단어와 문장을 단어 추가 폼으로 넘기고, 'AI로 채우기'(Pro)는 폼이 열리자마자 AI가 채운다. 답은 글자가 오는 대로 그린다. 대화는 서버에 남지 않고, 이 창에서 받은
  * 답만 최근 몇 개를 다음 질문에 같이 보낸다. AI는 늘 냐키(하얀 고양이) 말투로 답한다.
  *
  * 모양은 데스크탑 냐키 채팅과 같다 — 연회색 바탕, 동그란 닫기(∨) · 가운데 이름과 플랜,
@@ -380,23 +387,6 @@ function resetLabel(at: string): string {
   }).format(new Date(at));
 }
 
-function TicketIcon() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinejoin="round"
-      className="size-[13px] shrink-0"
-    >
-      <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h14a1.5 1.5 0 0 1 1.5 1.5v2a2.5 2.5 0 0 0 0 5v2A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5v-2a2.5 2.5 0 0 0 0-5z" />
-      <path d="M14.5 6.5v11" strokeDasharray="1.6 2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function SendIcon() {
   return (
     <svg
@@ -483,6 +473,8 @@ export function NyakiChat() {
       : (features?.aiTickets ?? null)
     : null;
   const outOfTickets = tickets !== null && tickets.left <= 0;
+  const router = useRouter();
+  const { wordBooks } = useVocab();
 
   const [phase, setPhase] = useState<Phase>("closed");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -491,6 +483,28 @@ export function NyakiChat() {
   const [openedAt, setOpenedAt] = useState<Date | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  // 티켓을 찢은 횟수 — 바뀔 때마다 머리말 티켓이 찢긴다.
+  const [tears, setTears] = useState(0);
+  // 말풍선에서 끌어 고른 글자와 메뉴 자리(창 기준).
+  const [pick, setPick] = useState<{
+    term: string;
+    sentence: string;
+    left: number;
+    top: number;
+  } | null>(null);
+
+  // 고른 게 풀리면(다른 데를 누르거나 다시 고르면) 메뉴를 닫는다.
+  useEffect(() => {
+    if (!pick) return;
+    const onChange = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) setPick(null);
+    };
+    document.addEventListener("selectionchange", onChange);
+    return () => document.removeEventListener("selectionchange", onChange);
+  }, [pick]);
+  // 보내는 동안은 한 장 쓴 것으로 보인다 — 못 받으면(거절 · 오류) 원래 수로 돌아간다.
+  const shownLeft = tickets ? Math.max(tickets.left - (sending ? 1 : 0), 0) : 0;
   const askAbort = useRef<AbortController | null>(null);
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const nextId = useRef(0);
@@ -560,6 +574,76 @@ export function NyakiChat() {
     closeTimer.current = setTimeout(() => setPhase("closed"), CLOSE_MS);
   }
 
+  /** 끌어 고른 글자를 읽어 메뉴를 띄운다. 한 말풍선 안의 짧은 글자만. */
+  function readPick() {
+    const selection = window.getSelection();
+    const panel = panelRef.current;
+    if (
+      !selection ||
+      selection.isCollapsed ||
+      !selection.rangeCount ||
+      !panel
+    ) {
+      setPick(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    const bubbleOf = (node: Node) =>
+      (node instanceof Element ? node : node.parentElement)?.closest(
+        "[data-pick]",
+      ) ?? null;
+    const bubble = bubbleOf(range.startContainer);
+    const picked = selection.toString();
+    const term = picked.replace(/\s+/g, " ").trim();
+    if (
+      !bubble ||
+      bubble !== bubbleOf(range.endContainer) ||
+      !term ||
+      term.length > PICK_MAX
+    ) {
+      setPick(null);
+      return;
+    }
+    const before = document.createRange();
+    before.selectNodeContents(bubble);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    const rect = range.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    const half = Math.min(110, box.width / 2);
+    setPick({
+      term,
+      sentence: sentenceAround(
+        bubble.textContent ?? "",
+        start,
+        start + picked.length,
+      ),
+      left: Math.min(
+        Math.max(rect.left + rect.width / 2 - box.left, half),
+        box.width - half,
+      ),
+      top: Math.max(rect.top - box.top - 8, 44),
+    });
+  }
+
+  /** 고른 단어를 단어 추가 폼으로 — 마지막에 넣은 단어장(없으면 첫 단어장)에서 연다. */
+  function addPicked(ai: boolean) {
+    if (!pick) return;
+    saveWordDraft({
+      term: pick.term,
+      example: exampleFor(pick.term, pick.sentence),
+      exampleMeaning: "",
+      ai,
+    });
+    setPick(null);
+    window.getSelection()?.removeAllRanges();
+    const last = loadLastBook();
+    const target =
+      wordBooks.find((book) => book.id === last) ?? wordBooks[0] ?? null;
+    closeChat();
+    router.push(target ? `/word-books/${target.id}/words/new` : "/word-books");
+  }
+
   function restart() {
     if (typingTimer.current) clearTimeout(typingTimer.current);
     setTyping(false);
@@ -607,6 +691,7 @@ export function NyakiChat() {
     ]);
     setDraft("");
     setSending(true);
+    setTears((n) => n + 1);
     const controller = new AbortController();
     askAbort.current = controller;
     const update = (text: string, status: "streaming" | "done" | "failed") =>
@@ -718,7 +803,7 @@ export function NyakiChat() {
               </p>
               {tickets ? (
                 <p
-                  aria-label={`AI 티켓 ${tickets.limit}장 중 ${tickets.left}장 남음`}
+                  aria-label={`AI 티켓 ${tickets.limit}장 중 ${shownLeft}장 남음`}
                   title={
                     tickets.resetsAt
                       ? `${resetLabel(tickets.resetsAt)}에 ${tickets.limit}장으로 다시 차요`
@@ -729,8 +814,8 @@ export function NyakiChat() {
                     outOfTickets && "text-ink/40",
                   )}
                 >
-                  <TicketIcon />
-                  {tickets.left.toLocaleString("ko-KR")}
+                  <TicketIcon tear={tears} />
+                  {shownLeft.toLocaleString("ko-KR")}
                   <span className="text-ink/35">
                     / {tickets.limit.toLocaleString("ko-KR")}
                   </span>
@@ -760,10 +845,49 @@ export function NyakiChat() {
             </button>
           </div>
 
+          {pick ? (
+            <div
+              role="menu"
+              aria-label={`고른 글자: ${pick.term}`}
+              style={{ left: pick.left, top: pick.top }}
+              className="nyaki-chat-pop absolute z-20 flex -translate-x-1/2 -translate-y-full items-center gap-0.5 whitespace-nowrap rounded-full bg-ink p-1 text-[12.5px] font-medium text-cream shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => addPicked(false)}
+                className="rounded-full px-3 py-1 transition-colors hover:bg-cream/15"
+              >
+                단어 추가
+              </button>
+              {aiChat ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={outOfTickets}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => addPicked(true)}
+                  className="inline-flex items-center gap-1 rounded-full px-3 py-1 transition-colors hover:bg-cream/15 disabled:opacity-40"
+                >
+                  AI로 채우기
+                  <span className="inline-flex items-center gap-0.5 text-cream/60">
+                    <TicketIcon className="size-3" />1
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div
             ref={logRef}
             role="log"
             aria-live="polite"
+            onPointerUp={readPick}
+            onKeyUp={(event) => {
+              if (event.shiftKey) readPick();
+            }}
+            onScroll={() => setPick(null)}
             className="flex-1 overflow-y-auto px-4 pb-4"
           >
             {/* 맨 위 — 처음 연 시각과 큰 얼굴 */}
@@ -827,6 +951,7 @@ export function NyakiChat() {
                     ) : (
                       <p
                         aria-busy={message.status === "streaming"}
+                        data-pick={message.status === "done" ? "" : undefined}
                         className={cn(
                           "min-w-0 max-w-[82%] whitespace-pre-wrap break-words rounded-[20px] rounded-tl-[6px] bg-[#fcfbf8] dark:bg-[#2c2b29] px-3.5 py-2",
                           message.status === "failed"
@@ -841,6 +966,7 @@ export function NyakiChat() {
                 ) : (
                   <p
                     key={message.id}
+                    data-pick=""
                     className="nyaki-chat-pop ml-auto w-fit max-w-[78%] whitespace-pre-wrap break-words rounded-[20px] rounded-br-[6px] bg-ink px-3.5 py-2 text-cream"
                   >
                     {message.text}
@@ -928,14 +1054,6 @@ export function NyakiChat() {
                   <SendIcon />
                 </button>
               </div>
-              {tickets ? (
-                <p className="mt-1.5 text-center text-[11px] text-ink/40">
-                  질문 한 번에 티켓 1장 ·{" "}
-                  {tickets.resetsAt
-                    ? `${resetLabel(tickets.resetsAt)}에 ${tickets.limit.toLocaleString("ko-KR")}장 충전`
-                    : `첫 질문부터 한 달마다 ${tickets.limit.toLocaleString("ko-KR")}장`}
-                </p>
-              ) : null}
             </form>
           ) : (
             <div className="px-3.5 pb-3.5">

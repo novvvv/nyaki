@@ -56,6 +56,10 @@ contextBridge.exposeInMainWorld("nyaki", {
   askNyaki: (requestId, messages) => ipcRenderer.invoke("nyaki:ai-ask", requestId, messages),
   /** 묻는 중인 질문을 그만둔다. */
   cancelAsk: (requestId) => ipcRenderer.send("nyaki:ai-cancel", requestId),
+  /** 단어장에 추가 폼의 'AI로 채우기'(Pro). input: { word, meaning, example, exampleMeaning }.
+   *  돌려주는 것 — { type: "done", fields: { reading, meaning, explanation, example, exampleMeaning }, tickets }
+   *  · { type: "error", message }. */
+  fillWord: (input) => ipcRenderer.invoke("nyaki:ai-fill", input),
   /** 답 글자 조각 — callback(requestId, text). */
   onAiText: (callback) => {
     ipcRenderer.on("nyaki:ai-text", (_event, requestId, text) => callback(requestId, text));

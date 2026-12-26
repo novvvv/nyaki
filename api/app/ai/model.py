@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -21,6 +22,17 @@ logger = logging.getLogger(__name__)
 MODEL_ID = "claude-haiku-5-5"
 # 답 길이 상한. 한국어 답이면 대략 700~1,000자.
 MAX_OUTPUT_TOKENS = 1000
+# 단어 카드 채우기(JSON 다섯 칸) 상한. 보통 150~250 토큰이면 된다.
+FILL_MAX_TOKENS = 600
+
+# 단어 카드 채우기가 돌려주는 칸. 모델은 이 모양의 JSON만 낼 수 있다(structured outputs).
+FILL_KEYS = ("reading", "meaning", "explanation", "example", "example_meaning")
+FILL_SCHEMA = {
+    "type": "object",
+    "properties": {key: {"type": "string"} for key in FILL_KEYS},
+    "required": list(FILL_KEYS),
+    "additionalProperties": False,
+}
 
 
 @dataclass(frozen=True)
@@ -32,6 +44,27 @@ class ReplyEnd:
     output_tokens: int
 
 
+@dataclass(frozen=True)
+class FillReply:
+    """단어 카드 채우기 결과. fields는 다섯 칸 — 거절 · 잘림 · 깨진 JSON이면 None."""
+
+    fields: dict[str, str] | None
+    stop_reason: str | None
+    input_tokens: int
+    output_tokens: int
+
+
+def parse_fill(text: str) -> dict[str, str] | None:
+    """모델이 낸 JSON 글을 다섯 칸으로. 모양이 다르면 None."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {key: str(data.get(key) or "").strip() for key in FILL_KEYS}
+
+
 class ModelError(Exception):
     """모델을 부르지 못했다(연결 · 시간 초과 · 키 · 한도 문제). 티켓은 쓰지 않는다."""
 
@@ -39,6 +72,10 @@ class ModelError(Exception):
 class ChatModel(Protocol):
     def stream(self, system: str, messages: list[dict[str, str]]) -> Iterator[str | ReplyEnd]:
         """글자 조각을 차례로 내고, 마지막에 ReplyEnd를 하나 낸다."""
+        ...
+
+    def fill(self, system: str, text: str) -> FillReply:
+        """단어 카드 칸을 JSON으로 한 번에 받는다(흘려보내지 않는다)."""
         ...
 
 
@@ -68,6 +105,34 @@ class AnthropicChatModel:
             stop_reason=final.stop_reason,
             input_tokens=final.usage.input_tokens or 0,
             output_tokens=final.usage.output_tokens or 0,
+        )
+
+    def fill(self, system: str, text: str) -> FillReply:
+        try:
+            message = self._client.messages.create(
+                model=MODEL_ID,
+                max_tokens=FILL_MAX_TOKENS,
+                system=system,
+                thinking={"type": "disabled"},
+                output_config={
+                    "effort": "low",
+                    "format": {"type": "json_schema", "schema": FILL_SCHEMA},
+                },
+                messages=[{"role": "user", "content": text}],
+            )
+        except anthropic.APIError as error:
+            logger.warning("AI fill failed: %s", type(error).__name__)
+            raise ModelError from error
+        fields = None
+        # 끝까지 쓴 답만 JSON이 온전하다 — 거절(refusal) · 잘림(max_tokens)은 버린다.
+        if message.stop_reason == "end_turn":
+            body = next((block.text for block in message.content if block.type == "text"), "")
+            fields = parse_fill(body)
+        return FillReply(
+            fields=fields,
+            stop_reason=message.stop_reason,
+            input_tokens=message.usage.input_tokens or 0,
+            output_tokens=message.usage.output_tokens or 0,
         )
 
 

@@ -623,6 +623,62 @@ function chatEvent(
   return null;
 }
 
+/** 'AI로 채우기'에 보내는 칸. 서식 기호는 빼고 보낸다. */
+export interface WordFillInput {
+  word: string;
+  meaning: string;
+  example: string;
+  exampleMeaning: string;
+}
+
+/** AI가 채운 칸. 어느 칸을 실제로 바꿀지는 화면이 정한다. tickets는 쓴 뒤 남은 값. */
+export interface WordFill {
+  reading: string;
+  meaning: string;
+  explanation: string;
+  example: string;
+  exampleMeaning: string;
+  tickets: AiTickets;
+}
+
+/**
+ * 단어장에 추가 폼의 'AI로 채우기' — Pro만, 채운 칸이 있을 때만 티켓 한 장.
+ * 막히거나(Pro 아님 · 티켓 없음 · 너무 빠름) 못 채우면 ApiError(서버 문구)를 던진다.
+ */
+export async function fillWord(
+  token: string,
+  input: WordFillInput,
+): Promise<WordFill> {
+  const value = await request<{
+    reading: string;
+    meaning: string;
+    explanation: string;
+    example: string;
+    example_meaning: string;
+    tickets: { limit: number; left: number; resets_at: string | null };
+  }>("/v1/ai/fill", token, {
+    method: "POST",
+    body: JSON.stringify({
+      word: input.word,
+      meaning: input.meaning,
+      example: input.example,
+      example_meaning: input.exampleMeaning,
+    }),
+  });
+  return {
+    reading: value.reading,
+    meaning: value.meaning,
+    explanation: value.explanation,
+    example: value.example,
+    exampleMeaning: value.example_meaning,
+    tickets: {
+      limit: value.tickets.limit,
+      left: value.tickets.left,
+      resetsAt: value.tickets.resets_at,
+    },
+  };
+}
+
 /**
  * 카드 사진 올리기 — 서버에 5분짜리 주소를 받아 R2에 바로 올리고, 단어에 붙인다.
  * 사진 파일은 우리 서버를 거치지 않는다.

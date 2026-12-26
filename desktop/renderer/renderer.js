@@ -26,7 +26,6 @@ const composerLock = document.getElementById("composer-lock");
 const composerContext = document.getElementById("composer-context");
 const chatInput = document.getElementById("chat-input");
 const chatSend = document.getElementById("chat-send");
-const chatTickets = document.getElementById("chat-tickets");
 const settingsSheet = document.getElementById("settings-sheet");
 const saveSheet = document.getElementById("save-sheet");
 const figure = document.getElementById("nyaki");
@@ -402,7 +401,7 @@ let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
 /** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때)과 화면 스킨 · 밝기. */
-let prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "system" };
+let prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "dark" };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
 /** 화면 스킨 — 미니멀이면 body.skin-minimal, 그중 어두우면 theme-dark(style.css). 냐키는 늘 밝다. */
@@ -685,11 +684,14 @@ function readRows(entry) {
   }
 
   // 말풍선 — "읽어 왔다냥!" · 원문 · 번역(이미 한국어면 없음). 그 아래 알약 줄 — 복사 · 단어장 등, 다른 번역기.
-  const bubbles = [[[textBlock(say.read, "msg-text")]], [[textBlock(entry.text, "reading")], "original"]];
+  const original = pickable(textBlock(entry.text, "reading"), entry, "original");
+  const bubbles = [[[textBlock(say.read, "msg-text")]], [[original], "original"]];
   const line = translationLine(entry.translation);
   if (line) {
     const [text, muted] = line;
-    bubbles.push([[textBlock(text, "translation-text")], `translated${muted ? " muted" : ""}`]);
+    const translated = textBlock(text, "translation-text");
+    if (!muted) pickable(translated, entry, "translation");
+    bubbles.push([[translated], `translated${muted ? " muted" : ""}`]);
   }
   const status = entry.translation?.status;
   const under = [
@@ -730,7 +732,7 @@ function askRows(entry) {
   const mine = document.createElement("div");
   mine.className = "me-bubble text-only";
   if (entry.quote) mine.append(textBlock(entry.quote, "me-quote"));
-  mine.append(textBlock(entry.question, "me-text"));
+  mine.append(pickable(textBlock(entry.question, "me-text"), entry, "question"));
   me.append(mine);
 
   if (entry.status === "waiting") {
@@ -743,6 +745,7 @@ function askRows(entry) {
   }
   const answer = textBlock(entry.text, "msg-text");
   answer.dataset.ask = entry.id;
+  if (entry.status === "done") pickable(answer, entry, "answer");
   const remove = ["지우기", () => removeAsk(entry)];
   const under =
     entry.status === "done"
@@ -801,17 +804,16 @@ function renderHead() {
   chatPlan.classList.toggle("tickets", Boolean(tickets));
   chatPlan.classList.toggle("empty", Boolean(tickets && tickets.left <= 0));
   if (tickets) {
-    const icon = document.createElement("span");
-    icon.className = "ticket-icon";
-    icon.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h14a1.5 1.5 0 0 1 1.5 1.5v2a2.5 2.5 0 0 0 0 5v2A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5v-2a2.5 2.5 0 0 0 0-5z" /><path class="cut" d="M14.5 6.5v11" /></svg>';
-    chatPlan.replaceChildren(
-      icon,
-      textSpan(tickets.left.toLocaleString("ko"), "ticket-left"),
-      textSpan(`/ ${tickets.limit.toLocaleString("ko")}`, "ticket-limit"),
-    );
+    // 아이콘은 한 번 만들고 그대로 둔다 — 다시 만들면 찢기는 움직임이 중간에 끊긴다.
+    if (!chatPlan.querySelector(".ticket-icon")) {
+      chatPlan.replaceChildren(ticketIcon(), textSpan("", "ticket-left"), textSpan("", "ticket-limit"));
+    }
+    // 묻는 동안은 한 장 쓴 것으로 — 못 받으면(거절 · 오류) 원래 수로 돌아간다.
+    const left = Math.max(tickets.left - (askingId ? 1 : 0), 0);
+    chatPlan.querySelector(".ticket-left").textContent = left.toLocaleString("ko");
+    chatPlan.querySelector(".ticket-limit").textContent = `/ ${tickets.limit.toLocaleString("ko")}`;
     chatPlan.title = ticketHelp(tickets);
-    chatPlan.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${tickets.left}장 남음`);
+    chatPlan.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${left}장 남음`);
   } else {
     chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
     chatPlan.title = "nyaki.kr 요금제 보기";
@@ -820,13 +822,44 @@ function renderHead() {
   chatLocked.textContent = say.chatLocked;
 }
 
-/** "질문 한 번에 티켓 1장 · 1월 26일 300장 충전" */
+/** 머리말 티켓에 마우스를 올리면 — "1월 26일에 300장으로 다시 차요"(웹과 같은 말). */
 function ticketHelp(tickets) {
   const limit = tickets.limit.toLocaleString("ko");
   const reset = tickets.resetsAt ? new Date(tickets.resetsAt) : null;
-  const when =
-    reset && !Number.isNaN(reset.getTime()) ? `${resetFormat.format(reset)} ${limit}장 충전` : `첫 질문부터 한 달마다 ${limit}장`;
-  return `질문 한 번에 티켓 1장 · ${when}`;
+  return reset && !Number.isNaN(reset.getTime())
+    ? `${resetFormat.format(reset)}에 ${limit}장으로 다시 차요`
+    : `첫 질문부터 한 달마다 ${limit}장`;
+}
+
+const TICKET_PATH =
+  "M3.5 7.5A1.5 1.5 0 0 1 5 6h14a1.5 1.5 0 0 1 1.5 1.5v2a2.5 2.5 0 0 0 0 5v2A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5v-2a2.5 2.5 0 0 0 0-5z";
+let ticketIds = 0;
+
+/**
+ * 티켓 아이콘 — 절취선(x 14.5) 오른쪽 조각을 따로 그려 두었다가 tearTicket으로 찢는다.
+ * 웹(web/src/components/ticket-icon.tsx)과 같은 모양 · 같은 움직임(style.css tk-tear).
+ */
+function ticketIcon(className = "ticket-icon") {
+  const id = ++ticketIds;
+  const span = document.createElement("span");
+  span.className = className;
+  span.innerHTML =
+    `<svg class="tk" viewBox="0 0 24 24" aria-hidden="true"><defs>` +
+    `<clipPath id="tk-l-${id}"><rect x="0" y="0" width="14.5" height="24" /></clipPath>` +
+    `<clipPath id="tk-r-${id}"><rect x="14.5" y="0" width="9.5" height="24" /></clipPath></defs>` +
+    `<path d="${TICKET_PATH}" clip-path="url(#tk-l-${id})" />` +
+    `<g class="tk-stub"><path d="${TICKET_PATH}" clip-path="url(#tk-r-${id})" /></g>` +
+    `<path class="cut" d="M14.5 6.5v11" /></svg>`;
+  return span;
+}
+
+/** 티켓 한 장을 찢는다(0.9초). 움직임 줄이기를 켰으면 style.css가 멈춰 둔다. */
+function tearTicket(root) {
+  const svg = root?.querySelector("svg.tk");
+  if (!svg) return;
+  svg.removeAttribute("data-tear");
+  void svg.getBoundingClientRect(); // 다시 붙여야 처음부터 돈다
+  svg.setAttribute("data-tear", "");
 }
 
 // ── 냐키 AI 채팅(Pro) ───────────────────────────────────────
@@ -873,9 +906,6 @@ function renderComposer() {
   } else {
     composerContext.replaceChildren();
   }
-  const tickets = on ? aiState.tickets : null;
-  chatTickets.hidden = !tickets;
-  chatTickets.textContent = tickets ? ticketHelp(tickets) : "";
 }
 
 /** 입력칸은 쓴 만큼 늘어난다(네 줄쯤까지). */
@@ -936,6 +966,7 @@ async function sendQuestion() {
   askingId = entry.id;
   setMood("fighting");
   addEntry(entry);
+  tearTicket(chatPlan);
 
   const end = await window.nyaki
     .askNyaki(entry.id, [...history, { role: "user", content }])
@@ -966,6 +997,141 @@ function removeAsk(entry) {
   entries = entries.filter((item) => item !== entry);
   renderChat();
 }
+
+// ── 말풍선에서 단어 끌어 고르기 ────────────────────────────────
+// 원문 · 번역 · AI 답 · 내 질문에서 짧은 글자를 끌어 고르면 위에 작은 메뉴가 뜬다.
+// '단어 추가'는 그 단어 · 문장 · (있으면) 번역을 단어장에 추가 폼에 넣고, 'AI로 채우기'(Pro)는
+// 폼이 열리자마자 AI가 나머지 칸을 채운다. 웹 냐키 채팅(web/src/lib/pick-word.ts)과 같은 규칙.
+
+/** 단어로 받을 만큼 짧은 글자만(문단을 통째로 고른 건 단어가 아니다). */
+const PICK_MAX = 40;
+const SENTENCE_END = /[。．！？!?]/;
+let pick = null;
+let pickMenu = null;
+
+/** 끌어 고를 수 있는 말풍선 — 어느 줄의 어느 글인지 적어 둔다. */
+function pickable(element, entry, kind) {
+  element.dataset.pick = kind;
+  element.dataset.entry = entry.id;
+  return element;
+}
+
+/**
+ * text의 [start, end) 자리를 품은 한 문장. 문장부호(。！？)에서 자르고 끝 부호는 넣는다.
+ * 줄바꿈은 원문(화면에서 읽은 글)이면 줄이 접힌 것일 뿐이라 넘고, 그 밖에는 문장 끝으로 본다.
+ */
+function sentenceAround(text, start, end, { lineBreaks = true } = {}) {
+  const bound = (char) => SENTENCE_END.test(char) || (lineBreaks && char === "\n");
+  let from = Math.max(0, Math.min(start, text.length));
+  let to = Math.max(from, Math.min(end, text.length));
+  while (from > 0 && !bound(text[from - 1])) from -= 1;
+  while (to < text.length && !bound(text[to])) to += 1;
+  if (to < text.length && text[to] !== "\n") to += 1;
+  return joinLines(text.slice(from, to));
+}
+
+function hidePick() {
+  pick = null;
+  pickMenu?.remove();
+  pickMenu = null;
+}
+
+function readPick() {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) {
+    hidePick();
+    return;
+  }
+  const range = selection.getRangeAt(0);
+  const hostOf = (node) => (node instanceof Element ? node : node.parentElement)?.closest("[data-pick]") ?? null;
+  const host = hostOf(range.startContainer);
+  const picked = selection.toString();
+  const term = picked.replace(/\s+/g, " ").trim();
+  const entry = host ? entries.find((item) => item.id === host.dataset.entry) : null;
+  if (!host || host !== hostOf(range.endContainer) || !entry || !term || term.length > PICK_MAX) {
+    hidePick();
+    return;
+  }
+  const before = document.createRange();
+  before.selectNodeContents(host);
+  before.setEnd(range.startContainer, range.startOffset);
+  const start = before.toString().length;
+  const text = host.textContent ?? "";
+  const kind = host.dataset.pick;
+  const sentence = sentenceAround(text, start, start + picked.length, { lineBreaks: kind !== "original" });
+  pick = { entry, kind, term, sentence };
+  showPickMenu(range.getBoundingClientRect());
+}
+
+function showPickMenu(rect) {
+  pickMenu?.remove();
+  const menu = document.createElement("div");
+  menu.className = "pick-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `고른 글자: ${pick.term}`);
+  const item = (label, ai) => {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.setAttribute("role", "menuitem");
+    element.append(...(Array.isArray(label) ? label : [document.createTextNode(label)]));
+    // 누르는 순간 고른 글자가 풀리지 않게.
+    element.addEventListener("mousedown", (event) => event.preventDefault());
+    element.addEventListener("click", () => addPicked(ai));
+    return element;
+  };
+  menu.append(item("단어 추가", false));
+  if (aiState.aiChat) {
+    const cost = document.createElement("span");
+    cost.className = "pick-cost";
+    cost.append(ticketIcon("pick-ticket"), document.createTextNode("1"));
+    const ai = item([document.createTextNode("AI로 채우기"), cost], true);
+    ai.disabled = outOfTickets();
+    menu.append(ai);
+  }
+  chat.append(menu);
+  pickMenu = menu;
+  const box = chat.getBoundingClientRect();
+  const half = menu.offsetWidth / 2;
+  const left = Math.min(Math.max(rect.left + rect.width / 2 - box.left, half + 8), box.width - half - 8);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${Math.max(rect.top - box.top - 8, menu.offsetHeight + 8)}px`;
+}
+
+/** 고른 단어 → 단어장에 추가 폼. 원문에서 골랐으면 그 줄(사진 · 번역)과 이어 둔다. */
+function addPicked(ai) {
+  if (!pick) return;
+  const { entry, kind, term, sentence } = pick;
+  hidePick();
+  window.getSelection()?.removeAllRanges();
+  let example = sentence === term ? "" : sentence;
+  let exampleMeaning = "";
+  if (entry.type === "read") {
+    const original = joinLines(entry.text);
+    const translated = translatedMeaning(entry);
+    if (kind === "translation") {
+      // 번역에서 골랐으면 원문을 예문으로, 번역을 예문 뜻으로.
+      example = original;
+      exampleMeaning = translated;
+    } else if (sentence === original) {
+      exampleMeaning = translated;
+    }
+  }
+  // 이 맥에 남은 줄이면 그 줄과 이어 둔다(사진 · 넣은 뒤 알림). 아니면 직접 넣은 단어처럼.
+  openWordForm(entry.type === "read" && entry.local ? entry : null, { term, example, exampleMeaning, ai });
+}
+
+chatList.addEventListener("pointerup", () => {
+  // 끌기를 끝낸 뒤에 고른 범위가 정해진다.
+  setTimeout(readPick, 0);
+});
+chatList.addEventListener("keyup", (event) => {
+  if (event.shiftKey) readPick();
+});
+chatList.addEventListener("scroll", hidePick);
+document.addEventListener("selectionchange", () => {
+  const selection = window.getSelection();
+  if (pick && (!selection || selection.isCollapsed)) hidePick();
+});
 
 window.nyaki.onAiText((requestId, text) => {
   const entry = entries.find((item) => item.type === "ask" && item.id === requestId);
@@ -1306,31 +1472,53 @@ function translatedMeaning(entry) {
 /**
  * entry가 없으면(null) 캡처 없이 직접 — 빈 칸 · 사진 없음. 캡처한 줄이면 설정 토글대로 —
  * 원문 · 번역을 단어 · 의미(또는 예문 · 예문 뜻)에, 고른 화면을 사진에(끄면 사진 없이).
+ * picked가 있으면(말풍선에서 끌어 고른 단어) 그 단어 · 예문 · 예문 뜻으로 채우고, ai면 바로 AI로 채운다.
  */
-function openWordForm(entry) {
+function openWordForm(entry, picked = null) {
+  hidePick();
   const asExample = Boolean(entry) && prefs.captureAsExample;
   const original = entry ? joinLines(entry.text) : "";
   const translated = entry ? translatedMeaning(entry) : "";
+  // 번역이 늦게 오면 넣을 칸 — 끌어 고른 단어는 원문 한 문장을 예문으로 받았고 번역이 아직일 때만.
+  const lateField = picked
+    ? entry && picked.example === original && !picked.exampleMeaning
+      ? "exampleMeaning"
+      : null
+    : entry
+      ? asExample
+        ? "exampleMeaning"
+        : "meaning"
+      : null;
+  const fields = picked
+    ? {
+        term: picked.term,
+        meaning: "",
+        pronunciation: "",
+        description: "",
+        example: picked.example,
+        exampleMeaning: picked.exampleMeaning,
+      }
+    : {
+        term: asExample ? "" : original,
+        meaning: asExample ? "" : translated,
+        pronunciation: "",
+        description: "",
+        example: asExample ? original : "",
+        exampleMeaning: asExample ? translated : "",
+      };
   wordForm = {
     /** 채팅 한 줄 id — 직접 넣으면 null */
     id: entry?.id ?? null,
     /** 늦게 온 번역을 넣을 칸(직접 넣으면 없음) */
-    translationField: entry ? (asExample ? "exampleMeaning" : "meaning") : null,
+    translationField: lateField,
     /** 처음 그릴 때 단어 칸에 커서를 둔다(단어 칸이 비어 있을 때) */
-    focusTerm: !entry || asExample,
+    focusTerm: !entry || (asExample && !picked),
     /** 폼 자료(단어장 · 사진 가능 여부 · 한도)를 받는 중 */
     loading: true,
     /** { loggedIn, books, cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? } */
     data: null,
     bookId: null,
-    fields: {
-      term: asExample ? "" : original,
-      meaning: asExample ? "" : translated,
-      pronunciation: "",
-      description: "",
-      example: asExample ? original : "",
-      exampleMeaning: asExample ? translated : "",
-    },
+    fields,
     tags: "",
     isBookmarked: false,
     /** 카드 사진 — { kind: "capture" | "picked", token?, preview } 또는 null(사진 없음) */
@@ -1349,9 +1537,119 @@ function openWordForm(entry) {
     error: null,
     /** 그린 칸 — 늦게 온 번역을 다시 그리지 않고 넣으려고 */
     inputs: {},
+    /** AI로 채우기 — 채우는 중 · 되돌릴 값(바꾸기 전, 바꾼 칸만) · 오류 · 다음 그림에서 티켓을 찢을지 */
+    ai: { filling: false, before: null, error: null, tear: false },
   };
+  if (picked && !picked.term) wordForm.focusTerm = true;
+  const state = wordForm;
   renderWordForm();
-  void loadWordForm(wordForm);
+  if (wordForm !== state) return;
+  void loadWordForm(state);
+  if (picked?.ai && aiState.aiChat) void fillWithAi(state);
+}
+
+/**
+ * AI 결과 중 실제로 바꿀 칸 — 발음 · 의미 · 설명은 비어 있을 때만, 예문은 다듬은 것으로(없으면 새로),
+ * 예문 뜻은 예문이 바뀌었거나 비어 있을 때(예문이 있을 때만). 웹 word-form.tsx의 aiChanges와 같다.
+ */
+function aiChanges(fields, fill) {
+  const empty = (value) => !String(value ?? "").trim();
+  const next = {};
+  if (empty(fields.pronunciation) && fill.reading) next.pronunciation = fill.reading;
+  if (empty(fields.meaning) && fill.meaning) next.meaning = fill.meaning;
+  if (empty(fields.description) && fill.explanation) next.description = fill.explanation;
+  const example = String(fields.example ?? "").trim();
+  if (fill.example && fill.example !== example) next.example = fill.example;
+  const hasExample = next.example !== undefined || example !== "";
+  if (fill.exampleMeaning && hasExample && (next.example !== undefined || empty(fields.exampleMeaning))) {
+    next.exampleMeaning = fill.exampleMeaning;
+  }
+  return next;
+}
+
+/** 단어(와 예문)를 보내 빈 칸을 채우고 예문을 다듬는다 — 티켓 한 장(채웠을 때만). */
+async function fillWithAi(state) {
+  if (state.ai.filling || state.saving) return;
+  const word = state.fields.term.trim();
+  if (!word) {
+    state.ai.error = "단어를 먼저 적어 주세요.";
+    renderWordForm();
+    return;
+  }
+  state.ai = { ...state.ai, filling: true, error: null, tear: true };
+  renderWordForm();
+  const result = await window.nyaki
+    .fillWord({
+      word,
+      meaning: state.fields.meaning.trim(),
+      example: state.fields.example.trim(),
+      exampleMeaning: state.fields.exampleMeaning.trim(),
+    })
+    .catch(() => ({ type: "error", message: "지금은 채우지 못했어요. 티켓은 그대로예요." }));
+  if (result.tickets) aiState = { ...aiState, tickets: result.tickets };
+  if (result.status === 403 || result.status === 429) void refreshAi();
+  state.ai.filling = false;
+  if (wordForm !== state) return;
+  if (result.type === "done") {
+    const changes = aiChanges(state.fields, result.fields ?? {});
+    const before = {};
+    for (const key of Object.keys(changes)) before[key] = state.fields[key];
+    state.fields = { ...state.fields, ...changes };
+    if (state.translationField && state.translationField in changes) state.meaningTouched = true;
+    state.ai.before = Object.keys(changes).length ? before : null;
+  } else {
+    state.ai.error = result.message || "지금은 채우지 못했어요. 티켓은 그대로예요.";
+  }
+  renderWordForm();
+}
+
+function undoAiFill(state) {
+  if (!state.ai.before) return;
+  state.fields = { ...state.fields, ...state.ai.before };
+  state.ai.before = null;
+  renderWordForm();
+}
+
+/** 단어 칸 아래 — AI로 채우기 단추 · 남은 티켓 · 되돌리기 · 안내(또는 오류). Pro만. */
+function aiFillRow(state) {
+  const row = document.createElement("div");
+  row.className = "form-ai";
+  const line = document.createElement("div");
+  line.className = "form-ai-line";
+  const cost = document.createElement("span");
+  cost.className = "pick-cost";
+  cost.append(ticketIcon("pick-ticket"), document.createTextNode("1"));
+  const run = document.createElement("button");
+  run.type = "button";
+  run.className = "form-ai-run";
+  run.append(document.createTextNode(state.ai.filling ? "채우는 중…" : "AI로 채우기"), cost);
+  run.disabled = state.ai.filling || state.saving || outOfTickets();
+  run.addEventListener("click", () => void fillWithAi(state));
+  line.append(run);
+  const tickets = aiState.tickets;
+  if (tickets) {
+    const left = Math.max(tickets.left - (state.ai.filling ? 1 : 0), 0);
+    const count = document.createElement("span");
+    count.className = "form-ai-tickets";
+    count.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${left}장 남음`);
+    count.title = ticketHelp(tickets);
+    count.append(ticketIcon("pick-ticket"), document.createTextNode(`${left.toLocaleString("ko")} / ${tickets.limit.toLocaleString("ko")}`));
+    line.append(count);
+    if (state.ai.tear) {
+      state.ai.tear = false;
+      requestAnimationFrame(() => tearTicket(count));
+    }
+  }
+  if (state.ai.before) {
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.className = "form-ai-undo";
+    undo.textContent = "되돌리기";
+    undo.addEventListener("click", () => undoAiFill(state));
+    line.append(undo);
+  }
+  row.append(line, sheetText(state.ai.error ?? "빈 칸은 채우고 예문은 다듬어요.", state.ai.error ? "form-error" : "form-help"));
+  return row;
 }
 
 async function loadWordForm(state) {
@@ -1577,9 +1875,18 @@ function renderWordForm() {
       const control = textControl(multiline, state.fields[key], placeholder, (value) => {
         state.fields[key] = value;
         if (key === state.translationField) state.meaningTouched = true;
+        // AI가 바꾼 칸을 손으로 고치면 되돌리기는 거둔다(다시 그리지 않고 — 커서가 그대로 있게).
+        if (state.ai.before && key in state.ai.before) {
+          state.ai.before = null;
+          saveSheet.querySelector(".form-ai-undo")?.remove();
+          for (const field of saveSheet.querySelectorAll(".form-field.ai-filled")) field.classList.remove("ai-filled");
+        }
       });
       state.inputs[key] = control;
-      body.append(formField(label, control, state.errors[key]));
+      const field = formField(label, control, state.errors[key]);
+      if (state.ai.before && key in state.ai.before) field.classList.add("ai-filled");
+      body.append(field);
+      if (key === "term" && aiState.aiChat) body.append(aiFillRow(state));
     }
 
     body.append(photoField(state));

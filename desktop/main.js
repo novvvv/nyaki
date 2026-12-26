@@ -176,9 +176,9 @@ function settingsFile() {
  * "단어장에 추가" 토글 — 캡처한 줄에서 폼을 열 때. capturePhoto: 고른 화면을 카드 사진으로 넣어 둔다.
  * captureAsExample: 원문 · 번역을 예문 · 예문 뜻에(끄면 단어 · 의미에). 처음 값은 예전 그대로.
  * "화면" — skin: 미니멀(웹 미니멀처럼 종이 · 먹, 처음 값) · 냐키(예전 모양). theme: 미니멀의 밝기
- * (system은 맥 설정을 따른다).
+ * (처음 값은 dark, system은 맥 설정을 따른다).
  */
-const prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "system" };
+const prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "dark" };
 /** 고르는 설정의 값 — 여기 없는 설정은 켜고 끄는 것(true · false)이다. */
 const PREF_CHOICES = { skin: ["minimal", "nyaki"], theme: ["system", "light", "dark"] };
 
@@ -872,6 +872,21 @@ ipcMain.handle("nyaki:ai-ask", async (event, requestId, messages) => {
 
 ipcMain.on("nyaki:ai-cancel", (_event, requestId) => {
   asking.get(requestId)?.abort();
+});
+
+// 단어장에 추가 폼의 'AI로 채우기'(Pro) — { type: "done", fields, tickets } · { type: "error", message }.
+ipcMain.handle("nyaki:ai-fill", async (_event, input) => {
+  if (!ai) return { type: "error", message: "지금은 채울 수 없어요." };
+  if (!auth?.account()) return { type: "error", message: "웹 냐키 계정으로 로그인하면 쓸 수 있어요." };
+  const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  const word = text(input?.word, 100);
+  if (!word) return { type: "error", message: "단어를 먼저 적어 주세요." };
+  return ai.fill({
+    word,
+    meaning: text(input?.meaning, 200),
+    example: text(input?.example, 500),
+    exampleMeaning: text(input?.exampleMeaning, 500),
+  });
 });
 
 ipcMain.handle("nyaki:word-form", async () => {

@@ -8,6 +8,11 @@
 refusal · error가 오면 앞서 온 글자 조각은 버린다.
 
 막는 건 여기다 — 화면이 입력 칸을 숨기는 것만으로는 주소를 직접 부르는 걸 못 막는다.
+
+POST /v1/ai/fill — 단어장에 추가 폼의 'AI로 채우기'. 단어(와 예문)를 받아 읽는 법 · 뜻 ·
+설명 · 다듬은 예문 · 예문 뜻을 JSON 한 번으로 돌려준다. 채운 칸이 있을 때만 티켓 한 장.
+어느 칸을 실제로 바꿀지는 화면이 정한다(빈 칸만, 예문은 다듬은 것으로).
+채팅과 같은 문(gate)을 쓴다 — 한 사람이 한 번에 하나, 1분에 PER_MINUTE번까지.
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import get_current_user_id
 from ..core.database import SessionLocal, get_session
 from .model import ChatModel, ModelError, ReplyEnd, get_chat_model
-from .prompt import SYSTEM_PROMPT
+from .prompt import FILL_PROMPT, SYSTEM_PROMPT
 from .tickets import Tickets, has_ai_chat, now_utc, peek, record
 
 logger = logging.getLogger(__name__)
@@ -54,6 +59,10 @@ TOO_FAST = "질문이 너무 빨라요. 잠깐 쉬었다가 물어봐 주세요.
 MODEL_FAILED = "냐키가 지금 대답을 못 했다냥. 티켓은 그대로니 조금 뒤에 다시 물어봐 달라냥."
 REFUSED = "그 질문에는 대답할 수 없다냥. 티켓은 그대로다냥."
 EMPTY = "냐키가 할 말을 못 찾았다냥. 티켓은 그대로니 다시 물어봐 달라냥."
+FILL_NOT_PRO = "AI로 채우기는 Pro에서 쓸 수 있어요."
+FILL_FAILED = "지금은 채우지 못했어요. 티켓은 그대로예요. 잠시 뒤에 다시 눌러 주세요."
+FILL_REFUSED = "이 단어는 채울 수 없어요. 티켓은 그대로예요."
+FILL_EMPTY = "이 단어는 채울 내용을 찾지 못했어요. 티켓은 그대로예요."
 
 
 class ChatMessage(BaseModel):
@@ -212,3 +221,80 @@ def post_chat(
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
+
+
+class FillRequest(BaseModel):
+    word: str = Field(min_length=1, max_length=100)
+    meaning: str = Field(default="", max_length=200)
+    example: str = Field(default="", max_length=500)
+    example_meaning: str = Field(default="", max_length=500)
+
+    @field_validator("word")
+    @classmethod
+    def _word_is_not_blank(cls, word: str) -> str:
+        if not word.strip():
+            raise ValueError("단어를 적어 주세요.")
+        return word
+
+
+class FillResponse(BaseModel):
+    reading: str
+    meaning: str
+    explanation: str
+    example: str
+    example_meaning: str
+    tickets: TicketsResponse
+
+
+def _fill_text(payload: FillRequest) -> str:
+    """모델에 보내는 글. 빈 칸은 빼고, 줄마다 이름표를 붙인다."""
+    lines = [f"단어: {payload.word.strip()}"]
+    if payload.meaning.strip():
+        lines.append(f"사용자가 적은 뜻: {payload.meaning.strip()}")
+    if payload.example.strip():
+        lines.append(f"예문: {payload.example.strip()}")
+    if payload.example_meaning.strip():
+        lines.append(f"예문 뜻: {payload.example_meaning.strip()}")
+    return "\n".join(lines)
+
+
+@router.post("/fill", response_model=FillResponse)
+def post_fill(
+    payload: FillRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_current_user_id),
+) -> FillResponse:
+    model = get_chat_model()
+    if model is None:
+        raise HTTPException(status_code=503, detail=AI_OFF)
+    if not has_ai_chat(user_id):
+        raise HTTPException(status_code=403, detail=FILL_NOT_PRO)
+    tickets = peek(session, user_id, now_utc())
+    if tickets.left <= 0:
+        detail = NO_TICKETS.format(limit=tickets.limit, date=_reset_date(tickets.resets_at))
+        raise HTTPException(status_code=429, detail=detail)
+    blocked = gate.enter(user_id, time.monotonic())
+    if blocked is not None:
+        raise HTTPException(status_code=429, detail=blocked)
+    try:
+        reply = model.fill(FILL_PROMPT, _fill_text(payload))
+    except ModelError:
+        raise HTTPException(status_code=502, detail=FILL_FAILED) from None
+    finally:
+        gate.leave(user_id)
+
+    fields = reply.fields
+    counted = fields is not None and any(fields[key] for key in ("reading", "meaning", "example"))
+    tickets = record(
+        session,
+        user_id,
+        now_utc(),
+        counted=counted,
+        input_tokens=reply.input_tokens,
+        output_tokens=reply.output_tokens,
+    )
+    if reply.stop_reason == "refusal":
+        raise HTTPException(status_code=400, detail=FILL_REFUSED)
+    if not counted or fields is None:
+        raise HTTPException(status_code=502, detail=FILL_EMPTY)
+    return FillResponse(**fields, tickets=tickets_response(tickets))

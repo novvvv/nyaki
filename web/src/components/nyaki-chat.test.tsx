@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,8 +16,9 @@ import type { ChatEnd, ChatTurn, Features } from "@/lib/api-client";
  * 이미 물은 질문은 칩에서 빠짐, Esc로 닫으면 초점이 버튼으로 돌아감,
  * 말투와 이름은 고른 캐릭터를 따름(냐키 냥체 · 냥키 존댓말).
  *
- * 아래 입력칸은 Pro만 열리는 AI 채팅 — 남은 티켓을 보이고, 답은 오는 대로 그리고,
- * 끝까지 받은 문답만 다음 질문에 같이 보낸다. 티켓이 없으면 입력칸이 잠긴다.
+ * 아래 입력칸은 Pro만 열리는 AI 채팅 — 남은 티켓을 보이고(다시 차는 날은 마우스를 올리면),
+ * 답은 오는 대로 그리고, 끝까지 받은 문답만 다음 질문에 같이 보낸다. 티켓이 없으면 입력칸이
+ * 잠긴다. 말풍선에서 글자를 끌어 고르면 단어 추가 메뉴가 뜬다.
  */
 
 const character = vi.hoisted(() => ({ skin: "default" as "default" | "cat" }));
@@ -35,6 +42,22 @@ vi.mock("@/components/auth-provider", () => ({
 }));
 
 vi.mock("@/lib/features", () => ({ useFeatures: () => account.features }));
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/dashboard",
+  useRouter: () => ({ push: nav.push }),
+}));
+
+vi.mock("@/lib/vocab-store", () => ({
+  useVocab: () => ({
+    wordBooks: [
+      { id: "b1", title: "N3" },
+      { id: "b2", title: "애니" },
+    ],
+  }),
+}));
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
@@ -74,6 +97,9 @@ describe("NyakiChat", () => {
     character.skin = "default";
     account.features = null;
     account.streamChat.mockReset();
+    nav.push.mockReset();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
   });
 
   it("버튼을 누르면 냥키가 인사하고 주제를 보여 준다", async () => {
@@ -197,9 +223,13 @@ describe("NyakiChat", () => {
       within(dialog).getByLabelText("AI 티켓 300장 중 300장 남음"),
     ).toBeTruthy();
     expect(within(dialog).queryByText(/Pro 플랜부터/)).toBeNull();
+    // 다시 차는 날은 머리말 티켓에 마우스를 올리면 — 입력칸 아래 줄은 없다.
     expect(
-      within(dialog).getByText(/첫 질문부터 한 달마다 300장/),
-    ).toBeTruthy();
+      within(dialog)
+        .getByLabelText("AI 티켓 300장 중 300장 남음")
+        .getAttribute("title"),
+    ).toBe("첫 질문부터 한 달마다 300장");
+    expect(within(dialog).queryByText(/질문 한 번에 티켓/)).toBeNull();
 
     await user.type(
       within(dialog).getByRole("textbox", { name: "냐키에게 질문" }),
@@ -217,9 +247,78 @@ describe("NyakiChat", () => {
       expect.any(AbortSignal),
     );
     expect(
-      within(dialog).getByLabelText("AI 티켓 300장 중 299장 남음"),
+      within(dialog)
+        .getByLabelText("AI 티켓 300장 중 299장 남음")
+        .getAttribute("title"),
+    ).toBe("1월 26일에 300장으로 다시 차요");
+  });
+
+  it("보내는 동안은 한 장 쓴 것으로 보이고, 못 받으면 돌아간다", async () => {
+    character.skin = "cat";
+    account.features = pro();
+    let finish: (end: ChatEnd) => void = () => undefined;
+    account.streamChat.mockImplementationOnce(
+      () => new Promise<ChatEnd>((resolve) => (finish = resolve)),
+    );
+    const user = userEvent.setup();
+    render(<NyakiChat />);
+    await user.click(screen.getByRole("button", { name: "냐키에게 물어보기" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "냐키에게 질문" }),
+      "猫?{Enter}",
+    );
+
+    expect(
+      await screen.findByLabelText("AI 티켓 300장 중 299장 남음"),
     ).toBeTruthy();
-    expect(within(dialog).getByText(/1월 26일에 300장 충전/)).toBeTruthy();
+    finish({ type: "error", message: "못 했다냥." });
+    expect(
+      await screen.findByLabelText("AI 티켓 300장 중 300장 남음"),
+    ).toBeTruthy();
+  });
+
+  it("말풍선에서 단어를 끌어 고르면 단어 추가 폼으로 넘긴다", async () => {
+    character.skin = "cat";
+    account.features = pro();
+    window.localStorage.setItem("nyaki.word.lastBook", "b2");
+    answer(["どうにかして脱出しないと。\n이건 탈출이라는 뜻이다냥."], {
+      type: "done",
+      tickets: null,
+    });
+    const user = userEvent.setup();
+    render(<NyakiChat />);
+    await user.click(screen.getByRole("button", { name: "냐키에게 물어보기" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "냐키에게 질문" }),
+      "뜻?{Enter}",
+    );
+    const bubble = await screen.findByText(/どうにかして脱出/);
+
+    // 버블 안 '脱出' 두 글자를 고른다. jsdom의 Range에는 자리를 재는 함수가 없다.
+    Range.prototype.getBoundingClientRect = () => new DOMRect(40, 200, 30, 18);
+    const text = bubble.firstChild as Text;
+    const at = text.data.indexOf("脱出");
+    const range = document.createRange();
+    range.setStart(text, at);
+    range.setEnd(text, at + 2);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    fireEvent.pointerUp(screen.getByRole("log"));
+
+    const menu = await screen.findByRole("menu", { name: "고른 글자: 脱出" });
+    await user.click(
+      within(menu).getByRole("menuitem", { name: /AI로 채우기/ }),
+    );
+
+    expect(
+      JSON.parse(window.sessionStorage.getItem("nyaki.word.draft") ?? "{}"),
+    ).toEqual({
+      term: "脱出",
+      example: "どうにかして脱出しないと。",
+      exampleMeaning: "",
+      ai: true,
+    });
+    expect(nav.push).toHaveBeenCalledWith("/word-books/b2/words/new");
   });
 
   it("끝까지 받은 문답만 다음 질문에 같이 보낸다", async () => {
@@ -278,7 +377,9 @@ describe("NyakiChat", () => {
     const box = screen.getByRole("textbox", { name: "냐키에게 질문" });
     expect((box as HTMLTextAreaElement).disabled).toBe(true);
     expect(box.getAttribute("placeholder")).toBe("이번 달 티켓을 다 썼다냥");
-    expect(screen.getByText(/1월 26일에 300장 충전/)).toBeTruthy();
+    expect(
+      screen.getByLabelText("AI 티켓 300장 중 0장 남음").getAttribute("title"),
+    ).toBe("1월 26일에 300장으로 다시 차요");
     expect(account.streamChat).not.toHaveBeenCalled();
   });
 });

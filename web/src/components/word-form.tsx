@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { RichField } from "@/components/rich-field";
+import { TicketIcon } from "@/components/ticket-icon";
 import {
   FieldLabel,
   GhostButton,
@@ -14,13 +15,26 @@ import {
   TextInput,
 } from "@/components/ui";
 import { WordPhotoField, type PhotoChange } from "@/components/word-photo-field";
-import { removeWordPhoto, uploadWordPhoto } from "@/lib/api-client";
+import {
+  ApiError,
+  fillWord,
+  removeWordPhoto,
+  uploadWordPhoto,
+  type AiTickets,
+} from "@/lib/api-client";
 import { stripInline } from "@/lib/cloze";
 import { WORD_PAGE_SIZE } from "@/lib/constants";
+import { useFeatures } from "@/lib/features";
 import { PHOTO_MESSAGES } from "@/lib/photo";
 import { WORD_LIMITS } from "@/lib/word-limits";
 import { activeWords, useVocab } from "@/lib/vocab-store";
 import type { WordInput } from "@/lib/types";
+import {
+  clearWordDraft,
+  peekWordDraft,
+  saveLastBook,
+  type WordDraft,
+} from "@/lib/word-draft";
 
 interface WordFormProps {
   mode: "create" | "edit";
@@ -40,26 +54,85 @@ type FieldErrors = Partial<
   Record<(typeof RICH_FIELDS)[number] | "tags", string>
 >;
 
+type RichKey = (typeof RICH_FIELDS)[number];
+
+/** AI로 채우기가 바꾼 칸과, 되돌릴 때 쓸 바꾸기 전 값. */
+interface AiFill {
+  before: Partial<Record<RichKey, string>>;
+}
+
+/**
+ * AI 결과 중 실제로 바꿀 칸 — 발음 · 의미 · 설명은 비어 있을 때만, 예문은 다듬은 것으로
+ * (없으면 새로), 예문 뜻은 예문이 바뀌었거나 비어 있을 때 맞춘다.
+ */
+export function aiChanges(
+  form: WordInput,
+  fill: {
+    reading: string;
+    meaning: string;
+    explanation: string;
+    example: string;
+    exampleMeaning: string;
+  },
+): Partial<Record<RichKey, string>> {
+  const empty = (value: string | undefined) => !stripInline(value ?? "").trim();
+  const next: Partial<Record<RichKey, string>> = {};
+  if (empty(form.pronunciation) && fill.reading) {
+    next.pronunciation = fill.reading;
+  }
+  if (empty(form.meaning) && fill.meaning) next.meaning = fill.meaning;
+  if (empty(form.description) && fill.explanation) {
+    next.description = fill.explanation;
+  }
+  const example = stripInline(form.example ?? "").trim();
+  if (fill.example && fill.example !== example) next.example = fill.example;
+  // 예문이 없으면 예문 뜻도 두지 않는다.
+  const hasExample = next.example !== undefined || example !== "";
+  if (
+    fill.exampleMeaning &&
+    hasExample &&
+    (next.example !== undefined || empty(form.exampleMeaning))
+  ) {
+    next.exampleMeaning = fill.exampleMeaning;
+  }
+  return next;
+}
+
 export function WordForm({ mode }: WordFormProps) {
   const params = useParams<{ id: string; wordId?: string }>();
   const router = useRouter();
-  const { getWordBook, createWord, updateWord, deleteWord, replaceWord } =
-    useVocab();
+  const {
+    wordBooks,
+    getWordBook,
+    createWord,
+    updateWord,
+    deleteWord,
+    replaceWord,
+  } = useVocab();
   const { getToken } = useAuth();
+  const features = useFeatures();
+  const aiOn = mode === "create" && features?.aiChat === true;
 
-  const book = getWordBook(params.id);
+  // 새 단어는 넣을 단어장을 폼 안에서 바꿀 수 있다 — 냐키 채팅에서 끌어 온 단어는
+  // 마지막에 넣은 단어장으로 열리니, 주소를 옮기지 않고 행선지만 바꾼다.
+  const [targetId, setTargetId] = useState(params.id);
+  const book = getWordBook(mode === "create" ? targetId : params.id);
   const existing = useMemo(() => {
     if (mode !== "edit" || !book || !params.wordId) return undefined;
     return activeWords(book).find((word) => word.id === params.wordId);
   }, [book, mode, params.wordId]);
 
+  // 채팅에서 넘어온 초안 — 처음 그릴 때 한 번만 읽는다(지우는 건 아래 이펙트).
+  const [draft] = useState<WordDraft | null>(() =>
+    mode === "create" ? peekWordDraft() : null,
+  );
   const [form, setForm] = useState<WordInput>(() => ({
-    term: existing?.term ?? "",
+    term: existing?.term ?? draft?.term ?? "",
     meaning: existing?.meaning ?? "",
     pronunciation: existing?.pronunciation ?? "",
     description: existing?.description ?? "",
-    example: existing?.example ?? "",
-    exampleMeaning: existing?.exampleMeaning ?? "",
+    example: existing?.example ?? draft?.example ?? "",
+    exampleMeaning: existing?.exampleMeaning ?? draft?.exampleMeaning ?? "",
     isBookmarked: existing?.isBookmarked ?? false,
     tags: existing?.tags ?? [],
   }));
@@ -69,6 +142,30 @@ export function WordForm({ mode }: WordFormProps) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [photo, setPhoto] = useState<PhotoChange>(null);
   const [saving, setSaving] = useState(false);
+  const [filling, setFilling] = useState(false);
+  const [aiFill, setAiFill] = useState<AiFill | null>(null);
+  const [aiError, setAiError] = useState<string>();
+  const [tickets, setTickets] = useState<AiTickets | null>(null);
+  const [tears, setTears] = useState(0);
+  const autoFilled = useRef(false);
+  const formRef = useRef(form);
+  formRef.current = form;
+
+  useEffect(() => {
+    if (draft) clearWordDraft();
+  }, [draft]);
+
+  // 'AI로 채우기'로 끌어 온 단어는 폼이 열리면 한 번 채운다(Pro인 걸 안 뒤에).
+  useEffect(() => {
+    if (!draft?.ai || !aiOn || autoFilled.current) return;
+    autoFilled.current = true;
+    void fillWithAi();
+    // fillWithAi는 매번 새로 만들어지지만 처음 한 번만 부른다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, aiOn]);
+
+  const shownTickets = tickets ?? (aiOn ? (features?.aiTickets ?? null) : null);
+  const noTickets = shownTickets !== null && shownTickets.left <= 0;
 
   if (!book) {
     return (
@@ -127,6 +224,7 @@ export function WordForm({ mode }: WordFormProps) {
     try {
       if (mode === "create") {
         const created = await createWord(book.id, payload);
+        saveLastBook(book.id);
         await applyPhoto(created.id);
         // 새 단어는 목록 맨 끝에 추가되므로(전체/최신순 기준), 그 단어가
         // 실제로 있는 페이지로 이동한다 — 항상 1페이지로 보내지 않는다.
@@ -188,7 +286,60 @@ export function WordForm({ mode }: WordFormProps) {
 
   function setField<K extends keyof WordInput>(key: K, value: WordInput[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    // 손으로 고치기 시작하면 되돌리기는 거둔다 — 고친 걸 덮어쓰지 않게.
+    if (aiFill && key in aiFill.before) setAiFill(null);
   }
+
+  /** 단어(와 예문)를 보내 빈 칸을 채우고 예문을 다듬는다. 티켓 한 장. */
+  async function fillWithAi() {
+    const word = stripInline(form.term).trim();
+    if (filling || !word) {
+      if (!word) setAiError("단어를 먼저 적어 주세요.");
+      return;
+    }
+    setFilling(true);
+    setAiError(undefined);
+    // 보내는 순간 티켓을 찢는다 — 못 채우면 숫자는 그대로 돌아간다.
+    setTears((n) => n + 1);
+    try {
+      const token = await getToken();
+      if (!token) throw new ApiError("다시 로그인해 주세요.", 401);
+      const result = await fillWord(token, {
+        word,
+        meaning: stripInline(form.meaning).trim(),
+        example: stripInline(form.example ?? "").trim(),
+        exampleMeaning: stripInline(form.exampleMeaning ?? "").trim(),
+      });
+      setTickets(result.tickets);
+      // 기다리는 사이 고친 칸이 있을 수 있다 — 지금 값을 보고 고른다.
+      const current = formRef.current;
+      const changes = aiChanges(current, result);
+      const before: AiFill["before"] = {};
+      for (const key of Object.keys(changes) as RichKey[]) {
+        before[key] = current[key] ?? "";
+      }
+      setForm((prev) => ({ ...prev, ...changes }));
+      setAiFill(Object.keys(changes).length ? { before } : null);
+    } catch (reason) {
+      setAiError(
+        reason instanceof Error ? reason.message : "지금은 채우지 못했어요.",
+      );
+    } finally {
+      setFilling(false);
+    }
+  }
+
+  function undoAiFill() {
+    if (!aiFill) return;
+    setForm((prev) => ({ ...prev, ...aiFill.before }));
+    setAiFill(null);
+  }
+
+  const filled = (key: RichKey) =>
+    aiFill !== null && key in aiFill.before ? "ai-filled" : undefined;
+  const ticketsLeft = shownTickets
+    ? Math.max(shownTickets.left - (filling ? 1 : 0), 0)
+    : 0;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-8 py-14 lg:px-12">
@@ -204,7 +355,9 @@ export function WordForm({ mode }: WordFormProps) {
 
       <PageHeader
         title={mode === "create" ? "단어 추가" : "단어 수정"}
-        description={book.title}
+        description={
+          mode === "create" && wordBooks.length > 1 ? undefined : book.title
+        }
       />
 
       <form
@@ -214,57 +367,132 @@ export function WordForm({ mode }: WordFormProps) {
           void handleSubmit();
         }}
       >
+        {mode === "create" && wordBooks.length > 1 ? (
+          <div>
+            <FieldLabel>단어장</FieldLabel>
+            <select
+              value={book.id}
+              onChange={(event) => setTargetId(event.target.value)}
+              aria-label="단어를 넣을 단어장"
+              className="w-full rounded-xl border border-taupe/40 bg-transparent px-3.5 py-2.5 text-sm text-ink outline-none focus:border-ink"
+            >
+              {wordBooks.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
         <RichField
           label="단어"
           value={form.term}
           onChange={(next) => setField("term", next)}
           placeholder="cat"
-          autoFocus
+          autoFocus={!draft}
           error={errors.term}
         />
 
-        <RichField
-          label="의미"
-          value={form.meaning}
-          onChange={(next) => setField("meaning", next)}
-          placeholder="고양이"
-          error={errors.meaning}
-        />
+        {aiOn ? (
+          <div className="-mt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void fillWithAi()}
+                disabled={filling || noTickets}
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink/40 disabled:opacity-40"
+              >
+                <SparkIcon />
+                {filling ? "채우는 중…" : "AI로 채우기"}
+                <span className="inline-flex items-center gap-0.5 text-ink/45">
+                  <TicketIcon className="size-3" />1
+                </span>
+              </button>
+              {shownTickets ? (
+                <span
+                  aria-label={`AI 티켓 ${shownTickets.limit}장 중 ${ticketsLeft}장 남음`}
+                  className="inline-flex items-center gap-1 text-[11px] tabular-nums text-ink/45"
+                >
+                  <TicketIcon tear={tears} />
+                  {ticketsLeft.toLocaleString("ko-KR")} /{" "}
+                  {shownTickets.limit.toLocaleString("ko-KR")}
+                </span>
+              ) : null}
+              {aiFill ? (
+                <button
+                  type="button"
+                  onClick={undoAiFill}
+                  className="ml-auto text-xs text-ink/55 underline decoration-ink/25 underline-offset-2 transition-colors hover:text-ink"
+                >
+                  되돌리기
+                </button>
+              ) : null}
+            </div>
+            {aiError ? (
+              <p role="alert" className="mt-1.5 text-xs text-red-700">
+                {aiError}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-xs text-ink/40">
+                빈 칸은 채우고 예문은 다듬어요.
+              </p>
+            )}
+          </div>
+        ) : null}
 
-        <RichField
-          label="발음"
-          value={form.pronunciation ?? ""}
-          onChange={(next) => setField("pronunciation", next)}
-          placeholder="/kæt/"
-          error={errors.pronunciation}
-        />
+        <div className={filled("meaning")}>
+          <RichField
+            label="의미"
+            value={form.meaning}
+            onChange={(next) => setField("meaning", next)}
+            placeholder="고양이"
+            error={errors.meaning}
+          />
+        </div>
 
-        <RichField
-          label="설명"
-          multiline
-          value={form.description ?? ""}
-          onChange={(next) => setField("description", next)}
-          placeholder="추가 메모"
-          error={errors.description}
-        />
+        <div className={filled("pronunciation")}>
+          <RichField
+            label="발음"
+            value={form.pronunciation ?? ""}
+            onChange={(next) => setField("pronunciation", next)}
+            placeholder="/kæt/"
+            error={errors.pronunciation}
+          />
+        </div>
 
-        <RichField
-          label="예문"
-          multiline
-          value={form.example ?? ""}
-          onChange={(next) => setField("example", next)}
-          placeholder="I have a cat."
-          error={errors.example}
-        />
+        <div className={filled("description")}>
+          <RichField
+            label="설명"
+            multiline
+            value={form.description ?? ""}
+            onChange={(next) => setField("description", next)}
+            placeholder="추가 메모"
+            error={errors.description}
+          />
+        </div>
 
-        <RichField
-          label="예문 뜻"
-          multiline
-          value={form.exampleMeaning ?? ""}
-          onChange={(next) => setField("exampleMeaning", next)}
-          placeholder="나는 고양이가 있다."
-          error={errors.exampleMeaning}
-        />
+        <div className={filled("example")}>
+          <RichField
+            label="예문"
+            multiline
+            value={form.example ?? ""}
+            onChange={(next) => setField("example", next)}
+            placeholder="I have a cat."
+            error={errors.example}
+          />
+        </div>
+
+        <div className={filled("exampleMeaning")}>
+          <RichField
+            label="예문 뜻"
+            multiline
+            value={form.exampleMeaning ?? ""}
+            onChange={(next) => setField("exampleMeaning", next)}
+            placeholder="나는 고양이가 있다."
+            error={errors.exampleMeaning}
+          />
+        </div>
 
         <WordPhotoField
           savedUrl={existing?.photoUrl}
@@ -317,5 +545,23 @@ export function WordForm({ mode }: WordFormProps) {
         </div>
       </form>
     </main>
+  );
+}
+
+/** AI 반짝 아이콘(선 두께 1.8, 24 칸 기준). */
+function SparkIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+      className="size-3.5"
+    >
+      <path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5Z" />
+      <path d="M18.5 15.5c.25 1.6 1 2.35 2.5 2.5-1.5.25-2.25 1-2.5 2.5-.25-1.5-1-2.25-2.5-2.5 1.5-.15 2.25-.9 2.5-2.5Z" />
+    </svg>
   );
 }

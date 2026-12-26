@@ -6,6 +6,8 @@
 //     {"type":"done","tickets":{...}}  끝 — 티켓 한 장을 썼다
 //     {"type":"refusal"|"error","message":"..."}  끝 — 티켓은 그대로
 //   Pro가 아니거나 티켓이 없거나 너무 빨리 물으면 처음부터 403 · 429로 막는다(detail에 안내 문구).
+// - 채우기: POST /v1/ai/fill { word, meaning, example, example_meaning } — 단어장에 추가 폼의 'AI로 채우기'.
+//     { reading, meaning, explanation, example, example_meaning, tickets } 한 번에 온다. 채웠을 때만 티켓 한 장.
 //
 // Pro인지 · 티켓이 남았는지는 서버가 정한다. 여기서는 화면을 여닫을 값만 받아 온다.
 // 바깥(fetch · 로그인)은 받아서 쓴다 — 가짜로 바꿔 시험할 수 있게.
@@ -13,6 +15,7 @@
 const LOGIN_AGAIN = "로그인이 끝났어요. 다시 로그인해 주세요.";
 const BROKEN = "답이 중간에 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.";
 const OFFLINE = "연결이 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.";
+const FILL_OFFLINE = "연결이 끊겨서 채우지 못했어요. 티켓은 그대로예요.";
 
 const LOCKED = { aiChat: false, tickets: null };
 
@@ -104,7 +107,56 @@ function createAi({ apiBase, auth, fetchImpl = fetch }) {
     }
   }
 
-  return { status, ask };
+  /**
+   * 단어 카드 칸을 AI로 받는다. { type: "done", fields: { reading, meaning, explanation, example,
+   * exampleMeaning }, tickets } · { type: "error", message }. 던지지 않는다.
+   */
+  async function fill(input) {
+    let response;
+    try {
+      const token = await auth.getIdToken();
+      if (!token) return { type: "error", message: LOGIN_AGAIN };
+      response = await fetchImpl(`${apiBase}/v1/ai/fill`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          word: input.word,
+          meaning: input.meaning,
+          example: input.example,
+          example_meaning: input.exampleMeaning,
+        }),
+      });
+    } catch {
+      return { type: "error", message: FILL_OFFLINE };
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const message =
+        typeof data?.detail === "string"
+          ? data.detail
+          : response.status === 422
+            ? "단어 · 예문이 너무 길어요. 단어는 100자, 예문은 500자까지예요."
+            : `서버 오류 (${response.status})`;
+      return { type: "error", message, status: response.status };
+    }
+    const text = (key) => (typeof data?.[key] === "string" ? data[key] : "");
+    return {
+      type: "done",
+      fields: {
+        reading: text("reading"),
+        meaning: text("meaning"),
+        explanation: text("explanation"),
+        example: text("example"),
+        exampleMeaning: text("example_meaning"),
+      },
+      tickets: toTickets(data?.tickets),
+    };
+  }
+
+  return { status, ask, fill };
 }
 
 /** 사건 하나 — 끝 사건이면 그 모양, 글자면 onText를 부르고 null. */

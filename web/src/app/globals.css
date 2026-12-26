@@ -1637,3 +1637,48 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
     animation: none !important;
   }
 }
+
+/* ── AI 티켓 찢기 (components/ticket-icon.tsx) ───────────────────────
+   티켓을 쓸 때마다 절취선(x 14.5)에서 오른쪽 조각을 잡아당겼다가 찢어 떨어뜨리고,
+   잠깐 뒤 새 티켓처럼 다시 붙인다. 맥 앱 style.css의 tk-tear와 같은 움직임. */
+.tk .tk-stub {
+  transform-box: view-box;
+  transform-origin: 14.5px 17.5px;
+}
+.tk[data-tear] .tk-stub {
+  animation: tk-tear 0.9s ease-in both;
+}
+@keyframes tk-tear {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  18% {
+    transform: rotate(-10deg);
+  }
+  62% {
+    transform: translate(3px, 10px) rotate(42deg);
+    opacity: 0;
+  }
+  63% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk .tk-stub {
+    animation: none !important;
+  }
+}
+
+/* AI로 채우기가 바꾼 칸 — 옅은 바탕으로 알아보게 한다(word-form.tsx). */
+.ai-filled {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-ink) 4%, transparent);
+  transition: background 0.3s, box-shadow 0.3s;
+}

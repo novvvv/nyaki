@@ -12,6 +12,7 @@ import { countBlanks } from "@/lib/cloze";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
 import { newId } from "@/lib/utils";
+import { peekWordDraft } from "@/lib/word-draft";
 
 /**
  * 외울 거리 하나 추가.
@@ -45,7 +46,10 @@ function saveKind(kind: Kind) {
 export default function NewItemPage() {
   // 초기값으로 읽는다 — 이펙트에서 setState하면 렌더가 두 번 돌고,
   // 그 사이 "단어"가 잠깐 켜진 채로 보인다.
-  const [kind, setKind] = useState<Kind>(loadKind);
+  // 냐키 채팅에서 끌어 온 단어가 있으면 단어 폼으로 연다.
+  const [kind, setKind] = useState<Kind>(() =>
+    peekWordDraft() ? "word" : loadKind(),
+  );
 
   return (
     <>

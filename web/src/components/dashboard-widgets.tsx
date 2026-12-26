@@ -43,7 +43,6 @@ import { useAuth } from "@/components/auth-provider";
 import {
   MEMORY_SPANS,
   MemoryCurve,
-  TodayBand,
   longCount,
   spreadLabels,
   type MemoryPoint,
@@ -443,7 +442,7 @@ export function CurveColumn({
   onSpan?: (span: MemorySpan) => void;
 }) {
   const text = useWidgetText();
-  const { days, todayColor } = useChartPrefs();
+  const { days } = useChartPrefs();
   const spans = curve && series === "long" ? availableSpans(curve) : [];
   // 고른 기준을 이 서버가 안 보내면(예전 서버) 보내는 기준으로 그린다.
   const span = spans.includes(chosenSpan) ? chosenSpan : (spans.at(-1) ?? 30);
@@ -483,12 +482,7 @@ export function CurveColumn({
       ) : null}
       <div className="mt-4 pl-7">
         {points ? (
-          <MemoryCurve
-            points={points}
-            series={series}
-            span={span}
-            todayColor={todayColor}
-          />
+          <MemoryCurve points={points} series={series} span={span} />
         ) : (
           <p className="flex h-40 items-center text-ink/45">불러오는 중…</p>
         )}
@@ -524,7 +518,7 @@ function shortDate(date: string): string {
  */
 /** 그래프 끝 이름표의 작은 영문 — 칸 제목(REVIEWED · MASTERY)과 같은 대문자 자간. */
 const MARK_LABEL =
-  "font-display text-[10px] font-medium uppercase tracking-[0.18em] text-ink/50";
+  "font-display text-[10px] font-medium uppercase tracking-[0.18em]";
 
 function DayBars({
   days,
@@ -540,7 +534,7 @@ function DayBars({
   /** 하나도 없을 때 */
   empty: string;
 }) {
-  const { style, todayColor, showPeak } = useChartPrefs();
+  const { style, showPeak, maxColor } = useChartPrefs();
   const [hover, setHover] = useState<number | null>(null);
   const line = style === "line";
   const n = days.length;
@@ -605,19 +599,19 @@ function DayBars({
           </div>
         ))}
 
-        {/* 오늘 칸 — 막대는 칸 가운데, 꺾은선은 맨 끝 점에 옅은 띠 */}
-        <TodayBand
-          center={x(n - 1)}
-          width={line ? 100 / Math.max(1, n - 1) : band}
-          color={todayColor}
-        />
-
-        {/* 가장 많았던 날 — 그 높이에서 오른쪽 이름표까지 옅은 점선 */}
+        {/* 가장 많았던 날 — 그 높이에서 오른쪽 이름표까지 점선. 고른 MAX 색이 있으면 그 색. */}
         {peakMark ? (
           <span
             aria-hidden
-            className="absolute right-0 border-t border-dashed border-ink/25"
-            style={{ left: `${x(peak)}%`, top: `${y(days[peak]!.count)}%` }}
+            className={cn(
+              "absolute right-0 border-t border-dashed",
+              maxColor ? "opacity-60" : "border-ink/25",
+            )}
+            style={{
+              left: `${x(peak)}%`,
+              top: `${y(days[peak]!.count)}%`,
+              borderColor: maxColor ?? undefined,
+            }}
           />
         ) : null}
 
@@ -654,7 +648,7 @@ function DayBars({
                     : i === hover
                       ? "bg-ink"
                       : peakMark && i === peak
-                        ? "bg-ink/55"
+                        ? !maxColor && "bg-ink/55"
                         : "bg-ink/25",
                 )}
                 style={{
@@ -662,18 +656,29 @@ function DayBars({
                   width: `${band * 0.6}%`,
                   height: `${height(day.count)}%`,
                   minHeight: 2,
+                  backgroundColor:
+                    peakMark && i === peak && i !== hover && maxColor
+                      ? maxColor
+                      : undefined,
                 }}
               />
             );
           })
         )}
 
-        {/* 꺾은선의 점 — 가장 많았던 날(작게), 선 끝(먹색). 오늘은 뒤의 띠가 짚는다. */}
+        {/* 꺾은선의 점 — 가장 많았던 날(MAX 색), 선 끝(먹색) */}
         {line && peakMark ? (
           <span
             aria-hidden
-            className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink/50"
-            style={{ left: `${x(peak)}%`, top: `${y(days[peak]!.count)}%` }}
+            className={cn(
+              "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
+              maxColor ? "size-2" : "size-1.5 bg-ink/50",
+            )}
+            style={{
+              left: `${x(peak)}%`,
+              top: `${y(days[peak]!.count)}%`,
+              backgroundColor: maxColor ?? undefined,
+            }}
           />
         ) : null}
         {line ? (
@@ -690,17 +695,25 @@ function DayBars({
           className="absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs text-ink"
           style={{ top: `${todayLabelY}%` }}
         >
-          <span className={MARK_LABEL}>Today</span>{" "}
+          <span className={cn(MARK_LABEL, "text-ink/50")}>Today</span>{" "}
           <b className="font-semibold tabular-nums">{last.count}</b>
           {peakTodayMark ? (
-            <span className={cn(MARK_LABEL, "ml-1.5 text-ink/40")}>Max</span>
+            <span
+              className={cn(MARK_LABEL, "ml-1.5", !maxColor && "text-ink/40")}
+              style={{ color: maxColor ?? undefined }}
+            >
+              Max
+            </span>
           ) : null}
         </span>
         {peakMark ? (
           <span
             aria-hidden
-            className="absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs text-ink/55"
-            style={{ top: `${peakLabelY}%` }}
+            className={cn(
+              "absolute left-full ml-3 -translate-y-1/2 whitespace-nowrap text-xs",
+              !maxColor && "text-ink/55",
+            )}
+            style={{ top: `${peakLabelY}%`, color: maxColor ?? undefined }}
           >
             <span className={MARK_LABEL}>Max</span>{" "}
             <b className="font-semibold tabular-nums">{days[peak]!.count}</b>
@@ -858,7 +871,6 @@ export function WeekColumn({
   week: WeekDay[];
 }) {
   const text = useWidgetText();
-  const { todayColor } = useChartPrefs();
   const studied = week.filter((day) => day.reviews > 0).length;
   const most = Math.max(1, ...week.map((day) => day.reviews));
   return (
@@ -873,23 +885,8 @@ export function WeekColumn({
         {week.map((day) => (
           <li
             key={day.date}
-            className="relative isolate grid grid-cols-[1.25rem_1.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 tabular-nums"
+            className="grid grid-cols-[1.25rem_1.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 tabular-nums"
           >
-            {/* 오늘 줄 — 그래프의 오늘 칸과 같은 옅은 띠 */}
-            {day.isToday ? (
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute -inset-x-2 -inset-y-0.5 -z-10",
-                  !todayColor && "bg-ink/[0.07]",
-                )}
-                style={
-                  todayColor
-                    ? { backgroundColor: todayColor, opacity: 0.22 }
-                    : undefined
-                }
-              />
-            ) : null}
             <span className={day.isToday ? "text-ink" : "text-ink/50"}>
               {day.weekday}
             </span>

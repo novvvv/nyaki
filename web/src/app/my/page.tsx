@@ -276,11 +276,12 @@ const PEAK_OPTIONS = [
 ] as const;
 
 /**
- * 오늘 강조색 — 색상표에서 아무 색이나. 고른 적 없으면 먹색(테마를 따라 다크에선 밝게).
- * 색상표 입력은 보이지 않게 덮어 두고, 보이는 건 지금 색 동그라미와 이름이다.
+ * MAX 색 — 가장 많았던 날의 점 · 막대 · 점선 · 이름표 색. 색상표에서 아무 색이나.
+ * 고른 적 없으면 먹색(테마를 따라 다크에선 밝게). 색상표 입력은 보이지 않게 덮어 두고,
+ * 보이는 건 지금 색 동그라미와 이름이다.
  */
-function TodayColorPicker() {
-  const { todayColor } = useChartPrefs();
+function MaxColorPicker() {
+  const { maxColor } = useChartPrefs();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label className="ui-btn-subtle relative inline-flex cursor-pointer items-center gap-2 rounded-full border border-ink/15 px-3.5 py-1.5 text-xs text-ink/70 transition hover:border-ink/40 hover:text-ink focus-within:border-ink">
@@ -288,25 +289,23 @@ function TodayColorPicker() {
           aria-hidden
           className={cn(
             "size-3.5 rounded-full border border-ink/20",
-            !todayColor && "bg-ink",
+            !maxColor && "bg-ink",
           )}
-          style={{ backgroundColor: todayColor ?? undefined }}
+          style={{ backgroundColor: maxColor ?? undefined }}
         />
-        {todayColor ? todayColor.toUpperCase() : "먹색 (기본)"}
+        {maxColor ? maxColor.toUpperCase() : "먹색 (기본)"}
         <input
           type="color"
-          aria-label="오늘 강조색 고르기"
-          value={todayColor ?? "#1d1c1a"}
-          onChange={(event) =>
-            setChartPrefs({ todayColor: event.target.value })
-          }
+          aria-label="MAX 색 고르기"
+          value={maxColor ?? "#1d1c1a"}
+          onChange={(event) => setChartPrefs({ maxColor: event.target.value })}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </label>
-      {todayColor ? (
+      {maxColor ? (
         <SubtleButton
           className="px-3.5 py-1.5 text-xs"
-          onClick={() => setChartPrefs({ todayColor: null })}
+          onClick={() => setChartPrefs({ maxColor: null })}
         >
           먹색으로
         </SubtleButton>
@@ -340,18 +339,21 @@ function ChartSettings() {
           onChange={(days) => setChartPrefs({ days })}
         />
       </Field>
-      <Field title="오늘 강조색" hint="그래프의 오늘 칸에 옅게 깔리는 색이에요">
-        <TodayColorPicker />
-      </Field>
       <Field
         title="가장 많았던 날"
-        hint="기간 안에서 가장 많았던 날을 옅은 점선과 ‘MAX’ 이름표로 보여 줘요"
+        hint="기간 안에서 가장 많았던 날을 점선과 ‘MAX’ 이름표로 보여 줘요"
       >
         <Choices
           options={PEAK_OPTIONS}
           value={prefs.showPeak ? "on" : "off"}
           onChange={(value) => setChartPrefs({ showPeak: value === "on" })}
         />
+      </Field>
+      <Field
+        title="MAX 색"
+        hint="가장 많았던 날의 점 · 점선 · 이름표 색이에요. 위에서 ‘표시’를 켜야 보여요"
+      >
+        <MaxColorPicker />
       </Field>
     </>
   );

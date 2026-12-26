@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 
 /**
- * 대시보드 그래프 설정 — 모양(막대 · 꺾은선) · 기간 · 오늘 강조색 · 가장 많았던 날 표시.
+ * 대시보드 그래프 설정 — 모양(막대 · 꺾은선) · 기간 · 가장 많았던 날 표시 · 그 색(MAX 색).
  * 서버가 아니라 이 브라우저에만 남고, 마이페이지에서 바꾸면 바로 대시보드에 보인다.
  */
 
@@ -17,17 +17,20 @@ export type ChartPeriod = (typeof CHART_PERIODS)[number];
 export interface ChartPrefs {
   style: ChartStyle;
   days: ChartPeriod;
-  /** 오늘 막대 · 점의 색("#rrggbb"). null이면 먹색(테마를 따라 다크에선 밝게). */
-  todayColor: string | null;
-  /** 기간 안에서 가장 많았던 날을 점선과 이름표로 */
+  /** 기간 안에서 가장 많았던 날을 점선과 MAX 이름표로 */
   showPeak: boolean;
+  /**
+   * 가장 많았던 날(점 · 막대 · 점선 · MAX 이름표)의 색("#rrggbb"). null이면 먹색.
+   * 오늘은 색을 쓰지 않는다 — 먹색 점과 TODAY 이름표만.
+   */
+  maxColor: string | null;
 }
 
 export const DEFAULT_CHART_PREFS: ChartPrefs = {
   style: "bar",
   days: 30,
-  todayColor: null,
   showPeak: false,
+  maxColor: null,
 };
 
 /** 기간 이름 — 머리글("최근 2주")과 짧은 꼴("2주") */
@@ -46,6 +49,12 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 /** 저장이 막힌 브라우저 — 이 화면에서만 바뀌게 들고 있는다. */
 let fallback: string | null = null;
+
+function hexOrNull(value: unknown): string | null {
+  return typeof value === "string" && HEX.test(value)
+    ? value.toLowerCase()
+    : null;
+}
 
 /** 남긴 값 → 설정. 모르는 값 · 깨진 값은 그 칸만 처음 값으로 둔다. */
 export function parseChartPrefs(raw: string | null): ChartPrefs {
@@ -66,11 +75,9 @@ export function parseChartPrefs(raw: string | null): ChartPrefs {
     days:
       CHART_PERIODS.find((days) => days === saved.days) ??
       DEFAULT_CHART_PREFS.days,
-    todayColor:
-      typeof saved.todayColor === "string" && HEX.test(saved.todayColor)
-        ? saved.todayColor.toLowerCase()
-        : null,
     showPeak: saved.showPeak === true,
+    // 예전 이름(todayColor)으로 남긴 색도 그대로 이어 쓴다.
+    maxColor: hexOrNull(saved.maxColor ?? saved.todayColor),
   };
 }
 

@@ -18,7 +18,7 @@ describe("parseChartPrefs", () => {
     const raw = JSON.stringify({
       style: "pie",
       days: 7,
-      todayColor: "red",
+      maxColor: "red",
       showPeak: "yes",
     });
     expect(parseChartPrefs(raw)).toEqual(DEFAULT_CHART_PREFS);
@@ -28,15 +28,21 @@ describe("parseChartPrefs", () => {
     const raw = JSON.stringify({
       style: "line",
       days: 90,
-      todayColor: "#FF8899",
+      maxColor: "#FF8899",
       showPeak: true,
     });
     expect(parseChartPrefs(raw)).toEqual({
       style: "line",
       days: 90,
-      todayColor: "#ff8899",
       showPeak: true,
+      maxColor: "#ff8899",
     });
+  });
+
+  it("예전 이름(todayColor)으로 남긴 색은 MAX 색으로 이어 쓴다", () => {
+    expect(
+      parseChartPrefs(JSON.stringify({ todayColor: "#C77DCC" })).maxColor,
+    ).toBe("#c77dcc");
   });
 });
 
@@ -52,6 +58,19 @@ describe("setChartPrefs", () => {
       window.localStorage.getItem("nyaki.dashboard.chart"),
     );
     expect(saved).toEqual({ ...DEFAULT_CHART_PREFS, style: "line", days: 14 });
+  });
+
+  it("다시 남길 때 예전 이름(todayColor)은 maxColor로 바뀐다", () => {
+    window.localStorage.setItem(
+      "nyaki.dashboard.chart",
+      JSON.stringify({ todayColor: "#c77dcc" }),
+    );
+    setChartPrefs({ showPeak: true });
+    const raw = JSON.parse(
+      window.localStorage.getItem("nyaki.dashboard.chart") ?? "{}",
+    );
+    expect(raw.maxColor).toBe("#c77dcc");
+    expect(raw.todayColor).toBeUndefined();
   });
 });
 

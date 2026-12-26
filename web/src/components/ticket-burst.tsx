@@ -5,15 +5,17 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /*
- * AI 티켓을 쓸 때의 움직임 — 누른 단추 위로 큰 티켓이 톡 튀어나와 흔들리다가 절취선에서 찢어진다.
+ * AI 티켓을 쓸 때의 움직임 — 채팅 창(또는 화면) 가운데에 큰 티켓이 톡 튀어나와 흔들리다가
+ * 절취선에서 찢어진다.
  * 오른쪽 조각은 돌며 떨어지고, 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다.
  * 맥 앱(desktop/renderer/renderer.js ticketBurst · rollNumber)과 같은 모양 · 같은 시간이다.
  * 움직임 줄이기를 켰으면 티켓은 띄우지 않고 숫자만 바뀐다(globals.css).
  */
 
 const LAND_MS = 900;
-const WIDTH = 100;
-const HEIGHT = 52;
+// 화면에 그리는 크기 — 그림(100 × 52)의 두 배.
+const WIDTH = 200;
+const HEIGHT = 104;
 // 100 × 52 티켓을 x 70 절취선에서 지그재그로 가른 두 조각.
 const LEFT =
   "M10 2H65A5 5 0 0 0 70 7L68 10.5 72 14 68 17.5 72 21 68 24.5 72 28 68 31.5 72 35 68 38.5 72 42 70 45A5 5 0 0 0 65 50H10A8 8 0 0 1 2 42V10A8 8 0 0 1 10 2Z";
@@ -29,19 +31,29 @@ function reducedMotion() {
   );
 }
 
-/** anchor(누른 단추) 위에서 티켓 한 장을 찢어 target(남은 장수 숫자)으로 보낸다. */
+/**
+ * area(채팅 창) 가운데에서 티켓 한 장을 찢어 target(남은 장수 숫자)으로 보낸다.
+ * area가 없으면 브라우저 화면 가운데에서.
+ */
 export function burstTicket(
-  anchor: HTMLElement | null,
+  area: HTMLElement | null,
   target: HTMLElement | null,
 ) {
-  if (!anchor || reducedMotion()) return;
-  const from = anchor.getBoundingClientRect();
-  if (!from.width) return;
+  if (reducedMotion()) return;
+  const root = document.documentElement;
+  const box = area
+    ? area.getBoundingClientRect()
+    : new DOMRect(0, 0, root.clientWidth, root.clientHeight);
+  // 그려지지 않은 곳(숨은 창 · 테스트의 jsdom)에서는 띄우지 않는다.
+  if (!box.width || !box.height) return;
   const left = Math.min(
-    Math.max(from.left + from.width / 2 - WIDTH / 2, 6),
+    Math.max(box.left + box.width / 2 - WIDTH / 2, 6),
     window.innerWidth - WIDTH - 6,
   );
-  const top = Math.max(from.top - HEIGHT - 10, 6);
+  const top = Math.min(
+    Math.max(box.top + box.height / 2 - HEIGHT / 2, 6),
+    window.innerHeight - HEIGHT - 6,
+  );
   const burst = document.createElement("div");
   burst.className = "tk-burst";
   burst.setAttribute("aria-hidden", "true");
@@ -61,10 +73,10 @@ export function burstTicket(
   }
   burst.innerHTML =
     `<div class="tkb-body">` +
-    `<svg class="tkb-left" viewBox="0 0 ${WIDTH} ${HEIGHT}"><path d="${LEFT}" />` +
+    `<svg class="tkb-left" viewBox="0 0 100 52"><path d="${LEFT}" />` +
     `<path class="tkb-cut" d="M70 10V42" /><text class="tkb-big" x="36" y="29">AI</text>` +
     `<text class="tkb-small" x="36" y="40">TICKET</text></svg>` +
-    `<svg class="tkb-right" viewBox="0 0 ${WIDTH} ${HEIGHT}"><path d="${RIGHT}" />` +
+    `<svg class="tkb-right" viewBox="0 0 100 52"><path d="${RIGHT}" />` +
     `<text class="tkb-num" x="84.5" y="32">1</text></svg></div>`;
   document.body.append(burst);
   landsAt = performance.now() + LAND_MS;

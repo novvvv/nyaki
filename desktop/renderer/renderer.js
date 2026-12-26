@@ -865,7 +865,7 @@ function ticketIcon(className = "ticket-icon") {
 }
 
 // ── 티켓 쓰기 움직임 ─────────────────────────────────────────
-// 누른 단추 위로 큰 티켓이 톡 튀어나와 흔들리다가 절취선에서 찢어진다. 오른쪽 조각은 돌며 떨어지고,
+// 냐키 창(채팅 · 단어장에 추가 폼) 가운데에 큰 티켓이 톡 튀어나와 흔들리다가 절취선에서 찢어진다. 오른쪽 조각은 돌며 떨어지고,
 // 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다(웹 ticket-burst.tsx와 같다).
 // 움직임 줄이기를 켰으면 티켓은 띄우지 않고 숫자만 바뀐다.
 
@@ -873,21 +873,22 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** 큰 티켓의 왼쪽 조각이 숫자에 닿는 때(performance.now) — 그때 숫자를 굴린다. */
 let burstLandsAt = 0;
 const BURST_LAND_MS = 900;
-const BURST_W = 100;
-const BURST_H = 52;
+// 화면에 그리는 크기 — 그림(100 × 52)의 두 배.
+const BURST_W = 200;
+const BURST_H = 104;
 // 100 × 52 티켓을 x 70 절취선에서 지그재그로 가른 두 조각.
 const BURST_LEFT =
   "M10 2H65A5 5 0 0 0 70 7L68 10.5 72 14 68 17.5 72 21 68 24.5 72 28 68 31.5 72 35 68 38.5 72 42 70 45A5 5 0 0 0 65 50H10A8 8 0 0 1 2 42V10A8 8 0 0 1 10 2Z";
 const BURST_RIGHT =
   "M75 2H90A8 8 0 0 1 98 10V42A8 8 0 0 1 90 50H75A5 5 0 0 0 70 45L72 42 68 38.5 72 35 68 31.5 72 28 68 24.5 72 21 68 17.5 72 14 68 10.5 70 7A5 5 0 0 0 75 2Z";
 
-/** anchor(누른 단추) 위에서 티켓 한 장을 찢어 target(남은 장수 숫자)으로 보낸다. */
-function ticketBurst(anchor, target) {
-  if (reduceMotion.matches || !anchor) return;
-  const from = anchor.getBoundingClientRect();
-  if (!from.width) return;
-  const left = Math.min(Math.max(from.left + from.width / 2 - BURST_W / 2, 6), window.innerWidth - BURST_W - 6);
-  const top = Math.max(from.top - BURST_H - 10, 6);
+/** area(채팅 · 폼) 가운데에서 티켓 한 장을 찢어 target(남은 장수 숫자)으로 보낸다. */
+function ticketBurst(area, target) {
+  if (reduceMotion.matches || !area) return;
+  const box = area.getBoundingClientRect();
+  if (!box.width) return;
+  const left = Math.min(Math.max(box.left + box.width / 2 - BURST_W / 2, 6), window.innerWidth - BURST_W - 6);
+  const top = Math.min(Math.max(box.top + box.height / 2 - BURST_H / 2, 6), window.innerHeight - BURST_H - 6);
   const burst = document.createElement("div");
   burst.className = "tk-burst";
   burst.setAttribute("aria-hidden", "true");
@@ -901,10 +902,10 @@ function ticketBurst(anchor, target) {
   }
   burst.innerHTML =
     `<div class="tkb-body">` +
-    `<svg class="tkb-left" viewBox="0 0 ${BURST_W} ${BURST_H}"><path d="${BURST_LEFT}" />` +
+    `<svg class="tkb-left" viewBox="0 0 100 52"><path d="${BURST_LEFT}" />` +
     `<path class="tkb-cut" d="M70 10V42" /><text class="tkb-big" x="36" y="29">AI</text>` +
     `<text class="tkb-small" x="36" y="40">TICKET</text></svg>` +
-    `<svg class="tkb-right" viewBox="0 0 ${BURST_W} ${BURST_H}"><path d="${BURST_RIGHT}" />` +
+    `<svg class="tkb-right" viewBox="0 0 100 52"><path d="${BURST_RIGHT}" />` +
     `<text class="tkb-num" x="84.5" y="32">1</text></svg></div>`;
   document.body.append(burst);
   burstLandsAt = performance.now() + BURST_LAND_MS;
@@ -978,10 +979,12 @@ function renderComposer() {
   }
 }
 
-/** 입력칸은 쓴 만큼 늘어난다(네 줄쯤까지). */
+/** 입력칸은 쓴 만큼 늘어난다(네 줄쯤까지). 스크롤바는 그보다 길 때만 — 줄 높이가 소수(19.5px)라
+ *  늘 1px쯤 모자라서, '스크롤 막대 항상 보기'인 맥에서는 한 줄에도 스크롤바가 생겼다. */
 function growInput() {
   chatInput.style.height = "auto";
   chatInput.style.height = `${Math.min(chatInput.scrollHeight, 92)}px`;
+  chatInput.style.overflowY = chatInput.scrollHeight > 92 ? "auto" : "hidden";
 }
 
 /** 읽은 줄의 "물어보기" — 원문 · 번역을 입력칸에 붙이고 질문을 기다린다. */
@@ -1033,7 +1036,7 @@ async function sendQuestion() {
   chatInput.value = "";
   growInput();
   askContext = null;
-  ticketBurst(chatSend, chatPlan.querySelector(".ticket-left"));
+  ticketBurst(chat, chatPlan.querySelector(".ticket-left"));
   askingId = entry.id;
   setMood("fighting");
   addEntry(entry);
@@ -2051,7 +2054,7 @@ async function fillWithAi(state) {
     renderWordForm();
     return;
   }
-  ticketBurst(saveSheet.querySelector(".form-ai-run"), saveSheet.querySelector(".form-ai-tickets .ticket-left"));
+  ticketBurst(saveSheet, saveSheet.querySelector(".form-ai-tickets .ticket-left"));
   state.ai = { ...state.ai, filling: true, error: null };
   renderWordForm();
   const result = await window.nyaki

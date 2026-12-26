@@ -512,8 +512,7 @@ export function NyakiChat() {
   const logRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // 티켓을 쓸 때 큰 티켓이 보내기 단추에서 튀어나와 머리말 숫자로 날아간다.
-  const sendRef = useRef<HTMLButtonElement>(null);
+  // 티켓을 쓸 때 큰 티켓이 채팅 창 가운데에서 찢어져 머리말 숫자로 날아간다.
   const ticketCountRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
   const titleId = useId();
@@ -534,6 +533,9 @@ export function NyakiChat() {
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 120)}px`;
+    // 스크롤바는 다 못 보일 때만 — 줄 높이가 소수라 칸이 늘 1px쯤 모자라서,
+    // '스크롤 막대 항상 보기'인 맥에서는 한 줄에도 스크롤바가 생겼다.
+    box.style.overflowY = box.scrollHeight > 120 ? "auto" : "hidden";
   }, [draft]);
 
   // 새 말이 붙으면 맨 아래로.
@@ -692,7 +694,7 @@ export function NyakiChat() {
       { id: answerId, from: "ai", question, text: "", status: "waiting" },
     ]);
     setDraft("");
-    burstTicket(sendRef.current, ticketCountRef.current);
+    burstTicket(panelRef.current, ticketCountRef.current);
     setSending(true);
     const controller = new AbortController();
     askAbort.current = controller;
@@ -1045,10 +1047,9 @@ export function NyakiChat() {
                     event.preventDefault();
                     void send();
                   }}
-                  className="max-h-[120px] min-w-0 flex-1 resize-none self-center bg-transparent py-1 text-[14px] leading-snug text-ink outline-none placeholder:text-ink/40 disabled:cursor-not-allowed"
+                  className="max-h-[120px] min-w-0 flex-1 resize-none self-center overflow-y-hidden bg-transparent py-1 text-[14px] leading-snug text-ink outline-none placeholder:text-ink/40 disabled:cursor-not-allowed"
                 />
                 <button
-                  ref={sendRef}
                   type="submit"
                   disabled={
                     outOfTickets || sending || typing || draft.trim() === ""

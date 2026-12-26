@@ -148,8 +148,8 @@ export function WordForm({ mode }: WordFormProps) {
   const [aiError, setAiError] = useState<string>();
   const [tickets, setTickets] = useState<AiTickets | null>(null);
   const autoFilled = useRef(false);
-  // 티켓을 쓸 때 큰 티켓이 AI로 채우기 단추에서 튀어나와 남은 장수로 날아간다.
-  const aiButtonRef = useRef<HTMLButtonElement>(null);
+  // 티켓을 쓸 때 큰 티켓이 화면 가운데에서 찢어져 남은 장수로 날아간다 — 채팅에서
+  // 'AI로 채우기'로 열어 단추가 그려지기 전에 채울 때도.
   const ticketCountRef = useRef<HTMLSpanElement>(null);
   const formRef = useRef(form);
   formRef.current = form;
@@ -303,7 +303,7 @@ export function WordForm({ mode }: WordFormProps) {
     setFilling(true);
     setAiError(undefined);
     // 보내는 순간 티켓을 찢는다 — 못 채우면 숫자는 그대로 돌아간다.
-    burstTicket(aiButtonRef.current, ticketCountRef.current);
+    burstTicket(null, ticketCountRef.current);
     try {
       const token = await getToken();
       if (!token) throw new ApiError("다시 로그인해 주세요.", 401);
@@ -401,7 +401,6 @@ export function WordForm({ mode }: WordFormProps) {
           <div className="-mt-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
-                ref={aiButtonRef}
                 type="button"
                 onClick={() => void fillWithAi()}
                 disabled={filling || noTickets}

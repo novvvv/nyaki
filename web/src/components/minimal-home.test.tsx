@@ -87,12 +87,12 @@ describe("MinimalHomeView — 그래프 설정", () => {
     window.localStorage.clear();
   });
 
-  it("처음은 가장 많았던 날을 안 보이고, 켜면 ‘최고’ 이름표가 붙는다", () => {
+  it("처음은 가장 많았던 날을 안 보이고, 켜면 ‘MAX’ 이름표가 붙는다", () => {
     const { unmount } = render(
       <MinimalHomeView due={0} curve={[]} added={addedDays()} />,
     );
     const section = screen.getByRole("region", { name: "New words" });
-    expect(within(section).queryByText("최고")).toBeNull();
+    expect(within(section).queryByText("Max")).toBeNull();
     unmount();
 
     window.localStorage.setItem(
@@ -101,7 +101,9 @@ describe("MinimalHomeView — 그래프 설정", () => {
     );
     render(<MinimalHomeView due={0} curve={[]} added={addedDays()} />);
     const again = screen.getByRole("region", { name: "New words" });
-    expect(within(again).getByText("최고").textContent).toBe("최고 9");
+    expect(within(again).getByText("Max").parentElement?.textContent).toBe(
+      "Max 9",
+    );
     expect(within(again).getByText("최근 2주")).toBeTruthy();
   });
 });

@@ -340,15 +340,12 @@ function ChartSettings() {
           onChange={(days) => setChartPrefs({ days })}
         />
       </Field>
-      <Field
-        title="오늘 강조색"
-        hint="오늘 막대와 곡선의 오늘 점을 칠할 색이에요"
-      >
+      <Field title="오늘 강조색" hint="그래프의 오늘 칸에 옅게 깔리는 색이에요">
         <TodayColorPicker />
       </Field>
       <Field
         title="가장 많았던 날"
-        hint="기간 안에서 가장 많았던 날을 점선과 ‘최고’ 이름표로 보여 줘요"
+        hint="기간 안에서 가장 많았던 날을 옅은 점선과 ‘MAX’ 이름표로 보여 줘요"
       >
         <Choices
           options={PEAK_OPTIONS}

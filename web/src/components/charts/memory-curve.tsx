@@ -17,6 +17,34 @@ export interface MemoryPoint {
   spans?: Record<string, number>;
 }
 
+/**
+ * 오늘 칸에 세로로 깔리는 옅은 띠 — 고른 강조색(마이페이지 → 대시보드 그래프)이 있으면
+ * 그 색을 옅게, 없으면 먹색을 옅게. 점이나 막대를 칠하지 않고 배경으로만 오늘을 짚는다.
+ * center · width는 그래프 폭의 %. 칸이 너무 좁거나 넓어도 10~18px 안에서 그린다.
+ */
+export function TodayBand({
+  center,
+  width,
+  color,
+}: {
+  center: number;
+  width: number;
+  color: string | null;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={`pointer-events-none absolute inset-y-0 -translate-x-1/2 ${color ? "" : "bg-ink/[0.07]"}`}
+      style={{
+        left: `${center}%`,
+        width: `clamp(10px, ${width}%, 18px)`,
+        backgroundColor: color ?? undefined,
+        opacity: color ? 0.22 : undefined,
+      }}
+    />
+  );
+}
+
 /** 장기 기억으로 셀 기준 — 다음 복습까지 이만큼(일) 이상 남은 외운 카드. */
 export const MEMORY_SPANS = [5, 14, 30] as const;
 export type MemorySpan = (typeof MEMORY_SPANS)[number];
@@ -77,7 +105,7 @@ export function MemoryCurve({
   series?: MemorySeries;
   /** 장기 기억(series="long")의 기준 — 다음 복습까지 며칠 이상 남은 카드를 셀지. */
   span?: MemorySpan;
-  /** 오늘 점의 색(마이페이지 → 대시보드 그래프). null이면 먹색. */
+  /** 오늘 띠의 색(마이페이지 → 대시보드 그래프). null이면 옅은 먹색. */
   todayColor?: string | null;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -135,6 +163,8 @@ export function MemoryCurve({
           </div>
         ))}
 
+        <TodayBand center={100} width={100 / (n - 1)} color={todayColor} />
+
         <svg
           aria-hidden
           viewBox="0 0 100 100"
@@ -163,15 +193,11 @@ export function MemoryCurve({
           />
         </svg>
 
-        {/* 오늘 점 — 고른 강조색이 있으면 그 색으로 */}
+        {/* 선 끝 — 작은 먹색 점. 오늘은 뒤의 띠가 짚는다. */}
         <span
           aria-hidden
-          className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream ${todayColor ? "" : "bg-ink"}`}
-          style={{
-            left: "100%",
-            top: `${y(value(last))}%`,
-            backgroundColor: todayColor ?? undefined,
-          }}
+          className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cream bg-ink"
+          style={{ left: "100%", top: `${y(value(last))}%` }}
         />
 
         {/* 끝 이름표 — 범례 대신 */}

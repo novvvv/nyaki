@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Marked } from "@/components/marked";
 import { ProgressBand } from "@/components/progress-band";
 import { Chevron, ItemIcon } from "@/components/tree-icons";
-import { PrimaryButton, SubtleButton } from "@/components/ui";
+import { PrimaryButton } from "@/components/ui";
 import {
   fetchDueCounts,
   fetchDueWords,
@@ -38,6 +38,10 @@ const SCREEN = "review-screen min-h-[calc(100vh-4rem)]";
 // 서버 /v1/review/due의 상한과 같다. 실제 출제량은 하루 한도(마이페이지)와
 // 오늘 due인 단어 수가 정한다 — 이 값은 그 위에 얹힌 안전장치일 뿐이다.
 const MAX_COUNT = 9999;
+
+/** '연습 모드' 링크 — 시작하기 옆 테두리 단추. ui-btn-subtle이라 미니멀에서는 각진다. */
+const PRACTICE_BUTTON =
+  "ui-btn-subtle inline-flex items-center justify-center rounded-full border border-ink/15 bg-transparent text-ink/80 transition hover:border-ink/40 hover:text-ink";
 
 /**
  * 단어 카드의 앞면. 무엇을 보고 떠올릴지는 종류가 정한다.
@@ -552,6 +556,136 @@ function Keycap({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * 단어장 고르기의 체크 칸 — 줄을 칠하지 않고 이 칸으로만 고른 것을 보인다.
+ * 폴더는 안의 단어장이 다/일부/하나도 안 켜졌는지 세 가지로.
+ */
+function CheckBox({ state }: { state: "on" | "some" | "off" }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-4 shrink-0 items-center justify-center rounded-[3px] border transition-colors",
+        state === "on"
+          ? "border-ink bg-ink text-cream"
+          : state === "some"
+            ? "border-ink/70"
+            : "border-ink/30",
+      )}
+    >
+      {state === "on" ? (
+        <svg
+          viewBox="0 0 12 12"
+          className="size-3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M2.5 6.2 5 8.6l4.5-5" />
+        </svg>
+      ) : state === "some" ? (
+        <span className="h-0.5 w-2 bg-ink/70" />
+      ) : null}
+    </span>
+  );
+}
+
+/** 랜덤 섞기 — 켜고 끄는 스위치 한 줄. 무엇을 낼지는 그대로, 순서만 섞는다. */
+function ShuffleSwitch({
+  on,
+  onToggle,
+  className,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      className={cn(
+        "flex w-full items-center justify-between gap-4 text-left",
+        className,
+      )}
+    >
+      <span className="min-w-0">
+        <span className="block text-sm text-ink">랜덤 섞기</span>
+        <span className="mt-0.5 block text-xs text-ink/50">
+          순서를 섞어서 내요
+        </span>
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          "relative h-5 w-9 shrink-0 rounded-full border transition-colors",
+          on ? "border-ink bg-ink" : "border-ink/25",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full transition-[left,background-color] duration-150",
+            on ? "left-[1.05rem] bg-cream" : "left-0.5 bg-ink/40",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
+/** 몇 개 볼지 한 번에 — 10 · 20 · 50(낼 수 있는 것보다 적을 때만)과 전체. */
+function QuickCounts({
+  limit,
+  size,
+  onPick,
+  square,
+  className,
+}: {
+  limit: number;
+  size: number;
+  onPick: (count: number) => void;
+  /** 미니멀 — 각진 칸 */
+  square: boolean;
+  className?: string;
+}) {
+  if (limit === 0) return null;
+  const options = [
+    ...[10, 20, 50]
+      .filter((count) => count < limit)
+      .map((count) => ({ count, text: String(count), name: `${count}개` })),
+    { count: limit, text: "전체", name: `전체 ${limit}개` },
+  ];
+  return (
+    <div className={cn("flex flex-wrap gap-1.5", className)}>
+      {options.map((option) => {
+        const on = size === option.count;
+        return (
+          <button
+            key={option.text}
+            type="button"
+            onClick={() => onPick(option.count)}
+            aria-pressed={on}
+            aria-label={option.name}
+            className={cn(
+              "h-7 border px-3 text-xs tabular-nums transition-colors",
+              !square && "rounded-full",
+              on
+                ? "border-ink text-ink"
+                : "border-ink/15 text-ink/55 hover:border-ink/40 hover:text-ink",
+            )}
+          >
+            {option.text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** 앱의 테스트 시작 머리 — 오늘 화면과 같은 분홍 카드에 파이팅 냐키. */
 function AppTestHeader({
   loading,
@@ -848,6 +982,12 @@ export default function ReviewPage() {
       saveSelection(next);
       return next;
     });
+  }
+
+  /** 단어장 고르기 머리의 '전체' · '해제'. */
+  function pickBooks(ids: string[]) {
+    setSelectedBookIds(ids);
+    saveSelection(ids);
   }
 
   // 위에서 받아둔 목록을 그대로 쓴다. due는 오래 밀린 순이라 앞에서 size개를
@@ -1542,6 +1682,7 @@ export default function ReviewPage() {
   }
 
   // 단어장 고르기 목록 — 앱과 브라우저가 같이 쓴다. 감싸는 상자만 다르다.
+  // 줄을 칠하지 않는다 — 왼쪽 체크 칸과 글자 진하기로만 고른 것을 보인다.
   const bookList = bookGroups.map((group) => {
     const ids = group.books.map((book) => book.id);
     const allOn = ids.every((id) => selected.includes(id));
@@ -1551,46 +1692,29 @@ export default function ReviewPage() {
     return (
       <div key={group.folder?.id ?? "loose"}>
         {group.folder ? (
-          <div className="mb-0.5 flex items-center gap-1">
-            {/* 폴더 줄을 누르면 안의 단어장을 한꺼번에 고른다. 다 켜졌으면
-                        단어장 줄처럼 칠하고, 일부만 켜졌으면 옅게 칠한다. */}
+          <div className="flex items-center gap-1">
+            {/* 폴더 줄을 누르면 안의 단어장을 한꺼번에 켜고 끈다. */}
             <button
               type="button"
               onClick={() => toggleFolder(ids)}
               aria-pressed={allOn}
               className={cn(
-                "flex min-w-0 flex-1 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition",
-                // 미니멀은 다 켜진 줄을 먹으로 채운다(아이콘 · 숫자는 거꾸로 밝게).
-                allOn
-                  ? minimal
-                    ? "bg-ink text-cream"
-                    : "bg-ink/[0.07] text-ink"
-                  : someOn
-                    ? minimal
-                      ? "bg-subtle text-ink/70 hover:text-ink"
-                      : "bg-ink/[0.03] text-ink/70 hover:text-ink"
-                    : minimal
-                      ? "text-ink/60 hover:text-ink"
-                      : "text-ink/55 hover:text-ink",
+                "flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium transition-colors hover:bg-ink/[0.04]",
+                someOn ? "text-ink" : "text-ink/50 hover:text-ink/80",
               )}
             >
+              <CheckBox state={allOn ? "on" : someOn ? "some" : "off"} />
               <ItemIcon
                 src={
                   open
                     ? "/sidebar/folder_clicked.png"
                     : "/sidebar/folder_unclicked.png"
                 }
-                onFilled={minimal && allOn}
               />
               <span className="min-w-0 flex-1 truncate">
                 {group.folder.title}
               </span>
-              <span
-                className={cn(
-                  "shrink-0 tabular-nums",
-                  minimal && allOn ? "text-cream/60" : "text-ink/45",
-                )}
-              >
+              <span className="shrink-0 text-xs font-normal tabular-nums text-ink/40">
                 {due}
               </span>
             </button>
@@ -1599,7 +1723,7 @@ export default function ReviewPage() {
               onClick={() => toggleCollapsed(group.folder!.id)}
               aria-expanded={open}
               aria-label={`${group.folder.title} ${open ? "접기" : "펼치기"}`}
-              className="shrink-0 rounded-md p-1.5 text-ink/45 transition hover:bg-subtle hover:text-ink"
+              className="shrink-0 rounded-md p-1.5 text-ink/40 transition hover:bg-ink/[0.04] hover:text-ink"
             >
               <Chevron open={open} />
             </button>
@@ -1608,9 +1732,9 @@ export default function ReviewPage() {
         {open ? (
           <ul
             className={cn(
-              "flex flex-col gap-0.5",
-              // 폴더 안 단어장은 사이드바처럼 한 칸 들여 선을 긋는다.
-              group.folder && "ml-3 border-l border-taupe/30 pl-1.5",
+              "flex flex-col",
+              // 폴더 안 단어장은 한 칸 들여 가는 선을 긋는다.
+              group.folder && "mb-1 ml-[1.05rem] border-l border-ink/10 pl-2",
             )}
           >
             {group.books.map((book) => {
@@ -1623,35 +1747,15 @@ export default function ReviewPage() {
                     onClick={() => toggleBook(book.id)}
                     aria-pressed={on}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs transition",
-                      // 켜진 줄은 옅은 먹색 바탕에 채운 문서 아이콘 — 단어장 사이드바와 같다.
-                      // 미니멀은 행 전체를 먹으로 채운다("선택은 먹 채움").
-                      on
-                        ? minimal
-                          ? "bg-ink text-cream"
-                          : "bg-ink/[0.07] font-medium text-ink"
-                        : minimal
-                          ? "text-ink/60 hover:text-ink"
-                          : "text-ink/55 hover:text-ink",
+                      "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-ink/[0.04]",
+                      on ? "text-ink" : "text-ink/45 hover:text-ink/80",
                     )}
                   >
-                    <ItemIcon
-                      src={
-                        on
-                          ? "/sidebar/doc_clicked.png"
-                          : "/sidebar/doc_unclicked.png"
-                      }
-                      onFilled={minimal && on}
-                    />
+                    <CheckBox state={on ? "on" : "off"} />
                     <span className="min-w-0 flex-1 truncate">
                       {book.title}
                     </span>
-                    <span
-                      className={cn(
-                        "shrink-0 tabular-nums",
-                        minimal && on ? "text-cream/60" : "text-ink/45",
-                      )}
-                    >
+                    <span className="shrink-0 text-xs tabular-nums text-ink/40">
                       {n}
                     </span>
                   </button>
@@ -1663,6 +1767,57 @@ export default function ReviewPage() {
       </div>
     );
   });
+
+  // 목록 머리 — 제목과 전체 · 해제. 테스트 시작의 개수 단추 '전체'와 이름이 겹치지 않게
+  // 읽기 프로그램에는 길게 읽힌다.
+  const bookPickerHead = (
+    <div className="mb-2 flex items-baseline justify-between gap-3 px-2">
+      <p
+        className={cn(
+          "font-medium text-ink",
+          appMode ? "text-base font-semibold" : "text-sm",
+        )}
+      >
+        단어장 고르기
+      </p>
+      <div className="flex shrink-0 items-center gap-1.5 text-xs text-ink/50">
+        <button
+          type="button"
+          onClick={() => pickBooks(wordBooks.map((book) => book.id))}
+          aria-label="단어장 모두 고르기"
+          className="transition-colors hover:text-ink"
+        >
+          전체
+        </button>
+        <span aria-hidden>·</span>
+        <button
+          type="button"
+          onClick={() => pickBooks([])}
+          aria-label="단어장 모두 해제"
+          className="transition-colors hover:text-ink"
+        >
+          해제
+        </button>
+      </div>
+    </div>
+  );
+  // 목록 끝 — 몇 개 골랐고 그 안에 복습할 단어가 몇 개인지.
+  const bookPickerFoot = (
+    <p className="mt-3 border-t border-ink/10 px-2 pt-3 text-xs text-ink/55">
+      단어장{" "}
+      <b className="font-semibold tabular-nums text-ink">{selected.length}</b>개
+      · 복습할 단어{" "}
+      <b className="font-semibold tabular-nums text-ink">
+        {loading ? "…" : dueCount}
+      </b>
+      개
+    </p>
+  );
+  // 연습 모드 — 채점 없이 넘겨 보기. 고른 단어장을 그대로 넘긴다(안 골랐으면 전체).
+  const practiceHref =
+    showBookPicker && selected.length > 0
+      ? `/review/practice?books=${selected.map(encodeURIComponent).join(",")}`
+      : "/review/practice";
 
   // 브라우저 — 왼쪽에 제목 · 개수 · 시작, 오른쪽 칸에 단어장 목록. 미니멀은 작은 글씨 ·
   // 좁은 간격으로 위에서부터 놓는다. 앱 모양은 아래 그대로다.
@@ -1756,18 +1911,22 @@ export default function ReviewPage() {
                 )}
               />
 
-              <div className={minimal ? "mt-5" : "mt-8"}>
-                <SubtleButton
-                  onClick={() => setShuffle((prev) => !prev)}
-                  aria-pressed={shuffle}
-                  className={cn(
-                    "h-9 border-ink/15 px-4 text-sm text-ink/75",
-                    shuffle && "border-ink bg-ink text-cream hover:text-cream",
-                  )}
-                >
-                  {shuffle ? "랜덤 섞기 ON" : "랜덤 섞기"}
-                </SubtleButton>
-              </div>
+              <QuickCounts
+                limit={limit}
+                size={size}
+                onPick={(count) => setCountText(String(count))}
+                square={minimal}
+                className={minimal ? "mt-4" : "mt-5"}
+              />
+
+              <ShuffleSwitch
+                on={shuffle}
+                onToggle={() => setShuffle((prev) => !prev)}
+                className={cn(
+                  "max-w-md border-t border-ink/10 pt-4",
+                  minimal ? "mt-6" : "mt-8",
+                )}
+              />
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -1785,11 +1944,10 @@ export default function ReviewPage() {
           {error ? <p className="mt-6 text-sm text-red-700">{error}</p> : null}
 
           <div
-            className={
-              minimal
-                ? "mt-8 flex flex-wrap items-center gap-x-6 gap-y-4"
-                : "mt-10 flex flex-wrap items-center gap-2"
-            }
+            className={cn(
+              "flex flex-wrap items-center gap-2",
+              minimal ? "mt-8" : "mt-10",
+            )}
           >
             <PrimaryButton
               onClick={start}
@@ -1801,30 +1959,27 @@ export default function ReviewPage() {
             >
               {loading ? "불러오는 중…" : "시작하기"}
             </PrimaryButton>
-            {/* 연습 모드 — 채점 없이 넘겨 보기. 고른 단어장을 그대로 넘긴다(안 골랐으면 전체). */}
             <Link
-              href={
-                showBookPicker && selected.length > 0
-                  ? `/review/practice?books=${selected.map(encodeURIComponent).join(",")}`
-                  : "/review/practice"
-              }
-              className={
-                minimal
-                  ? "text-sm text-ink/75 underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
-                  : "inline-flex h-12 items-center rounded-full px-5 text-[15px] text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink"
-              }
+              href={practiceHref}
+              className={cn(
+                PRACTICE_BUTTON,
+                "h-12 px-7 text-base",
+                minimal && "h-10 px-6 text-sm",
+              )}
             >
-              연습 모드 — 기록 없이 넘겨 보기
+              연습 모드
             </Link>
           </div>
+          <p className="mt-2.5 text-xs text-ink/50">
+            연습 모드는 기록이 남지 않아요
+          </p>
         </section>
 
         {showBookPicker ? (
-          <aside className="flex flex-col gap-1 lg:border-l lg:border-ink/10 lg:pl-8 [&_button]:text-sm">
-            <p className="mb-3 px-3 text-sm font-medium text-ink">
-              단어장 고르기
-            </p>
-            {bookList}
+          <aside className="flex flex-col lg:border-l lg:border-ink/10 lg:pl-8">
+            {bookPickerHead}
+            <div className="flex flex-col gap-0.5">{bookList}</div>
+            {bookPickerFoot}
           </aside>
         ) : null}
       </main>
@@ -1916,17 +2071,19 @@ export default function ReviewPage() {
               className="mt-8 h-1 w-full max-w-xs cursor-pointer accent-ink"
             />
 
-            <SubtleButton
-              onClick={() => setShuffle((prev) => !prev)}
-              aria-pressed={shuffle}
-              className={cn(
-                "mt-8 px-3.5 py-1.5 text-xs",
-                appMode && "mt-6 rounded-full",
-                shuffle && "border-ink bg-ink text-cream hover:text-cream",
-              )}
-            >
-              {shuffle ? "랜덤 섞기 ON" : "랜덤 섞기"}
-            </SubtleButton>
+            <QuickCounts
+              limit={limit}
+              size={size}
+              onPick={(count) => setCountText(String(count))}
+              square={minimal}
+              className="mt-4 justify-center"
+            />
+
+            <ShuffleSwitch
+              on={shuffle}
+              onToggle={() => setShuffle((prev) => !prev)}
+              className="mt-6 border-t border-ink/10 pt-4"
+            />
           </div>
 
           {error ? <p className="mt-6 text-sm text-red-700">{error}</p> : null}
@@ -1943,22 +2100,15 @@ export default function ReviewPage() {
             {loading ? null : <span aria-hidden>→</span>}
           </PrimaryButton>
 
-          {/* 연습 모드 — 채점 없이 넘겨 보기. 고른 단어장을 그대로 넘긴다(안 골랐으면 전체). */}
           <Link
-            href={
-              showBookPicker && selected.length > 0
-                ? `/review/practice?books=${selected.map(encodeURIComponent).join(",")}`
-                : "/review/practice"
-            }
-            className={cn(
-              "mt-3 text-sm text-ink/60 underline-offset-4 transition-colors hover:text-ink hover:underline",
-              appMode &&
-                "mt-2.5 w-full rounded-full border border-taupe/70 py-3 text-center font-medium text-ink no-underline hover:border-ink/40 hover:no-underline",
-              minimal && "rounded-none",
-            )}
+            href={practiceHref}
+            className={cn(PRACTICE_BUTTON, "mt-2.5 w-full py-3 font-medium")}
           >
-            연습 모드 — 기록 없이 넘겨 보기
+            연습 모드
           </Link>
+          <p className="mt-2 text-xs text-ink/50">
+            연습 모드는 기록이 남지 않아요
+          </p>
         </div>
 
         {/* 단어장 — 칩을 늘어놓으면 개수가 늘수록 줄이 접힌다. 세로 목록이 읽기 쉽다. */}
@@ -1971,12 +2121,9 @@ export default function ReviewPage() {
                 : "flex flex-col gap-1 sm:border-l sm:border-taupe/30 sm:pl-6"
             }
           >
-            {appMode ? (
-              <p className="mb-1 px-2 pt-1 text-base font-semibold text-ink">
-                단어장 고르기
-              </p>
-            ) : null}
-            {bookList}
+            {bookPickerHead}
+            <div className="flex flex-col gap-0.5">{bookList}</div>
+            {bookPickerFoot}
           </div>
         ) : null}
       </main>

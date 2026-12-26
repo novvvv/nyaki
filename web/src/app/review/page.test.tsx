@@ -40,8 +40,12 @@ const DEFAULT_BOOKS = [
   { id: "b1", title: "냐키", words: [] },
   { id: "b2", title: "비어있음", words: [] },
 ];
-let mockBooks: { id: string; title: string; words: never[]; folderId?: string }[] =
-  DEFAULT_BOOKS;
+let mockBooks: {
+  id: string;
+  title: string;
+  words: never[];
+  folderId?: string;
+}[] = DEFAULT_BOOKS;
 let mockFolders: { id: string; title: string }[] = [];
 
 vi.mock("@/lib/vocab-store", () => ({
@@ -149,15 +153,15 @@ describe("복습 세션", () => {
     await user.click(screen.getByRole("button", { name: "외움" }));
     // 세션이 끝나기 전에 벌써 갔다.
     await waitFor(() => expect(pushGrades).toHaveBeenCalledOnce());
-    expect(pushGrades.mock.calls[0][1].map((g: { grade: string }) => g.grade)).toEqual([
-      "good",
-    ]);
+    expect(
+      pushGrades.mock.calls[0][1].map((g: { grade: string }) => g.grade),
+    ).toEqual(["good"]);
 
     await user.click(screen.getByRole("button", { name: "모름" }));
     await waitFor(() => expect(pushGrades).toHaveBeenCalledTimes(2));
-    expect(pushGrades.mock.calls[1][1].map((g: { grade: string }) => g.grade)).toEqual([
-      "again",
-    ]);
+    expect(
+      pushGrades.mock.calls[1][1].map((g: { grade: string }) => g.grade),
+    ).toEqual(["again"]);
     // 서버가 받았으니 적어 둔 것은 지운다.
     expect(window.localStorage.getItem("nyaki.pendingGrades.u1")).toBeNull();
   });
@@ -171,7 +175,9 @@ describe("복습 세션", () => {
     await waitFor(() => expect(pushGrades).toHaveBeenCalledOnce());
     await waitFor(() =>
       expect(
-        JSON.parse(window.localStorage.getItem("nyaki.pendingGrades.u1") ?? "[]"),
+        JSON.parse(
+          window.localStorage.getItem("nyaki.pendingGrades.u1") ?? "[]",
+        ),
       ).toHaveLength(1),
     );
     const sentFirst = pushGrades.mock.calls[0][1][0].id;
@@ -182,9 +188,9 @@ describe("복습 세션", () => {
     render(<ReviewPage />);
 
     await waitFor(() => expect(pushGrades).toHaveBeenCalledTimes(2));
-    expect(pushGrades.mock.calls[1][1].map((g: { id: string }) => g.id)).toEqual([
-      sentFirst,
-    ]);
+    expect(
+      pushGrades.mock.calls[1][1].map((g: { id: string }) => g.id),
+    ).toEqual([sentFirst]);
     await waitFor(() =>
       expect(window.localStorage.getItem("nyaki.pendingGrades.u1")).toBeNull(),
     );
@@ -375,10 +381,9 @@ describe("시작 화면 — 단어장 선택", () => {
     view.unmount();
     render(<ReviewPage />);
     await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: /냐키/ })[0]).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      ),
+      expect(
+        screen.getAllByRole("button", { name: /냐키/ })[0],
+      ).toHaveAttribute("aria-pressed", "false"),
     );
   });
 });
@@ -409,7 +414,9 @@ describe("테스트 중 저장", () => {
     const term = screen.getByText(/cat|nap/).textContent!;
     await user.click(screen.getByRole("button", { name: "☆ 저장" }));
 
-    expect(screen.getByRole("button", { name: "★ 저장됨" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "★ 저장됨" }),
+    ).toBeInTheDocument();
     expect(updateWord).toHaveBeenCalledTimes(1);
     const [bookId, , input] = updateWord.mock.calls[0]!;
     expect(bookId).toBe("b1");
@@ -427,7 +434,9 @@ describe("테스트 중 저장", () => {
 
     await user.click(screen.getByRole("button", { name: "☆ 저장" }));
 
-    expect(await screen.findByRole("button", { name: "☆ 저장" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "☆ 저장" }),
+    ).toBeInTheDocument();
   });
 
   it("빈칸 카드는 노트 즐겨찾기를 켜고, 이미 저장한 노트는 저장됨으로 시작한다", async () => {
@@ -452,7 +461,12 @@ describe("테스트 중 저장", () => {
 
     await user.click(screen.getByRole("button", { name: "★ 저장됨" }));
 
-    expect(setClozeNoteBookmark).toHaveBeenCalledWith("test-token", "b1", "n1", false);
+    expect(setClozeNoteBookmark).toHaveBeenCalledWith(
+      "test-token",
+      "b1",
+      "n1",
+      false,
+    );
     expect(screen.getByRole("button", { name: "☆ 저장" })).toBeInTheDocument();
   });
 });
@@ -483,7 +497,9 @@ describe("단어장 고르기 — 폴더별 묶음", () => {
   it("폴더 아래에 그 폴더의 단어장이 모이고, 숫자는 합이다", async () => {
     const folder = await renderPage();
     expect(folder).toHaveTextContent("3");
-    expect(screen.getByRole("button", { name: /2020 기출/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /2020 기출/ }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /비즈니스 일본어/ }),
     ).toBeInTheDocument();
@@ -529,6 +545,57 @@ describe("단어장 고르기 — 폴더별 묶음", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("머리의 전체 · 해제로 단어장을 한꺼번에 고르고, 끝 줄에 고른 수가 보인다", async () => {
+    const user = userEvent.setup();
+    const folder = await renderPage();
+    // 끝 줄 — 단어를 받는 동안은 숫자 자리가 "…"라 다 받을 때까지 기다린다.
+    const summary = (text: string) =>
+      waitFor(() =>
+        expect(
+          screen.getByText(
+            (_, el) =>
+              el?.tagName === "P" && /^단어장 \d+개/.test(el.textContent ?? ""),
+          ).textContent,
+        ).toBe(text),
+      );
+    await waitFor(() => expect(folder).toHaveAttribute("aria-pressed", "true"));
+    await summary("단어장 3개 · 복습할 단어 6개");
+
+    await user.click(screen.getByRole("button", { name: "단어장 모두 해제" }));
+    for (const name of [/2020 기출/, /2021 기출/, /비즈니스 일본어/])
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    await summary("단어장 0개 · 복습할 단어 0개");
+    expect(screen.getByRole("button", { name: /시작하기/ })).toBeDisabled();
+
+    await user.click(
+      screen.getByRole("button", { name: "단어장 모두 고르기" }),
+    );
+    await summary("단어장 3개 · 복습할 단어 6개");
+  });
+
+  it("랜덤 섞기는 스위치, 개수는 ‘전체’로 한 번에", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+
+    const shuffle = screen.getByRole("switch", { name: /랜덤 섞기/ });
+    expect(shuffle).toHaveAttribute("aria-checked", "false");
+    await user.click(shuffle);
+    expect(shuffle).toHaveAttribute("aria-checked", "true");
+
+    const count = screen.getByRole("spinbutton", { name: "출제할 단어 개수" });
+    await waitFor(() => expect(count).not.toHaveValue(0));
+    await user.clear(count);
+    await user.type(count, "1");
+    const all = screen.getByRole("button", { name: /^전체 \d+개$/ });
+    expect(all).toHaveAttribute("aria-pressed", "false");
+    await user.click(all);
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(count).not.toHaveValue(1);
   });
 
   it("꺾쇠로 접으면 안의 단어장이 숨고, 다시 와도 접혀 있다", async () => {

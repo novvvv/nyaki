@@ -30,6 +30,7 @@
     "asarUnpack": [
       "native/bin/**"
     ],
+    "afterPack": "./scripts/after-pack.js",
     "mac": {
       "target": [
         {

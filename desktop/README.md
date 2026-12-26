@@ -26,6 +26,7 @@ dmg를 열어 **냐키**를 응용 프로그램으로 끌어다 놓으면 Launch
 - 묶는 도구는 electron-builder(`package.json`의 `build`)예요. Apple Silicon(arm64)용, macOS 13 이상.
 - `config.local.json`이 앱 안에 같이 들어가요(로그인용 Firebase 웹 API 키 — 웹 페이지에도 실리는 공개 값).
 - Swift 도우미는 앱 묶음(app.asar) 밖 `app.asar.unpacked/native/bin`에 두고 거기서 실행해요.
+- 앱 속 이름(CFBundleName)과 Electron 도우미("Nyaki Helper (GPU).app" …)는 영어예요. 한글이면 Electron이 도우미를 찾다가 켜지자마자 죽어서, 묶은 뒤 서명 전에 `scripts/after-pack.js`가 바꿔요. 응용 프로그램 · Launchpad에 보이는 이름은 그대로 **냐키**예요.
 - 애플 개발자 인증서가 없어서 이 맥에서만 쓰는 서명(ad-hoc)이에요. 이 맥에서 만든 앱은 그냥 열리지만, 다른 맥에 파일로 보내면 "손상된 앱"으로 막혀요 — 나눠 주려면 Developer ID 서명 · 공증이 필요해요.
 - 커서로 켠 개발 버전과 같은 데이터 폴더(`~/Library/Application Support/nyaki-desktop`)를 써서 채팅 기록 · 설정이 이어지고, 둘이 함께 켜지지 않아요(먼저 켠 쪽만 떠요). 로그인은 키체인 이름이 달라서 설치한 앱에서 한 번 다시 해요.
 - 화면 녹화 권한은 앱마다 따로라 설치한 **냐키**에도 줘야 해요. ad-hoc 서명은 다시 만들 때마다 바뀌어서, 새로 설치하면 권한을 다시 켜야 할 수도 있어요.

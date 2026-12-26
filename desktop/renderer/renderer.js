@@ -1346,6 +1346,7 @@ function renderChat({ toBottom = false } = {}) {
 document.getElementById("chat-close").addEventListener("click", closeChat);
 document.getElementById("chat-read").addEventListener("click", () => window.nyaki.readScreen());
 document.getElementById("chat-word").addEventListener("click", () => openWordForm(null));
+document.getElementById("chat-review").addEventListener("click", startReview);
 document.getElementById("chat-settings").addEventListener("click", openSettings);
 
 // ── 설정 ─────────────────────────────────────────────────

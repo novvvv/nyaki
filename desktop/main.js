@@ -553,6 +553,11 @@ function updateTrayMenu() {
         click: openAddWord,
       },
       {
+        // 알림을 기다리지 않고 바로 복습 — 채팅을 열고 복습 시트를 띄운다(채팅 아래 "복습"과 같다).
+        label: "복습하기",
+        click: () => showForMenu("open-review"),
+      },
+      {
         label: win?.isVisible() ? "냐키 숨기기" : "냐키 보이기",
         click: toggleWindow,
       },

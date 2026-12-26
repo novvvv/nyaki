@@ -2696,6 +2696,51 @@ select.form-input {
   object-fit: contain;
 }
 
+/* 사진을 카드 배경으로(설정) — 사진을 카드 전체에 깔고 어두운 막 위에 흰 글자 */
+.review-card.photo-bg {
+  position: relative;
+  overflow: hidden;
+  background: #141413;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.review-card.photo-bg > :not(.review-bg, .review-scrim) {
+  position: relative;
+  z-index: 1;
+}
+
+.review-bg,
+.review-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.review-bg {
+  object-fit: cover;
+}
+
+.review-scrim {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.62));
+}
+
+.review-card.photo-bg .review-kind {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.review-card.photo-bg .review-kind,
+.review-card.photo-bg .review-hint,
+.review-card.photo-bg .review-reading,
+.review-card.photo-bg .review-example-ko {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.review-card.photo-bg .review-answer {
+  border-top-color: rgba(255, 255, 255, 0.28);
+}
+
 .review-card b {
   font-weight: 700;
 }
@@ -2975,12 +3020,6 @@ body.chat-wide .review-cat {
   fill: #f4a3b8;
 }
 .ln-blush {
-  opacity: 0;
-}
-.ln-sweat {
-  fill: #9fd0ff;
-  stroke: #6aa7e6;
-  stroke-width: 0.8;
   opacity: 0;
 }
 .ln-fx > * {
@@ -3345,9 +3384,6 @@ body.chat-wide .review-cat {
 .ln[data-react="sweat"] .ln-head {
   animation: ln-down 1.4s ease-in-out both;
 }
-.ln[data-react="sweat"] .ln-sweat {
-  animation: ln-drip 1.4s ease-in both;
-}
 .ln[data-react="sweat"] .ln-tail {
   animation: none;
 }
@@ -3379,25 +3415,6 @@ body.chat-wide .review-cat {
   18%,
   78% {
     transform: translateY(1.5px) rotate(-4deg);
-  }
-}
-@keyframes ln-drip {
-  0%,
-  12% {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  25% {
-    opacity: 1;
-    transform: none;
-  }
-  75% {
-    opacity: 1;
-    transform: translateY(5px);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(7px);
   }
 }
 
@@ -3442,12 +3459,6 @@ body.chat-wide .review-cat {
   stroke: #2b2d3a;
   stroke-width: 1;
   opacity: 0;
-}
-.ln-z {
-  fill: #a3acbf;
-  font:
-    700 10px/1 system-ui,
-    sans-serif;
 }
 
 /* 기웃 — 뒤집으면 귀를 쫑긋, 눈을 동그랗게 뜨고 카드 쪽으로 고개를 내민다 */
@@ -3537,88 +3548,6 @@ body.chat-wide .review-cat {
   }
 }
 
-/* 졸기 — 눈을 감고 숨을 천천히, 고개가 꾸벅, z가 둥실(깨울 때까지 계속) */
-.ln[data-react="sleep"] .ln-eyes-open {
-  display: none;
-}
-.ln[data-react="sleep"] .ln-eyes-closed {
-  display: inline;
-}
-.ln[data-react="sleep"] .ln-breath {
-  animation: ln-breath 4.8s ease-in-out infinite;
-}
-.ln[data-react="sleep"] .ln-head {
-  animation: ln-doze 3.6s ease-in-out infinite;
-}
-.ln[data-react="sleep"] .ln-tail {
-  animation: none;
-}
-.ln[data-react="sleep"] .ln-z-1 {
-  animation: ln-z 3s ease-out infinite;
-}
-.ln[data-react="sleep"] .ln-z-2 {
-  animation: ln-z 3s 1s ease-out infinite;
-}
-.ln[data-react="sleep"] .ln-z-3 {
-  animation: ln-z 3s 2s ease-out infinite;
-}
-@keyframes ln-doze {
-  0%,
-  100% {
-    transform: none;
-  }
-  40% {
-    transform: translateY(1.5px) rotate(-5deg);
-  }
-  48% {
-    transform: translateY(2.5px) rotate(-8deg);
-  }
-  56% {
-    transform: translateY(0.5px) rotate(-2deg);
-  }
-}
-@keyframes ln-z {
-  0% {
-    opacity: 0;
-    transform: translate(0, 3px) scale(0.6);
-  }
-  25%,
-  75% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(7px, -13px) scale(1.15);
-  }
-}
-
-/* 화들짝 — 졸다가 누르면 폴짝 깨며 귀 · 눈이 커진다 */
-.ln[data-react="wake"] .ln-all {
-  animation: ln-startle 0.8s cubic-bezier(0.3, 0.6, 0.4, 1) both;
-}
-.ln[data-react="wake"] .ln-ear-l,
-.ln[data-react="wake"] .ln-ear-r {
-  animation: ln-perk 0.8s ease-out both;
-}
-.ln[data-react="wake"] .ln-eyes-open ellipse {
-  animation: ln-big 0.8s ease-out both;
-}
-@keyframes ln-startle {
-  0%,
-  100% {
-    transform: none;
-  }
-  18% {
-    transform: translateY(-6px) scale(1.02, 1.04);
-  }
-  40% {
-    transform: scale(1.03, 0.96);
-  }
-  60% {
-    transform: none;
-  }
-}
-
 /* 기지개 — 다 봤을 때 몸을 쭉 늘이고 하품. 80% 넘게 맞혔으면(stretch-star) 별이 반짝 */
 .ln[data-react^="stretch"] .ln-eyes-open {
   display: none;
@@ -3697,13 +3626,6 @@ body.chat-wide .review-cat {
   60% {
     opacity: 1;
     transform: none;
-  }
-}
-
-/* 동작 줄이기 — 졸 때는 z 하나만 가만히 */
-@media (prefers-reduced-motion: reduce) {
-  .ln[data-react="sleep"] .ln-z-1 {
-    opacity: 1;
   }
 }
 

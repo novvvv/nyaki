@@ -186,3 +186,14 @@ def test_parse_fill_keeps_only_the_six_fields() -> None:
     assert parsed is not None and parsed["example_term"] == "食べた"
     assert parse_fill("not json") is None
     assert parse_fill("[1, 2]") is None
+
+
+def test_parse_fill_drops_nyang_after_japanese_example() -> None:
+    parsed = parse_fill('{"example": "ほら観念して口に入れなさい냥.", "example_term": "観念して"}')
+    assert parsed is not None and parsed["example"] == "ほら観念して口に入れなさい"
+    assert parsed["example_term"] == "観念して"
+    parsed = parse_fill('{"example": "雨が降りそうだ다냥"}')
+    assert parsed is not None and parsed["example"] == "雨が降りそうだ"
+    # 한국어 문장 끝의 냥이나 일본어 끝 냥이 아닌 것은 그대로
+    parsed = parse_fill('{"example": "猫が好きだ。"}')
+    assert parsed is not None and parsed["example"] == "猫が好きだ。"

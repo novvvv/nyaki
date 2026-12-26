@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
@@ -54,10 +55,15 @@ class FillReply:
     output_tokens: int
 
 
+# 일본어 예문 끝에 붙은 냐키 말끝(…なさい냥. · …だ다냥) — 채팅 답에서 끌어온 예문에 묻어 온다.
+_NYANG_TAIL = re.compile(r"([\u3040-\u30ff\u3400-\u9fff々ー。！？…」』）])\s*(?:다)?냥[.!?~]*$")
+
+
 def parse_fill(text: str) -> dict[str, str] | None:
     """모델이 낸 JSON 글을 여섯 칸으로. 모양이 다르면 None.
 
     example_term은 예문 속에서 단어가 쓰인 부분이라 예문 글자 그대로여야 한다 — 예문에 없으면 비운다.
+    예문 끝에 '냥'이 남아 있으면 뗀다(지시문에도 적었지만 한 번 더).
     """
     try:
         data = json.loads(text)
@@ -66,6 +72,7 @@ def parse_fill(text: str) -> dict[str, str] | None:
     if not isinstance(data, dict):
         return None
     fields = {key: str(data.get(key) or "").strip() for key in FILL_KEYS}
+    fields["example"] = _NYANG_TAIL.sub(r"\1", fields["example"])
     if fields["example_term"] not in fields["example"]:
         fields["example_term"] = ""
     return fields

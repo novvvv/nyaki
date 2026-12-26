@@ -134,6 +134,7 @@ const LINES = {
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 알리지 않아요.",
     reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있어요.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 골라요. 끄면 오래 밀린 순서대로 나와요.",
+    reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깔아요. 끄면 뒤집었을 때 뜻 아래에 작게 보여요.",
   },
   cat: {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
@@ -214,6 +215,7 @@ const LINES = {
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
     reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있다냥.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로 나온다냥.",
+    reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깐다냥. 끄면 뒤집었을 때 뜻 아래에 작게 보인다냥.",
   },
 };
 
@@ -452,6 +454,7 @@ let prefs = {
   reviewQuiet: true,
   reviewSize: 10,
   reviewShuffle: true,
+  reviewPhotoBg: false,
   chatWide: false,
   packaged: false,
 };
@@ -502,7 +505,9 @@ async function loadHistory() {
   chatState.error = data.error ?? null;
   const loaded = (data.items ?? []).map((item) => ({ type: item.kind === "word" ? "word" : "read", status: "done", ...item }));
   const ids = new Set(loaded.map((entry) => entry.id));
-  entries = [...loaded, ...inFlight().filter((entry) => !ids.has(entry.id))].sort(byTime);
+  // 방금 넣은 단어 알림(word)도 남긴다 — 이 맥에 다 적기 전에 다시 불러오면 빠질 수 있다.
+  const keep = [...inFlight(), ...entries.filter((entry) => entry.type === "word")];
+  entries = [...loaded, ...keep.filter((entry) => !ids.has(entry.id))].sort(byTime);
   renderChat({ toBottom: true });
   // 로그인 · 로그아웃하고 돌아왔으면 폼 자료(단어장)를 다시 받는다.
   if (wordForm && !wordForm.loading && wordForm.data?.loggedIn !== chatState.loggedIn) void loadWordForm(wordForm);
@@ -1122,12 +1127,21 @@ function growInput() {
   chatInput.style.overflowY = chatInput.scrollHeight > 92 ? "auto" : "hidden";
 }
 
-/** 읽은 줄의 "물어보기" — 원문 · 번역을 입력칸에 붙이고 질문을 기다린다. */
+/** 물어보기로 읽은 글을 붙이면 입력칸에 먼저 넣어 두는 질문 — 그대로 보내거나 고쳐 쓴다. */
+const ASK_DEFAULT = "이게 무슨 뜻이야?";
+
+/** 읽은 줄의 "물어보기" — 원문 · 번역을 입력칸에 붙이고, 입력칸이 비어 있으면 기본 질문을 넣어 둔다. */
 function askAbout(entry) {
   if (!aiState.aiChat) return;
   askContext = { text: entry.text ?? "", translation: translatedMeaning(entry) };
   renderComposer();
+  if (!chatInput.value.trim()) {
+    chatInput.value = ASK_DEFAULT;
+    chatInput.dispatchEvent(new Event("input"));
+  }
   chatInput.focus();
+  // 커서는 끝에 — 이어 쓰거나 Enter로 바로 보낸다.
+  chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length);
 }
 
 /** 서버에 보낼 질문 — 붙인 읽은 글이 있으면 위에 적는다. 모두 합쳐 MAX_QUESTION 안으로. */
@@ -1312,6 +1326,8 @@ function addPicked(ai) {
   hidePick();
   window.getSelection()?.removeAllRanges();
   let example = sentence === term ? "" : sentence;
+  // 냐키 답에서 골랐으면 일본어 예문 끝에 붙은 냐키 말끝(…なさい냥. · …だ다냥)은 뗀다.
+  if (kind === "answer") example = example.replace(/([\u3040-\u30ff\u3400-\u9fff々ー。！？…」』）])\s*(?:다)?냥[.!?~]*$/u, "$1");
   let exampleMeaning = "";
   if (entry.type === "read") {
     const original = joinLines(entry.text);
@@ -1351,7 +1367,8 @@ window.nyaki.onAiText((requestId, text) => {
   // 첫 글자 때만 다시 그린다(점 세 개 → 말풍선). 그 뒤로는 그 말풍선 글만 바꾼다.
   const element = first ? null : chatList.querySelector(`[data-ask="${requestId}"]`);
   if (element) {
-    element.textContent = entry.text;
+    // 오는 중에도 **굵게** 를 기호 없이 굵게 — 다 온 뒤(renderChat)와 같은 모양.
+    element.replaceChildren(...answerNodes(entry.text));
     if (stickToBottom) chatList.scrollTop = chatList.scrollHeight;
   } else {
     renderChat();
@@ -1786,6 +1803,7 @@ function renderSettings() {
       [20, "20장"],
     ]),
     settingsToggle("랜덤 섞기", say.reviewShuffleHelp, "reviewShuffle"),
+    settingsToggle("사진을 카드 배경으로", say.reviewPhotoBgHelp, "reviewPhotoBg"),
   );
   body.append(settingsGroup("복습", ...reviewParts));
 
@@ -2275,8 +2293,9 @@ function openWordForm(entry, picked = null) {
     error: null,
     /** 그린 칸 — 늦게 온 번역을 다시 그리지 않고 넣으려고 */
     inputs: {},
-    /** AI로 채우기 — 채우는 중 · 되돌릴 값(바꾸기 전, 바꾼 칸만) · 오류 · 보이던 남은 장수(숫자 굴리기) */
-    ai: { filling: false, before: null, error: null, shown: null },
+    /** AI로 채우기 — 채우는 중 · 되돌릴 값(바꾸기 전, 바꾼 칸만) · 오류 · 보이던 남은 장수(숫자 굴리기) ·
+     *  AI가 쓴 칸({ 칸: { value: AI가 쓴 값, base: 쓰기 전 내 값 } }, aiOwned) · 되돌리면 돌아갈 wrote */
+    ai: { filling: false, before: null, error: null, shown: null, wrote: {}, wroteBefore: null },
   };
   if (picked && !picked.term) wordForm.focusTerm = true;
   const state = wordForm;
@@ -2340,6 +2359,18 @@ function aiChanges(fields, fill) {
   return next;
 }
 
+/**
+ * 지난번 AI가 쓴 칸 중 아직 손대지 않은 것 — { 칸: AI가 쓰기 전 내 값 }. 단어를 바꾸고 다시 채우면
+ * 이 칸들은 내 값으로 보고 새로 채운다(지난 단어의 발음 · 뜻 · 예문 강조가 남지 않게).
+ */
+function aiOwned(state) {
+  const owned = {};
+  for (const [key, wrote] of Object.entries(state.ai.wrote ?? {})) {
+    if (state.fields[key] === wrote.value) owned[key] = wrote.base;
+  }
+  return owned;
+}
+
 /** 단어(와 예문)를 보내 빈 칸을 채우고 예문을 다듬는다 — 티켓 한 장(채웠을 때만). */
 async function fillWithAi(state) {
   if (state.ai.filling || state.saving) return;
@@ -2352,12 +2383,14 @@ async function fillWithAi(state) {
   ticketBurst(saveSheet, saveSheet.querySelector(".form-ai-tickets .ticket-left"));
   state.ai = { ...state.ai, filling: true, error: null };
   renderWordForm();
+  // 지난 AI 값은 보내지 않는다 — 내 값(없으면 빈 칸)으로.
+  const mine = { ...state.fields, ...aiOwned(state) };
   const result = await window.nyaki
     .fillWord({
       word,
-      meaning: stripInline(state.fields.meaning).trim(),
-      example: stripInline(state.fields.example).trim(),
-      exampleMeaning: stripInline(state.fields.exampleMeaning).trim(),
+      meaning: stripInline(mine.meaning).trim(),
+      example: stripInline(mine.example).trim(),
+      exampleMeaning: stripInline(mine.exampleMeaning).trim(),
     })
     .catch(() => ({ type: "error", message: "지금은 채우지 못했어요. 티켓은 그대로예요." }));
   if (result.tickets) aiState = { ...aiState, tickets: result.tickets };
@@ -2365,12 +2398,26 @@ async function fillWithAi(state) {
   state.ai.filling = false;
   if (wordForm !== state) return;
   if (result.type === "done") {
-    const changes = aiChanges(state.fields, result.fields ?? {});
+    // 기다리는 사이 손댄 칸은 내 값이 된다 — 지금 값으로 다시 본다.
+    const owned = aiOwned(state);
+    const changes = aiChanges({ ...state.fields, ...owned }, result.fields ?? {});
+    // 지난 AI 값이 남은 칸을 이번에 채우지 않았으면 내 값으로 되돌린다.
+    for (const [key, base] of Object.entries(owned)) {
+      if (!(key in changes) && state.fields[key] !== base) changes[key] = base;
+    }
     const before = {};
-    for (const key of Object.keys(changes)) before[key] = state.fields[key];
+    const wrote = { ...state.ai.wrote };
+    for (const key of Object.keys(changes)) {
+      before[key] = state.fields[key];
+      const base = key in owned ? owned[key] : state.fields[key];
+      if (changes[key] === base) delete wrote[key];
+      else wrote[key] = { value: changes[key], base };
+    }
     state.fields = { ...state.fields, ...changes };
     if (state.translationField && state.translationField in changes) state.meaningTouched = true;
     state.ai.before = Object.keys(changes).length ? before : null;
+    state.ai.wroteBefore = state.ai.wrote;
+    state.ai.wrote = wrote;
   } else {
     state.ai.error = result.message || "지금은 채우지 못했어요. 티켓은 그대로예요.";
   }
@@ -2381,6 +2428,8 @@ function undoAiFill(state) {
   if (!state.ai.before) return;
   state.fields = { ...state.fields, ...state.ai.before };
   state.ai.before = null;
+  state.ai.wrote = state.ai.wroteBefore ?? {};
+  state.ai.wroteBefore = null;
   renderWordForm();
 }
 
@@ -2706,7 +2755,8 @@ function renderWordForm() {
         }
       });
       state.inputs[key] = editor;
-      return formSub(key, label, editor, state.errors[key], Boolean(state.ai.before && key in state.ai.before));
+      const aiTag = Boolean(state.ai.before && key in state.ai.before && key in (state.ai.wrote ?? {}));
+      return formSub(key, label, editor, state.errors[key], aiTag);
     };
     // 단어 카드 · 예문 카드 아래 — 그 칸의 글을 넣은 채로 파파고 · DeepL · 구글 번역을 연다(채팅과 같은 줄).
     const source = (state.id && findRead(state.id)?.source) || null;
@@ -2888,15 +2938,14 @@ function fillMeaningFromTranslation(entry) {
 // ── 엎드린 냐키 — 복습 카드 왼쪽 위에 걸터앉아 채점에 반응한다 ─────────────
 // 웹 테스트의 엎드린 냐키(web/src/components/lying-nyaki.tsx)와 같은 그림 · 움직임(style.css의 ln-*).
 // 외움이면 기쁜 반응 다섯 가지, 모름이면 머쓱한 반응 두 가지 중 하나(방금 나온 반응은 빼고 고른다).
-// 맥에서 더한 반응: 뒤집을 때 기웃(peek), 외움 3번 연속이면 축하(streak), 20초 넘게 카드를 안 넘기면
-// 졸기(sleep — 누르면 화들짝 wake), 다 봤을 때 기지개(stretch, 80% 넘게 맞히면 반짝까지 stretch-star).
+// 맥에서 더한 반응: 뒤집을 때 기웃(peek), 외움 3번 연속이면 축하(streak), 다 봤을 때 기지개(stretch,
+// 80% 넘게 맞히면 반짝까지 stretch-star). 머쓱할 때(sweat)는 귀만 처지고 땀방울은 없다.
 
 const CAT_HAPPY = ["smile", "hop", "heart", "purr", "sparkle"];
 const CAT_SHEEPISH = ["sweat", "puzzled"];
 /** 반응 한 번의 길이 — style.css의 애니메이션과 같다. 적혀 있지 않으면 1.4초. */
-const CAT_MS = { peek: 1100, wake: 800, streak: 1800, stretch: 1800, "stretch-star": 1800 };
+const CAT_MS = { peek: 1100, streak: 1800, stretch: 1800, "stretch-star": 1800 };
 const CAT_REACT_MS = 1400;
-const CAT_SLEEP_AFTER_MS = 20_000;
 const CAT_STREAK = 3;
 
 let catSeq = 0;
@@ -2904,7 +2953,6 @@ let catReaction = null;
 let catLast = null;
 let catStreak = 0;
 let catTimer = null;
-let catSleepTimer = null;
 
 /** 엎드린 냐키 그림. 필터 · 그라데이션 id는 그림마다 다르게(같은 문서에 두 장이 잠깐 겹쳐도 안 섞이게). */
 function lyingCatSvg(reaction) {
@@ -2944,7 +2992,6 @@ function lyingCatSvg(reaction) {
 <g class="ln-eyes ln-eyes-closed"><path d="M15 52 Q17.5 54.6 20 52" /><path d="M27.5 53 Q30 55.6 32.5 53" /></g>
 <path class="ln-mouth" d="M20.3 57 Q22 59.4 23.7 57 Q25.4 59.4 27.1 57" />
 <ellipse class="ln-yawn" cx="23.7" cy="59.2" rx="2" ry="2.5" />
-<path class="ln-sweat" d="M61 38 C 61 38, 58.2 42, 58.2 43.6 A 2.8 2.8 0 0 0 63.8 43.6 C 63.8 42, 61 38, 61 38 Z" />
 </g>
 </g>
 </g>
@@ -2957,9 +3004,6 @@ function lyingCatSvg(reaction) {
 <path class="ln-star ln-star-4" d="M14 30 L15.1 33.4 L18.5 34.5 L15.1 35.6 L14 39 L12.9 35.6 L9.5 34.5 L12.9 33.4 Z" />
 <text class="ln-note ln-note-1" x="66" y="44">♪</text>
 <text class="ln-note ln-note-2" x="74" y="38">♫</text>
-<text class="ln-z ln-z-1" x="62" y="42">z</text>
-<text class="ln-z ln-z-2" x="62" y="42">z</text>
-<text class="ln-z ln-z-3" x="62" y="42">z</text>
 </g>
 </g>
 </svg>`;
@@ -3008,22 +3052,15 @@ function catHolder() {
   return holder;
 }
 
-/** 반응을 정한다(그림은 다음 renderReview가 그린다). 끝나면 다시 엎드린다 — 졸기는 깨울 때까지. */
+/** 반응을 정한다(그림은 다음 renderReview가 그린다). 끝나면 다시 엎드린다. */
 function setCat(reaction) {
   clearTimeout(catTimer);
   catReaction = reaction;
-  if (!reaction || reaction === "sleep") return;
+  if (!reaction) return;
   catTimer = setTimeout(() => {
     catReaction = null;
     reviewSheet.querySelector(".review-cat svg")?.removeAttribute("data-react");
   }, CAT_MS[reaction] ?? CAT_REACT_MS);
-}
-
-/** 반응을 정하고 지금 있는 자리에 바로 그린다(다시 그리면 애니메이션이 처음부터). */
-function playCat(reaction) {
-  setCat(reaction);
-  const holder = reviewSheet.querySelector(".review-cat");
-  if (holder) holder.innerHTML = lyingCatSvg(reaction);
 }
 
 /** 채점 반응 — 외움 3번 연속이면 축하, 아니면 웹과 같이 고른다(방금 나온 반응은 빼고). */
@@ -3035,32 +3072,14 @@ function catForGrade(value) {
   return catLast;
 }
 
-/** 카드를 보는 동안 20초 넘게 안 넘기면 존다. 다시 그릴 때마다 처음부터 센다. */
-function armCatSleep() {
-  clearTimeout(catSleepTimer);
-  if (review?.status !== "ready") return;
-  catSleepTimer = setTimeout(() => {
-    if (review?.status === "ready" && !reviewSheet.hidden) playCat("sleep");
-  }, CAT_SLEEP_AFTER_MS);
-}
-
-/** 조는 중에 누르면 화들짝 깬다. 누른 게 채점 · 뒤집기면 그 반응이 바로 이어서 덮는다. */
-function wakeCat() {
-  if (!review) return;
-  if (catReaction === "sleep") playCat("wake");
-  armCatSleep();
-}
-
 function resetCat() {
   clearTimeout(catTimer);
-  clearTimeout(catSleepTimer);
   catReaction = null;
   catLast = null;
   catStreak = 0;
 }
 
 let review = null;
-let reviewMoodTimer = null;
 
 /** 복습을 시작한다 — 채팅을 열고 시트를 띄운다. 이미 열려 있으면 그대로. */
 function startReview() {
@@ -3098,8 +3117,6 @@ function closeReview() {
   const graded = review.good + review.again;
   review = null;
   resetCat();
-  clearTimeout(reviewMoodTimer);
-  setMood("normal");
   reviewSheet.hidden = true;
   reviewSheet.replaceChildren();
   // 복습을 했으면 알림 간격을 지금부터 다시 센다.
@@ -3141,10 +3158,7 @@ function gradeReview(value) {
   void window.nyaki.reviewGrade({ wordId: card.wordId, cardId: card.id, grade: value }).catch(() => {});
   state[value] += 1;
   state.results.push([card, value]);
-  // 웹 테스트처럼 외움이면 기뻐하고 모름이면 시무룩 — 잠깐 뒤 원래대로.
-  setMood(value === "good" ? "happy" : "angry");
-  clearTimeout(reviewMoodTimer);
-  reviewMoodTimer = setTimeout(() => setMood("normal"), 1200);
+  // 반응은 카드 위 엎드린 냐키만 — 오른쪽 아래 큰 캐릭터는 복습하는 동안 표정을 바꾸지 않는다.
   setCat(catForGrade(value));
   state.index += 1;
   state.flipped = false;
@@ -3199,6 +3213,25 @@ function reviewCardButton(state, card) {
   face.addEventListener("click", flipReview);
   state.turned = false;
 
+  // 설정 '사진을 카드 배경으로' — 사진을 카드 전체에 깔고 위에 어두운 막을 씌운다(앞 · 뒤 모두).
+  // 사진을 못 받으면 보통 카드로 돌아간다.
+  const photoBg = Boolean(prefs.reviewPhotoBg && card.photoUrl && !card.cloze);
+  if (photoBg) {
+    face.classList.add("photo-bg");
+    const backdrop = document.createElement("img");
+    backdrop.className = "review-bg";
+    backdrop.src = card.photoUrl;
+    backdrop.alt = "";
+    const scrim = document.createElement("span");
+    scrim.className = "review-scrim";
+    backdrop.addEventListener("error", () => {
+      face.classList.remove("photo-bg");
+      backdrop.remove();
+      scrim.remove();
+    });
+    face.append(backdrop, scrim);
+  }
+
   const kind = card.cloze ? "빈칸" : recall ? "뜻 → 단어" : null;
   if (kind) face.append(sheetText(kind, "review-kind"));
 
@@ -3228,7 +3261,7 @@ function reviewCardButton(state, card) {
     if (card.exampleMeaning) example.append(reviewLine(card.exampleMeaning, "review-example-ko"));
     answer.append(example);
   }
-  if (card.photoUrl) {
+  if (card.photoUrl && !photoBg) {
     const photo = document.createElement("img");
     photo.className = "review-photo";
     photo.src = card.photoUrl;
@@ -3356,7 +3389,8 @@ function renderReview() {
     const progress = document.createElement("div");
     progress.className = "review-progress";
     const bar = document.createElement("span");
-    bar.style.width = `${(state.index / state.cards.length) * 100}%`;
+    // 위 숫자(3 / 10)와 같게 — 마지막 카드에서 가득 찬다.
+    bar.style.width = `${((state.index + 1) / state.cards.length) * 100}%`;
     progress.append(bar);
     parts.push(progress);
   }
@@ -3418,18 +3452,13 @@ function renderReview() {
 
   reviewSheet.replaceChildren(...parts);
   reviewSheet.hidden = false;
-  armCatSleep();
 }
-
-// 조는 냐키는 복습 화면 어디를 눌러도 깬다(누른 단추의 할 일은 그대로).
-reviewSheet.addEventListener("pointerdown", wakeCat, true);
 
 // 복습 시트가 열려 있을 때 — Space · Enter 뒤집기, 1 모름, 2 외움(글을 적는 칸에서는 그대로).
 document.addEventListener("keydown", (event) => {
   if (!review || reviewSheet.hidden || !settingsSheet.hidden) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]")) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  wakeCat();
   if (event.key === " " || event.key === "Enter") {
     event.preventDefault();
     flipReview();

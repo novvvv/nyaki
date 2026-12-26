@@ -227,6 +227,7 @@ const prefs = {
   reviewQuiet: true,
   reviewSize: 10,
   reviewShuffle: true,
+  reviewPhotoBg: false,
   chatWide: false,
 };
 /** 고르는 설정의 값 — 여기도 PREF_NUMBERS에도 없는 설정은 켜고 끄는 것(true · false)이다. */

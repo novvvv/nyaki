@@ -57,9 +57,60 @@ type FieldErrors = Partial<
 
 type RichKey = (typeof RICH_FIELDS)[number];
 
-/** AI로 채우기가 바꾼 칸과, 되돌릴 때 쓸 바꾸기 전 값. */
+/** AI가 쓴 칸 — { 칸: { value: AI가 쓴 값, base: 쓰기 전 내 값 } }. */
+export type AiWrote = Partial<Record<RichKey, { value: string; base: string }>>;
+
+/**
+ * AI로 채우기가 바꾼 칸과, 되돌릴 때 쓸 바꾸기 전 값 · 바꾸기 전 wrote. tagged는 'AI가 채움'
+ * 표시를 붙일 칸(내 값으로 되돌리기만 한 칸은 빼고).
+ */
 interface AiFill {
   before: Partial<Record<RichKey, string>>;
+  wrote: AiWrote;
+  tagged: RichKey[];
+}
+
+type FillFields = Parameters<typeof aiChanges>[1];
+
+/**
+ * 지난번 AI가 쓴 칸 중 아직 손대지 않은 것 — { 칸: 쓰기 전 내 값 }. 단어를 바꾸고 다시 채우면
+ * 이 칸들은 내 값으로 보고 새로 채운다(지난 단어의 발음 · 뜻이 남지 않게).
+ */
+export function aiOwned(
+  form: WordInput,
+  wrote: AiWrote,
+): Partial<Record<RichKey, string>> {
+  const owned: Partial<Record<RichKey, string>> = {};
+  for (const [key, item] of Object.entries(wrote) as [
+    RichKey,
+    { value: string; base: string },
+  ][]) {
+    if ((form[key] ?? "") === item.value) owned[key] = item.base;
+  }
+  return owned;
+}
+
+/**
+ * AI로 (다시) 채우기 — 지난 AI 값이 남은 칸은 내 값으로 보고 aiChanges를 고르고, 이번에 안 채운
+ * 그런 칸은 내 값으로 되돌린다. 바꿀 칸과 새 wrote를 돌려준다.
+ */
+export function aiRefill(
+  form: WordInput,
+  fill: FillFields,
+  wrote: AiWrote,
+): { changes: Partial<Record<RichKey, string>>; wrote: AiWrote } {
+  const owned = aiOwned(form, wrote);
+  const changes = aiChanges({ ...form, ...owned }, fill);
+  for (const [key, base] of Object.entries(owned) as [RichKey, string][]) {
+    if (!(key in changes) && (form[key] ?? "") !== base) changes[key] = base;
+  }
+  const next: AiWrote = { ...wrote };
+  for (const [key, value] of Object.entries(changes) as [RichKey, string][]) {
+    const base = key in owned ? (owned[key] ?? "") : (form[key] ?? "");
+    if (value === base) delete next[key];
+    else next[key] = { value, base };
+  }
+  return { changes, wrote: next };
 }
 
 /**
@@ -145,6 +196,8 @@ export function WordForm({ mode }: WordFormProps) {
   const [saving, setSaving] = useState(false);
   const [filling, setFilling] = useState(false);
   const [aiFill, setAiFill] = useState<AiFill | null>(null);
+  // AI가 쓴 칸(aiRefill) — 다시 채울 때 지난 AI 값을 알아보려고.
+  const aiWrote = useRef<AiWrote>({});
   const [aiError, setAiError] = useState<string>();
   const [tickets, setTickets] = useState<AiTickets | null>(null);
   const autoFilled = useRef(false);
@@ -307,22 +360,36 @@ export function WordForm({ mode }: WordFormProps) {
     try {
       const token = await getToken();
       if (!token) throw new ApiError("다시 로그인해 주세요.", 401);
+      // 지난 AI 값은 보내지 않는다 — 내 값(없으면 빈 칸)으로.
+      const mine = { ...form, ...aiOwned(form, aiWrote.current) };
       const result = await fillWord(token, {
         word,
-        meaning: stripInline(form.meaning).trim(),
-        example: stripInline(form.example ?? "").trim(),
-        exampleMeaning: stripInline(form.exampleMeaning ?? "").trim(),
+        meaning: stripInline(mine.meaning).trim(),
+        example: stripInline(mine.example ?? "").trim(),
+        exampleMeaning: stripInline(mine.exampleMeaning ?? "").trim(),
       });
       setTickets(result.tickets);
       // 기다리는 사이 고친 칸이 있을 수 있다 — 지금 값을 보고 고른다.
       const current = formRef.current;
-      const changes = aiChanges(current, result);
+      const previous = aiWrote.current;
+      const { changes, wrote } = aiRefill(current, result, previous);
       const before: AiFill["before"] = {};
       for (const key of Object.keys(changes) as RichKey[]) {
         before[key] = current[key] ?? "";
       }
+      aiWrote.current = wrote;
       setForm((prev) => ({ ...prev, ...changes }));
-      setAiFill(Object.keys(changes).length ? { before } : null);
+      setAiFill(
+        Object.keys(changes).length
+          ? {
+              before,
+              wrote: previous,
+              tagged: (Object.keys(changes) as RichKey[]).filter(
+                (key) => key in wrote,
+              ),
+            }
+          : null,
+      );
     } catch (reason) {
       setAiError(
         reason instanceof Error ? reason.message : "지금은 채우지 못했어요.",
@@ -335,11 +402,12 @@ export function WordForm({ mode }: WordFormProps) {
   function undoAiFill() {
     if (!aiFill) return;
     setForm((prev) => ({ ...prev, ...aiFill.before }));
+    aiWrote.current = aiFill.wrote;
     setAiFill(null);
   }
 
   const filled = (key: RichKey) =>
-    aiFill !== null && key in aiFill.before ? "ai-filled" : undefined;
+    aiFill?.tagged.includes(key) ? "ai-filled" : undefined;
   const ticketsLeft = shownTickets
     ? Math.max(shownTickets.left - (filling ? 1 : 0), 0)
     : 0;

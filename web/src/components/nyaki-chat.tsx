@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { CatHead, NyakiFace } from "@/components/nyaki-face";
+import { burstTicket, RollingNumber } from "@/components/ticket-burst";
 import { TicketIcon } from "@/components/ticket-icon";
 import {
   ApiError,
@@ -483,8 +484,6 @@ export function NyakiChat() {
   const [openedAt, setOpenedAt] = useState<Date | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  // 티켓을 찢은 횟수 — 바뀔 때마다 머리말 티켓이 찢긴다.
-  const [tears, setTears] = useState(0);
   // 말풍선에서 끌어 고른 글자와 메뉴 자리(창 기준).
   const [pick, setPick] = useState<{
     term: string;
@@ -513,6 +512,9 @@ export function NyakiChat() {
   const logRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // 티켓을 쓸 때 큰 티켓이 보내기 단추에서 튀어나와 머리말 숫자로 날아간다.
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const ticketCountRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
   const titleId = useId();
   const open = phase === "open";
@@ -690,8 +692,8 @@ export function NyakiChat() {
       { id: answerId, from: "ai", question, text: "", status: "waiting" },
     ]);
     setDraft("");
+    burstTicket(sendRef.current, ticketCountRef.current);
     setSending(true);
-    setTears((n) => n + 1);
     const controller = new AbortController();
     askAbort.current = controller;
     const update = (text: string, status: "streaming" | "done" | "failed") =>
@@ -814,8 +816,10 @@ export function NyakiChat() {
                     outOfTickets && "text-ink/40",
                   )}
                 >
-                  <TicketIcon tear={tears} />
-                  {shownLeft.toLocaleString("ko-KR")}
+                  <TicketIcon />
+                  <span ref={ticketCountRef}>
+                    <RollingNumber value={shownLeft} />
+                  </span>
                   <span className="text-ink/35">
                     / {tickets.limit.toLocaleString("ko-KR")}
                   </span>
@@ -1044,6 +1048,7 @@ export function NyakiChat() {
                   className="max-h-[120px] min-w-0 flex-1 resize-none self-center bg-transparent py-1 text-[14px] leading-snug text-ink outline-none placeholder:text-ink/40 disabled:cursor-not-allowed"
                 />
                 <button
+                  ref={sendRef}
                   type="submit"
                   disabled={
                     outOfTickets || sending || typing || draft.trim() === ""

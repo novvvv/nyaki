@@ -75,8 +75,9 @@ const LINES = {
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 드려요. 단어 · 의미는 직접 써 주세요." : "읽은 글자는 단어, 번역은 의미에 넣어 드려요.",
     webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있어요.",
     skinHelp: (skin) =>
-      skin === "nyaki" ? "흰 말풍선에 고딕 글씨예요." : "nyaki.kr 미니멀처럼 종이색 바탕에 명조 글씨예요.",
+      skin === "nyaki" ? "흰 말풍선에 회색 채팅이에요." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨예요.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
+    emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 둬요. 활용된 꼴(食べた)도 찾아요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
     clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -140,8 +141,9 @@ const LINES = {
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 주겠다냥. 단어 · 의미는 직접 써 달라냥." : "읽은 글자는 단어, 번역은 의미에 넣어 주겠다냥.",
     webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있다냥.",
     skinHelp: (skin) =>
-      skin === "nyaki" ? "흰 말풍선에 고딕 글씨다냥." : "nyaki.kr 미니멀처럼 종이색 바탕에 명조 글씨다냥.",
+      skin === "nyaki" ? "흰 말풍선에 회색 채팅이다냥." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨다냥.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
+    emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 두겠다냥. 활용된 꼴(食べた)도 찾는다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
     clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -400,8 +402,17 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
-/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때)과 화면 스킨 · 밝기. */
-let prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "dark" };
+/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기, AI 강조. */
+let prefs = {
+  capturePhoto: true,
+  captureAsExample: false,
+  skin: "minimal",
+  theme: "dark",
+  aiEmphasis: true,
+  emphasisBold: true,
+  emphasisUnderline: true,
+  emphasisHighlight: false,
+};
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
 /** 화면 스킨 — 미니멀이면 body.skin-minimal, 그중 어두우면 theme-dark(style.css). 냐키는 늘 밝다. */
@@ -810,7 +821,7 @@ function renderHead() {
     }
     // 묻는 동안은 한 장 쓴 것으로 — 못 받으면(거절 · 오류) 원래 수로 돌아간다.
     const left = Math.max(tickets.left - (askingId ? 1 : 0), 0);
-    chatPlan.querySelector(".ticket-left").textContent = left.toLocaleString("ko");
+    rollNumber(chatPlan.querySelector(".ticket-left"), left.toLocaleString("ko"));
     chatPlan.querySelector(".ticket-limit").textContent = `/ ${tickets.limit.toLocaleString("ko")}`;
     chatPlan.title = ticketHelp(tickets);
     chatPlan.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${left}장 남음`);
@@ -836,8 +847,8 @@ const TICKET_PATH =
 let ticketIds = 0;
 
 /**
- * 티켓 아이콘 — 절취선(x 14.5) 오른쪽 조각을 따로 그려 두었다가 tearTicket으로 찢는다.
- * 웹(web/src/components/ticket-icon.tsx)과 같은 모양 · 같은 움직임(style.css tk-tear).
+ * 작은 티켓 아이콘(머리말 · 메뉴 · AI 줄). 쓸 때의 움직임은 ticketBurst가 따로 그린다.
+ * 웹(web/src/components/ticket-icon.tsx)과 같은 모양.
  */
 function ticketIcon(className = "ticket-icon") {
   const id = ++ticketIds;
@@ -853,13 +864,72 @@ function ticketIcon(className = "ticket-icon") {
   return span;
 }
 
-/** 티켓 한 장을 찢는다(0.9초). 움직임 줄이기를 켰으면 style.css가 멈춰 둔다. */
-function tearTicket(root) {
-  const svg = root?.querySelector("svg.tk");
-  if (!svg) return;
-  svg.removeAttribute("data-tear");
-  void svg.getBoundingClientRect(); // 다시 붙여야 처음부터 돈다
-  svg.setAttribute("data-tear", "");
+// ── 티켓 쓰기 움직임 ─────────────────────────────────────────
+// 누른 단추 위로 큰 티켓이 톡 튀어나와 흔들리다가 절취선에서 찢어진다. 오른쪽 조각은 돌며 떨어지고,
+// 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다(웹 ticket-burst.tsx와 같다).
+// 움직임 줄이기를 켰으면 티켓은 띄우지 않고 숫자만 바뀐다.
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+/** 큰 티켓의 왼쪽 조각이 숫자에 닿는 때(performance.now) — 그때 숫자를 굴린다. */
+let burstLandsAt = 0;
+const BURST_LAND_MS = 900;
+const BURST_W = 100;
+const BURST_H = 52;
+// 100 × 52 티켓을 x 70 절취선에서 지그재그로 가른 두 조각.
+const BURST_LEFT =
+  "M10 2H65A5 5 0 0 0 70 7L68 10.5 72 14 68 17.5 72 21 68 24.5 72 28 68 31.5 72 35 68 38.5 72 42 70 45A5 5 0 0 0 65 50H10A8 8 0 0 1 2 42V10A8 8 0 0 1 10 2Z";
+const BURST_RIGHT =
+  "M75 2H90A8 8 0 0 1 98 10V42A8 8 0 0 1 90 50H75A5 5 0 0 0 70 45L72 42 68 38.5 72 35 68 31.5 72 28 68 24.5 72 21 68 17.5 72 14 68 10.5 70 7A5 5 0 0 0 75 2Z";
+
+/** anchor(누른 단추) 위에서 티켓 한 장을 찢어 target(남은 장수 숫자)으로 보낸다. */
+function ticketBurst(anchor, target) {
+  if (reduceMotion.matches || !anchor) return;
+  const from = anchor.getBoundingClientRect();
+  if (!from.width) return;
+  const left = Math.min(Math.max(from.left + from.width / 2 - BURST_W / 2, 6), window.innerWidth - BURST_W - 6);
+  const top = Math.max(from.top - BURST_H - 10, 6);
+  const burst = document.createElement("div");
+  burst.className = "tk-burst";
+  burst.setAttribute("aria-hidden", "true");
+  burst.style.left = `${left}px`;
+  burst.style.top = `${top}px`;
+  const to = target?.getBoundingClientRect();
+  if (to?.width) {
+    // 왼쪽 조각의 가운데(가로 36%)에서 숫자의 가운데로
+    burst.style.setProperty("--fly-x", `${Math.round(to.left + to.width / 2 - (left + BURST_W * 0.36))}px`);
+    burst.style.setProperty("--fly-y", `${Math.round(to.top + to.height / 2 - (top + BURST_H / 2))}px`);
+  }
+  burst.innerHTML =
+    `<div class="tkb-body">` +
+    `<svg class="tkb-left" viewBox="0 0 ${BURST_W} ${BURST_H}"><path d="${BURST_LEFT}" />` +
+    `<path class="tkb-cut" d="M70 10V42" /><text class="tkb-big" x="36" y="29">AI</text>` +
+    `<text class="tkb-small" x="36" y="40">TICKET</text></svg>` +
+    `<svg class="tkb-right" viewBox="0 0 ${BURST_W} ${BURST_H}"><path d="${BURST_RIGHT}" />` +
+    `<text class="tkb-num" x="84.5" y="32">1</text></svg></div>`;
+  document.body.append(burst);
+  burstLandsAt = performance.now() + BURST_LAND_MS;
+  setTimeout(() => burst.remove(), 1400);
+}
+
+/**
+ * 숫자를 굴려 바꾼다 — 줄면 위로 빠지고 아래에서 새 숫자가, 늘면 거꾸로. 큰 티켓이 날아가는 중이면
+ * 닿을 때까지 기다렸다가 굴린다. 처음 그릴 때(이전 값이 없으면)는 그냥 쓴다.
+ */
+function rollNumber(element, text) {
+  const current = element.dataset.value;
+  if (current === text) return;
+  element.dataset.value = text;
+  if (current === undefined || reduceMotion.matches) {
+    element.classList.remove("roll");
+    element.textContent = text;
+    return;
+  }
+  const delay = Math.max(burstLandsAt - performance.now(), 0);
+  const down = Number(text.replace(/\D/g, "")) < Number(current.replace(/\D/g, ""));
+  element.classList.add("roll");
+  element.classList.toggle("roll-down", down);
+  element.style.setProperty("--roll-delay", `${Math.round(delay)}ms`);
+  element.replaceChildren(textSpan(current, "roll-out"), textSpan(text, "roll-in"));
 }
 
 // ── 냐키 AI 채팅(Pro) ───────────────────────────────────────
@@ -963,10 +1033,10 @@ async function sendQuestion() {
   chatInput.value = "";
   growInput();
   askContext = null;
+  ticketBurst(chatSend, chatPlan.querySelector(".ticket-left"));
   askingId = entry.id;
   setMood("fighting");
   addEntry(entry);
-  tearTicket(chatPlan);
 
   const end = await window.nyaki
     .askNyaki(entry.id, [...history, { role: "user", content }])
@@ -1311,6 +1381,48 @@ function settingsChoice(label, help, key, options) {
   return wrap;
 }
 
+const EMPHASIS_STYLES = [
+  ["emphasisBold", "bold", "굵게"],
+  ["emphasisUnderline", "underline", "밑줄"],
+  ["emphasisHighlight", "highlight", "형광"],
+];
+
+/** 강조 모양 — 굵게 · 밑줄 · 형광 중 여럿(마지막 하나는 끌 수 없다). 아래에 칠한 예문 보기. */
+function settingsEmphasisStyle() {
+  const row = document.createElement("div");
+  row.className = "settings-toggle";
+  const choice = document.createElement("div");
+  choice.className = "settings-choice";
+  choice.setAttribute("role", "group");
+  choice.setAttribute("aria-label", "강조 모양");
+  for (const [key, kind, label] of EMPHASIS_STYLES) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.setAttribute("aria-pressed", String(Boolean(prefs[key])));
+    const sample = document.createElement(kind === "bold" ? "b" : kind === "underline" ? "u" : "mark");
+    sample.textContent = label;
+    option.append(sample);
+    option.addEventListener("click", async () => {
+      const on = !prefs[key];
+      if (!on && EMPHASIS_STYLES.filter(([name]) => prefs[name]).length <= 1) return;
+      prefs = { ...prefs, [key]: on };
+      renderSettings();
+      const saved = await window.nyaki.setPref(key, on).catch(() => null);
+      if (saved) prefs = { ...prefs, ...saved };
+    });
+    choice.append(option);
+  }
+  row.append(textSpan("모양", "settings-toggle-name"), choice);
+  const preview = document.createElement("p");
+  preview.className = "settings-sample";
+  const flags = emphasisFlags() ?? PLAIN;
+  setEditorMarkup(preview, `どうにかして${wrapInline("脱出", flags)}しないと。`);
+  const wrap = document.createElement("div");
+  wrap.className = "settings-item";
+  wrap.append(row, preview);
+  return wrap;
+}
+
 function renderSettings() {
   const state = settings;
   if (!state) return;
@@ -1383,6 +1495,11 @@ function renderSettings() {
     ),
   );
 
+  // AI — AI로 채우기(Pro)가 예문 속 단어를 칠할지, 어떤 모양으로
+  const emphasis = [settingsToggle("예문 속 단어 강조", say.emphasisHelp, "aiEmphasis")];
+  if (prefs.aiEmphasis) emphasis.push(settingsEmphasisStyle());
+  body.append(settingsGroup("AI", ...emphasis));
+
   // 바로가기
   body.append(settingsGroup("바로가기", sheetText(say.webHelp, "settings-text"), actionsRow([["nyaki.kr 열기", () => window.nyaki.openWeb(), true]])));
 
@@ -1435,13 +1552,336 @@ async function clearAllHistory(state) {
 // 냐키 알림 한 줄(entry.type "word")로 남는다.
 
 /** 칸 — [키, 이름, 여러 줄인지, 자리 표시(웹과 같다)] */
+// ── 서식 칸(굵게 · 밑줄 · 형광) ─────────────────────────────
+// 저장 값은 웹과 같은 기호다 — **굵게** · ==형광== · ++밑줄++(겹치면 바깥부터 굵게 · 형광 · 밑줄,
+// web/src/lib/cloze.ts parseInline · cloze-doc.ts). 칸은 contenteditable이고 <b> · <mark> · <u>로 그린다.
+// 서식을 걸 때는 DOM을 직접 고치지 않는다 — 글자마다의 서식을 바꾸고 칸을 다시 그린 뒤 고른 곳을 되살린다.
+
+const INLINE_RE = /\*\*([\s\S]+?)\*\*|==([\s\S]+?)==|\+\+([\s\S]+?)\+\+/g;
+const PLAIN = { bold: false, highlight: false, underline: false };
+const FORMAT_KINDS = ["bold", "highlight", "underline"];
+
+/** 기호 → 조각 [{ text, bold, highlight, underline }]. 겹친 서식도 푼다(웹 parseInline과 같다). */
+function parseInline(text, outer = PLAIN) {
+  const out = [];
+  let cursor = 0;
+  for (const match of text.matchAll(INLINE_RE)) {
+    if (match.index > cursor) out.push({ ...outer, text: text.slice(cursor, match.index) });
+    out.push(
+      ...parseInline(match[1] ?? match[2] ?? match[3], {
+        bold: outer.bold || match[1] !== undefined,
+        highlight: outer.highlight || match[2] !== undefined,
+        underline: outer.underline || match[3] !== undefined,
+      }),
+    );
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < text.length) out.push({ ...outer, text: text.slice(cursor) });
+  return out;
+}
+
+/** 서식 기호를 걷어 낸 글자 — 꼭 써야 하는 칸 검사 · AI에 보낼 글. */
+function stripInline(text) {
+  return parseInline(String(text ?? ""))
+    .map((token) => token.text)
+    .join("");
+}
+
+/** 글자 한 덩어리를 서식대로 감싼다 — 바깥부터 굵게 · 형광 · 밑줄. 빈칸뿐이면 감싸지 않는다. */
+function wrapInline(text, flags) {
+  if (!text.trim()) return text;
+  let out = text;
+  if (flags.underline) out = `++${out}++`;
+  if (flags.highlight) out = `==${out}==`;
+  if (flags.bold) out = `**${out}**`;
+  return out;
+}
+
+/** 조각 → 기호. 서식이 같은 조각은 이어 붙이고, 기호가 줄을 넘지 않게 줄마다 감싼다. */
+function toMarkup(tokens) {
+  const merged = [];
+  for (const token of tokens) {
+    if (!token.text) continue;
+    const last = merged.at(-1);
+    if (last && FORMAT_KINDS.every((kind) => last[kind] === token[kind])) last.text += token.text;
+    else merged.push({ ...token });
+  }
+  return merged
+    .map((token) =>
+      token.text
+        .split("\n")
+        .map((part) => wrapInline(part, token))
+        .join("\n"),
+    )
+    .join("");
+}
+
+/** 태그 · 글자 모양으로 서식을 읽는다 — 지우고 쓰는 동안 크롬이 <span style>을 만들기도 한다. */
+function inlineFlags(element, flags) {
+  const tag = element.nodeName;
+  const style = element.style;
+  const weight = style?.fontWeight ?? "";
+  const decoration = `${style?.textDecorationLine ?? ""} ${style?.textDecoration ?? ""}`;
+  const background = style?.backgroundColor ?? "";
+  return {
+    bold: flags.bold || tag === "B" || tag === "STRONG" || weight === "bold" || Number(weight) >= 600,
+    highlight:
+      flags.highlight || tag === "MARK" || (background !== "" && background !== "transparent" && background !== "rgba(0, 0, 0, 0)"),
+    underline: flags.underline || tag === "U" || decoration.includes("underline"),
+  };
+}
+
+/** 칸의 글 → 조각. 줄바꿈은 <br>. trimEnd면 맨 끝 빈 줄을 붙잡아 두던 <br> 하나는 뺀다. */
+function editorTokens(root, trimEnd = true) {
+  const out = [];
+  const walk = (node, flags) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        out.push({ ...flags, text: child.data.replace(/\u00a0/g, " ") });
+      } else if (child.nodeName === "BR") {
+        out.push({ ...PLAIN, text: "\n" });
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        // 붙여 넣기 · 지우기에서 생긴 문단 — 줄로 친다
+        if ((child.nodeName === "DIV" || child.nodeName === "P") && out.length && !out.at(-1).text.endsWith("\n")) {
+          out.push({ ...PLAIN, text: "\n" });
+        }
+        walk(child, inlineFlags(child, flags));
+      }
+    }
+  };
+  walk(root, PLAIN);
+  if (trimEnd && root.lastChild?.nodeName === "BR" && out.at(-1)?.text === "\n") out.pop();
+  return out;
+}
+
+function editorMarkup(root) {
+  return toMarkup(editorTokens(root));
+}
+
+/** 기호 → 칸. 끝이 줄바꿈이면 그 빈 줄을 붙잡을 <br>을 하나 더 둔다. */
+function setEditorMarkup(root, markup) {
+  root.replaceChildren();
+  for (const token of parseInline(String(markup ?? ""))) {
+    token.text.split("\n").forEach((part, index) => {
+      if (index > 0) root.append(document.createElement("br"));
+      if (!part) return;
+      let node = document.createTextNode(part);
+      for (const [kind, tag] of [
+        ["underline", "u"],
+        ["highlight", "mark"],
+        ["bold", "b"],
+      ]) {
+        if (!token[kind]) continue;
+        const wrap = document.createElement(tag);
+        wrap.append(node);
+        node = wrap;
+      }
+      root.append(node);
+    });
+  }
+  if (root.lastChild?.nodeName === "BR") root.append(document.createElement("br"));
+  root.toggleAttribute("data-empty", !root.textContent);
+}
+
+/** 칸 처음부터 (node, offset)까지 글자 수 — 줄바꿈은 한 글자. */
+function textOffset(root, node, offset) {
+  const range = document.createRange();
+  range.selectNodeContents(root);
+  range.setEnd(node, offset);
+  const holder = document.createElement("div");
+  holder.append(range.cloneContents());
+  return editorTokens(holder, false).reduce((sum, token) => sum + token.text.length, 0);
+}
+
+/** 글자 수 → (node, offset). textOffset의 거꾸로. */
+function textPoint(root, target) {
+  let count = 0;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (count + node.data.length >= target) return [node, target - count];
+      count += node.data.length;
+    } else if (node.nodeName === "BR") {
+      if (count >= target) return [node.parentNode, [...node.parentNode.childNodes].indexOf(node)];
+      count += 1;
+    }
+  }
+  return [root, root.childNodes.length];
+}
+
+/** 이 칸 안에서 고른 곳 — [시작, 끝] 글자 수. 없거나 칸 밖이면 null. */
+function editorSelection(editor) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer)) return null;
+  return [textOffset(editor, range.startContainer, range.startOffset), textOffset(editor, range.endContainer, range.endOffset)];
+}
+
+/** 글자마다 하나씩 — 서식을 글자 단위로 바꾸려고. */
+function editorChars(editor) {
+  return editorTokens(editor).flatMap((token) => token.text.split("").map((text) => ({ ...token, text })));
+}
+
+/** 고른 글자에 모두 걸린 서식 — 서식 말풍선의 눌린 단추. */
+function activeFormats(editor) {
+  const picked = editorSelection(editor);
+  const chars = picked ? editorChars(editor).slice(picked[0], picked[1]).filter((char) => char.text.trim()) : [];
+  return Object.fromEntries(FORMAT_KINDS.map((kind) => [kind, chars.length > 0 && chars.every((char) => char[kind])]));
+}
+
+/** 고른 글자에 서식을 걸거나 푼다 — 고른 글자가 모두 그 서식이면 풀고, 아니면 건다. */
+function toggleFormat(editor, kind) {
+  const picked = editorSelection(editor);
+  if (!picked || picked[0] >= picked[1]) return;
+  const [start, end] = picked;
+  const chars = editorChars(editor);
+  const inside = chars.slice(start, end);
+  const visible = inside.filter((char) => char.text.trim());
+  if (!visible.length) return;
+  const on = !visible.every((char) => char[kind]);
+  for (const char of inside) if (char.text !== "\n") char[kind] = on;
+  setEditorMarkup(editor, toMarkup(chars));
+  const range = document.createRange();
+  range.setStart(...textPoint(editor, start));
+  range.setEnd(...textPoint(editor, end));
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** 글자만 넣는다(붙여 넣기) — 한 줄 칸이면 줄바꿈을 띄어쓰기로. */
+function insertPlain(text, multiline) {
+  const lines = (multiline ? text.replace(/\r\n?/g, "\n") : text.replace(/\s*[\r\n]+\s*/g, " ")).split("\n");
+  lines.forEach((line, index) => {
+    if (index > 0) document.execCommand("insertLineBreak");
+    if (line) document.execCommand("insertText", false, line);
+  });
+}
+
+/**
+ * 서식 칸 하나. 한 줄 칸은 Enter로 줄을 나누지 않는다. ⌘B 굵게 · ⌘U 밑줄 · ⌘⇧H 형광(웹과 같다).
+ * 붙여 넣기 · 끌어 놓기는 글자만 — 다른 데서 가져온 글꼴 · 색은 버린다.
+ */
+function richControl(multiline, value, placeholder, onInput) {
+  const editor = document.createElement("div");
+  editor.className = `rich${multiline ? " multiline" : ""}`;
+  editor.contentEditable = wordForm?.saving ? "false" : "true";
+  editor.spellcheck = false;
+  editor.setAttribute("role", "textbox");
+  if (multiline) editor.setAttribute("aria-multiline", "true");
+  editor.dataset.placeholder = placeholder;
+  setEditorMarkup(editor, value);
+  editor.addEventListener("input", () => {
+    editor.toggleAttribute("data-empty", !editor.textContent);
+    onInput(editorMarkup(editor));
+    updateFormatBubble();
+  });
+  editor.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (multiline) document.execCommand("insertLineBreak");
+      return;
+    }
+    if (!event.metaKey || event.altKey || event.ctrlKey) return;
+    const key = event.key.toLowerCase();
+    let kind = null;
+    if (key === "b" && !event.shiftKey) kind = "bold";
+    else if (key === "u" && !event.shiftKey) kind = "underline";
+    else if (key === "h" && event.shiftKey) kind = "highlight";
+    else if (key === "i") kind = "none"; // 기울임은 없다 — 크롬이 멋대로 걸지 않게 막기만
+    if (!kind) return;
+    event.preventDefault();
+    if (kind !== "none") toggleFormat(editor, kind);
+  });
+  editor.addEventListener("paste", (event) => {
+    event.preventDefault();
+    insertPlain(event.clipboardData?.getData("text/plain") ?? "", multiline);
+  });
+  editor.addEventListener("drop", (event) => event.preventDefault());
+  return editor;
+}
+
+/** 칸 끝에 커서 */
+function focusEnd(editor) {
+  editor.focus();
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+// 서식 말풍선 — 폼의 서식 칸에서 글자를 고르면 그 위에 B · U · 형광. 폼을 다시 그릴 때마다 맨 뒤에 붙인다.
+const formatBubble = document.createElement("div");
+formatBubble.className = "format-bubble";
+formatBubble.hidden = true;
+formatBubble.setAttribute("role", "toolbar");
+formatBubble.setAttribute("aria-label", "서식");
+for (const [kind, label, html] of [
+  ["bold", "굵게 (⌘B)", "<b>B</b>"],
+  ["underline", "밑줄 (⌘U)", "<u>U</u>"],
+  [
+    "highlight",
+    "형광 (⌘⇧H)",
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3" /><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></svg>',
+  ],
+]) {
+  const tool = document.createElement("button");
+  tool.type = "button";
+  tool.dataset.kind = kind;
+  tool.title = label;
+  tool.setAttribute("aria-label", label);
+  tool.innerHTML = html;
+  tool.addEventListener("mousedown", (event) => event.preventDefault()); // 고른 곳을 놓지 않게
+  tool.addEventListener("click", () => {
+    const editor = bubbleEditor();
+    if (editor) toggleFormat(editor, kind);
+  });
+  formatBubble.append(tool);
+}
+
+/** 글자를 고른 서식 칸(폼 안) — 없으면 null */
+function bubbleEditor() {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) return null;
+  const node = selection.getRangeAt(0).commonAncestorContainer;
+  const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  const editor = element?.closest(".rich");
+  return editor && saveSheet.contains(editor) && editor.isContentEditable ? editor : null;
+}
+
+function updateFormatBubble() {
+  const editor = saveSheet.hidden ? null : bubbleEditor();
+  if (!editor) {
+    formatBubble.hidden = true;
+    return;
+  }
+  const range = window.getSelection().getRangeAt(0);
+  const rect = [...range.getClientRects()].find((item) => item.width > 0) ?? range.getBoundingClientRect();
+  const box = saveSheet.getBoundingClientRect();
+  const active = activeFormats(editor);
+  for (const tool of formatBubble.children) tool.setAttribute("aria-pressed", String(active[tool.dataset.kind]));
+  formatBubble.hidden = false;
+  const half = formatBubble.offsetWidth / 2;
+  const center = rect.left + rect.width / 2 - box.left;
+  formatBubble.style.left = `${Math.min(Math.max(center, half + 6), box.width - half - 6)}px`;
+  formatBubble.style.top = `${Math.max(rect.top - box.top - 8, 52)}px`;
+}
+
+document.addEventListener("selectionchange", updateFormatBubble);
+
+/** 단어 칸 — 이름 · 한 줄 여부 · 빈 칸 안내. 카드로 묶어 그린다(renderWordForm). */
 const WORD_FIELDS = [
-  ["term", "단어", true, "cat"],
-  ["meaning", "의미", true, "고양이"],
+  ["term", "단어", false, "cat"],
   ["pronunciation", "발음", false, "/kæt/"],
-  ["description", "설명", true, "추가 메모"],
+  ["meaning", "의미", true, "고양이"],
   ["example", "예문", true, "I have a cat."],
   ["exampleMeaning", "예문 뜻", true, "나는 고양이가 있다."],
+  ["description", "설명", true, "추가 메모"],
 ];
 
 /** 일본어 · 중국어 글자(가나 · 한자 · 전각 기호) — 세로쓰기는 줄마다 끊겨 온다. */
@@ -1537,31 +1977,66 @@ function openWordForm(entry, picked = null) {
     error: null,
     /** 그린 칸 — 늦게 온 번역을 다시 그리지 않고 넣으려고 */
     inputs: {},
-    /** AI로 채우기 — 채우는 중 · 되돌릴 값(바꾸기 전, 바꾼 칸만) · 오류 · 다음 그림에서 티켓을 찢을지 */
-    ai: { filling: false, before: null, error: null, tear: false },
+    /** AI로 채우기 — 채우는 중 · 되돌릴 값(바꾸기 전, 바꾼 칸만) · 오류 · 보이던 남은 장수(숫자 굴리기) */
+    ai: { filling: false, before: null, error: null, shown: null },
   };
   if (picked && !picked.term) wordForm.focusTerm = true;
   const state = wordForm;
   renderWordForm();
   if (wordForm !== state) return;
-  void loadWordForm(state);
-  if (picked?.ai && aiState.aiChat) void fillWithAi(state);
+  void loadWordForm(state).then(() => {
+    // AI로 채우기는 폼이 다 그려진 뒤에 — 단추에서 티켓이 튀어나오게.
+    if (picked?.ai && aiState.aiChat && wordForm === state && formReady(state)) void fillWithAi(state);
+  });
+}
+
+/** 칸을 그릴 수 있는 폼인지 — 로그인했고, 불러오기에 성공했고, 단어장이 있다. */
+function formReady(state) {
+  return Boolean(state.data?.loggedIn && !state.data.error && (state.data.books ?? []).length > 0);
+}
+
+/** 설정 'AI'의 강조 모양 — 껐거나 모양을 하나도 안 골랐으면 null. */
+function emphasisFlags() {
+  if (!prefs.aiEmphasis) return null;
+  const flags = {
+    bold: Boolean(prefs.emphasisBold),
+    highlight: Boolean(prefs.emphasisHighlight),
+    underline: Boolean(prefs.emphasisUnderline),
+  };
+  return FORMAT_KINDS.some((kind) => flags[kind]) ? flags : null;
+}
+
+/** 예문(서식 없는 글)에서 단어가 쓰인 첫 자리를 칠한다. 못 찾으면 그대로. */
+function emphasize(example, term, flags) {
+  const at = term ? example.indexOf(term) : -1;
+  if (at < 0) return example;
+  return example.slice(0, at) + wrapInline(term, flags) + example.slice(at + term.length);
 }
 
 /**
  * AI 결과 중 실제로 바꿀 칸 — 발음 · 의미 · 설명은 비어 있을 때만, 예문은 다듬은 것으로(없으면 새로),
- * 예문 뜻은 예문이 바뀌었거나 비어 있을 때(예문이 있을 때만). 웹 word-form.tsx의 aiChanges와 같다.
+ * 예문 뜻은 예문 글이 바뀌었거나 비어 있을 때(예문이 있을 때만). 웹 word-form.tsx의 aiChanges와 같고,
+ * 설정에서 켰으면 예문 속 단어(fill.exampleTerm — 활용된 꼴 그대로)를 칠한다. 글은 그대로인데 서식이
+ * 아직 없는 예문도 단어만 칠한다.
  */
 function aiChanges(fields, fill) {
-  const empty = (value) => !String(value ?? "").trim();
+  const plain = (value) => stripInline(String(value ?? "")).trim();
   const next = {};
-  if (empty(fields.pronunciation) && fill.reading) next.pronunciation = fill.reading;
-  if (empty(fields.meaning) && fill.meaning) next.meaning = fill.meaning;
-  if (empty(fields.description) && fill.explanation) next.description = fill.explanation;
-  const example = String(fields.example ?? "").trim();
-  if (fill.example && fill.example !== example) next.example = fill.example;
-  const hasExample = next.example !== undefined || example !== "";
-  if (fill.exampleMeaning && hasExample && (next.example !== undefined || empty(fields.exampleMeaning))) {
+  if (!plain(fields.pronunciation) && fill.reading) next.pronunciation = fill.reading;
+  if (!plain(fields.meaning) && fill.meaning) next.meaning = fill.meaning;
+  if (!plain(fields.description) && fill.explanation) next.description = fill.explanation;
+  const current = String(fields.example ?? "").trim();
+  const currentText = plain(fields.example);
+  const flags = emphasisFlags();
+  const textChanged = Boolean(fill.example) && fill.example !== currentText;
+  if (textChanged) {
+    next.example = flags ? emphasize(fill.example, fill.exampleTerm, flags) : fill.example;
+  } else if (fill.example && flags && current === currentText) {
+    const marked = emphasize(current, fill.exampleTerm, flags);
+    if (marked !== current) next.example = marked;
+  }
+  const hasExample = textChanged || currentText !== "";
+  if (fill.exampleMeaning && hasExample && (textChanged || !plain(fields.exampleMeaning))) {
     next.exampleMeaning = fill.exampleMeaning;
   }
   return next;
@@ -1570,20 +2045,21 @@ function aiChanges(fields, fill) {
 /** 단어(와 예문)를 보내 빈 칸을 채우고 예문을 다듬는다 — 티켓 한 장(채웠을 때만). */
 async function fillWithAi(state) {
   if (state.ai.filling || state.saving) return;
-  const word = state.fields.term.trim();
+  const word = stripInline(state.fields.term).trim();
   if (!word) {
     state.ai.error = "단어를 먼저 적어 주세요.";
     renderWordForm();
     return;
   }
-  state.ai = { ...state.ai, filling: true, error: null, tear: true };
+  ticketBurst(saveSheet.querySelector(".form-ai-run"), saveSheet.querySelector(".form-ai-tickets .ticket-left"));
+  state.ai = { ...state.ai, filling: true, error: null };
   renderWordForm();
   const result = await window.nyaki
     .fillWord({
       word,
-      meaning: state.fields.meaning.trim(),
-      example: state.fields.example.trim(),
-      exampleMeaning: state.fields.exampleMeaning.trim(),
+      meaning: stripInline(state.fields.meaning).trim(),
+      example: stripInline(state.fields.example).trim(),
+      exampleMeaning: stripInline(state.fields.exampleMeaning).trim(),
     })
     .catch(() => ({ type: "error", message: "지금은 채우지 못했어요. 티켓은 그대로예요." }));
   if (result.tickets) aiState = { ...aiState, tickets: result.tickets };
@@ -1610,7 +2086,7 @@ function undoAiFill(state) {
   renderWordForm();
 }
 
-/** 단어 칸 아래 — AI로 채우기 단추 · 남은 티켓 · 되돌리기 · 안내(또는 오류). Pro만. */
+/** 단어 카드 아래 — AI로 채우기 단추 · 남은 티켓 · 되돌리기 · 안내(또는 오류). Pro만. */
 function aiFillRow(state) {
   const row = document.createElement("div");
   row.className = "form-ai";
@@ -1621,24 +2097,33 @@ function aiFillRow(state) {
   cost.append(ticketIcon("pick-ticket"), document.createTextNode("1"));
   const run = document.createElement("button");
   run.type = "button";
-  run.className = "form-ai-run";
-  run.append(document.createTextNode(state.ai.filling ? "채우는 중…" : "AI로 채우기"), cost);
+  run.className = `form-ai-run${state.ai.filling ? " busy" : ""}`;
+  run.append(textSpan("✦", "form-ai-spark"), document.createTextNode(state.ai.filling ? "채우는 중…" : "AI로 채우기"), cost);
   run.disabled = state.ai.filling || state.saving || outOfTickets();
   run.addEventListener("click", () => void fillWithAi(state));
   line.append(run);
   const tickets = aiState.tickets;
   if (tickets) {
     const left = Math.max(tickets.left - (state.ai.filling ? 1 : 0), 0);
+    const text = left.toLocaleString("ko");
     const count = document.createElement("span");
     count.className = "form-ai-tickets";
     count.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${left}장 남음`);
     count.title = ticketHelp(tickets);
-    count.append(ticketIcon("pick-ticket"), document.createTextNode(`${left.toLocaleString("ko")} / ${tickets.limit.toLocaleString("ko")}`));
-    line.append(count);
-    if (state.ai.tear) {
-      state.ai.tear = false;
-      requestAnimationFrame(() => tearTicket(count));
+    // 폼은 자주 다시 그린다 — 숫자가 굴러가던 중이면 이어서(처음부터) 굴린다.
+    const number = textSpan("", "ticket-left");
+    const shown = state.ai.shown;
+    if (shown) {
+      const rolling = shown.value === text && shown.from !== undefined && performance.now() < shown.until;
+      number.dataset.value = rolling ? shown.from : shown.value;
+      number.textContent = number.dataset.value;
     }
+    rollNumber(number, text);
+    if (shown?.value !== text) {
+      state.ai.shown = { value: text, from: shown?.value, until: Math.max(burstLandsAt, performance.now()) + 450 };
+    }
+    count.append(ticketIcon("pick-ticket"), number, document.createTextNode(` / ${tickets.limit.toLocaleString("ko")}`));
+    line.append(count);
   }
   if (state.ai.before) {
     const undo = document.createElement("button");
@@ -1692,6 +2177,30 @@ function formField(label, control, error) {
   field.append(name, control);
   if (error) field.append(sheetText(error, "form-error"));
   return field;
+}
+
+/** 카드 안 칸 하나 — 작은 이름(AI가 채웠으면 ✦ AI) · 서식 칸 · 오류. 이름을 누르면 칸 끝에 커서. */
+function formSub(key, label, editor, error, aiFilled) {
+  const sub = document.createElement("div");
+  sub.className = `form-sub form-sub-${key}`;
+  const head = document.createElement("div");
+  head.className = "form-sub-head";
+  head.append(textSpan(label, "form-label"));
+  if (aiFilled) head.append(textSpan("✦ AI", "form-ai-tag"));
+  head.addEventListener("click", () => {
+    if (editor.isContentEditable) focusEnd(editor);
+  });
+  sub.append(head, editor);
+  if (error) sub.append(sheetText(error, "form-error"));
+  return sub;
+}
+
+/** 칸 몇 개를 한 카드로 — 칸 사이는 가는 선 */
+function formCard(...subs) {
+  const card = document.createElement("div");
+  card.className = "form-card";
+  card.append(...subs);
+  return card;
 }
 
 function textControl(multiline, value, placeholder, onInput) {
@@ -1871,42 +2380,52 @@ function renderWordForm() {
     });
     body.append(formField("단어장", select, state.errors.book));
 
-    for (const [key, label, multiline, placeholder] of WORD_FIELDS) {
-      const control = textControl(multiline, state.fields[key], placeholder, (value) => {
+    // 단어 · 발음 · 의미 카드 → AI로 채우기 → 예문 · 예문 뜻 카드 → 설명 카드 → 사진 → 태그 · 북마크
+    const sub = (key) => {
+      const [, label, multiline, placeholder] = WORD_FIELDS.find(([name]) => name === key);
+      const editor = richControl(multiline, state.fields[key], placeholder, (value) => {
         state.fields[key] = value;
         if (key === state.translationField) state.meaningTouched = true;
         // AI가 바꾼 칸을 손으로 고치면 되돌리기는 거둔다(다시 그리지 않고 — 커서가 그대로 있게).
         if (state.ai.before && key in state.ai.before) {
           state.ai.before = null;
           saveSheet.querySelector(".form-ai-undo")?.remove();
-          for (const field of saveSheet.querySelectorAll(".form-field.ai-filled")) field.classList.remove("ai-filled");
+          for (const tag of saveSheet.querySelectorAll(".form-ai-tag")) tag.remove();
         }
       });
-      state.inputs[key] = control;
-      const field = formField(label, control, state.errors[key]);
-      if (state.ai.before && key in state.ai.before) field.classList.add("ai-filled");
-      body.append(field);
-      if (key === "term" && aiState.aiChat) body.append(aiFillRow(state));
-    }
+      state.inputs[key] = editor;
+      return formSub(key, label, editor, state.errors[key], Boolean(state.ai.before && key in state.ai.before));
+    };
+    body.append(formCard(sub("term"), sub("pronunciation"), sub("meaning")));
+    if (aiState.aiChat) body.append(aiFillRow(state));
+    body.append(formCard(sub("example"), sub("exampleMeaning")), formCard(sub("description")));
 
     body.append(photoField(state));
 
     const tags = textControl(false, state.tags, "N3, 조사 (쉼표로 구분)", (value) => {
       state.tags = value;
     });
-    body.append(formField("태그", tags, state.errors.tags));
-
-    const bookmark = document.createElement("label");
-    bookmark.className = "sheet-check";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = state.isBookmarked;
-    box.disabled = state.saving;
-    box.addEventListener("change", () => {
-      state.isBookmarked = box.checked;
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = "form-bookmark";
+    star.disabled = state.saving;
+    const showStar = () => {
+      star.setAttribute("aria-pressed", String(state.isBookmarked));
+      star.textContent = `${state.isBookmarked ? "★" : "☆"} 북마크`;
+    };
+    showStar();
+    star.addEventListener("click", () => {
+      state.isBookmarked = !state.isBookmarked;
+      showStar();
     });
-    bookmark.append(box, document.createTextNode("북마크"));
-    body.append(bookmark);
+    const tagRow = document.createElement("div");
+    tagRow.className = "form-tag-row";
+    tagRow.append(tags, star);
+    const tagField = document.createElement("div");
+    tagField.className = "form-field";
+    tagField.append(textSpan("태그", "form-label"), tagRow);
+    if (state.errors.tags) tagField.append(sheetText(state.errors.tags, "form-error"));
+    body.append(tagField);
 
     const uploading = state.photo && state.data?.cardPhotos && !photosFull(state.data);
     const label = state.saving ? (uploading ? "올리는 중…" : "추가하는 중…") : "추가";
@@ -1917,12 +2436,14 @@ function renderWordForm() {
 
   // 오류는 버튼 바로 위 — 칸이 길어 스크롤돼도 보이게.
   const error = state.error ? [sheetText(state.error, "sheet-error")] : [];
-  saveSheet.replaceChildren(head, body, ...error, foot);
+  formatBubble.hidden = true;
+  saveSheet.replaceChildren(head, body, ...error, foot, formatBubble);
   saveSheet.hidden = false;
   body.scrollTop = scrollTop;
+  body.addEventListener("scroll", updateFormatBubble);
   if (state.focusTerm && state.inputs.term) {
     state.focusTerm = false;
-    state.inputs.term.focus();
+    focusEnd(state.inputs.term);
   }
 }
 
@@ -1939,8 +2460,8 @@ function validateWordForm(state) {
   const say = lines();
   const errors = {};
   if (!state.bookId) errors.book = say.needBook;
-  if (!state.fields.term.trim()) errors.term = say.needTerm;
-  if (!state.fields.meaning.trim()) errors.meaning = say.needMeaning;
+  if (!stripInline(state.fields.term).trim()) errors.term = say.needTerm;
+  if (!stripInline(state.fields.meaning).trim()) errors.meaning = say.needMeaning;
   for (const [key] of WORD_FIELDS) {
     const limit = limits[key];
     if (!errors[key] && limit && state.fields[key].trim().length > limit) {
@@ -1960,7 +2481,7 @@ async function submitWordForm() {
   state.error = null;
   if (!validateWordForm(state)) {
     renderWordForm();
-    saveSheet.querySelector(".form-error")?.closest(".form-field")?.scrollIntoView({ block: "center" });
+    saveSheet.querySelector(".form-error")?.closest(".form-field, .form-sub")?.scrollIntoView({ block: "center" });
     return;
   }
   state.saving = true;
@@ -2026,11 +2547,11 @@ async function submitWordForm() {
 function fillMeaningFromTranslation(entry) {
   const state = wordForm;
   const key = state?.translationField;
-  if (!state || !key || state.id !== entry.id || state.meaningTouched || state.fields[key].trim()) return;
+  if (!state || !key || state.id !== entry.id || state.meaningTouched || stripInline(state.fields[key]).trim()) return;
   const meaning = translatedMeaning(entry);
   if (!meaning) return;
   state.fields[key] = meaning;
-  if (state.inputs[key]) state.inputs[key].value = meaning;
+  if (state.inputs[key]) setEditorMarkup(state.inputs[key], meaning);
 }
 
 // ── main이 보내는 상태 ─────────────────────────────────────

@@ -26,7 +26,7 @@ MAX_OUTPUT_TOKENS = 1000
 FILL_MAX_TOKENS = 600
 
 # 단어 카드 채우기가 돌려주는 칸. 모델은 이 모양의 JSON만 낼 수 있다(structured outputs).
-FILL_KEYS = ("reading", "meaning", "explanation", "example", "example_meaning")
+FILL_KEYS = ("reading", "meaning", "explanation", "example", "example_meaning", "example_term")
 FILL_SCHEMA = {
     "type": "object",
     "properties": {key: {"type": "string"} for key in FILL_KEYS},
@@ -55,14 +55,20 @@ class FillReply:
 
 
 def parse_fill(text: str) -> dict[str, str] | None:
-    """모델이 낸 JSON 글을 다섯 칸으로. 모양이 다르면 None."""
+    """모델이 낸 JSON 글을 여섯 칸으로. 모양이 다르면 None.
+
+    example_term은 예문 속에서 단어가 쓰인 부분이라 예문 글자 그대로여야 한다 — 예문에 없으면 비운다.
+    """
     try:
         data = json.loads(text)
     except ValueError:
         return None
     if not isinstance(data, dict):
         return None
-    return {key: str(data.get(key) or "").strip() for key in FILL_KEYS}
+    fields = {key: str(data.get(key) or "").strip() for key in FILL_KEYS}
+    if fields["example_term"] not in fields["example"]:
+        fields["example_term"] = ""
+    return fields
 
 
 class ModelError(Exception):

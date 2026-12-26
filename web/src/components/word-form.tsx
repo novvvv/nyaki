@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { RichField } from "@/components/rich-field";
+import { burstTicket, RollingNumber } from "@/components/ticket-burst";
 import { TicketIcon } from "@/components/ticket-icon";
 import {
   FieldLabel,
@@ -146,8 +147,10 @@ export function WordForm({ mode }: WordFormProps) {
   const [aiFill, setAiFill] = useState<AiFill | null>(null);
   const [aiError, setAiError] = useState<string>();
   const [tickets, setTickets] = useState<AiTickets | null>(null);
-  const [tears, setTears] = useState(0);
   const autoFilled = useRef(false);
+  // 티켓을 쓸 때 큰 티켓이 AI로 채우기 단추에서 튀어나와 남은 장수로 날아간다.
+  const aiButtonRef = useRef<HTMLButtonElement>(null);
+  const ticketCountRef = useRef<HTMLSpanElement>(null);
   const formRef = useRef(form);
   formRef.current = form;
 
@@ -300,7 +303,7 @@ export function WordForm({ mode }: WordFormProps) {
     setFilling(true);
     setAiError(undefined);
     // 보내는 순간 티켓을 찢는다 — 못 채우면 숫자는 그대로 돌아간다.
-    setTears((n) => n + 1);
+    burstTicket(aiButtonRef.current, ticketCountRef.current);
     try {
       const token = await getToken();
       if (!token) throw new ApiError("다시 로그인해 주세요.", 401);
@@ -398,6 +401,7 @@ export function WordForm({ mode }: WordFormProps) {
           <div className="-mt-3">
             <div className="flex flex-wrap items-center gap-2">
               <button
+                ref={aiButtonRef}
                 type="button"
                 onClick={() => void fillWithAi()}
                 disabled={filling || noTickets}
@@ -414,9 +418,11 @@ export function WordForm({ mode }: WordFormProps) {
                   aria-label={`AI 티켓 ${shownTickets.limit}장 중 ${ticketsLeft}장 남음`}
                   className="inline-flex items-center gap-1 text-[11px] tabular-nums text-ink/45"
                 >
-                  <TicketIcon tear={tears} />
-                  {ticketsLeft.toLocaleString("ko-KR")} /{" "}
-                  {shownTickets.limit.toLocaleString("ko-KR")}
+                  <TicketIcon />
+                  <span ref={ticketCountRef}>
+                    <RollingNumber value={ticketsLeft} />
+                  </span>{" "}
+                  / {shownTickets.limit.toLocaleString("ko-KR")}
                 </span>
               ) : null}
               {aiFill ? (

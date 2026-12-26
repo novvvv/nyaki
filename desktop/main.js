@@ -177,8 +177,19 @@ function settingsFile() {
  * captureAsExample: 원문 · 번역을 예문 · 예문 뜻에(끄면 단어 · 의미에). 처음 값은 예전 그대로.
  * "화면" — skin: 미니멀(웹 미니멀처럼 종이 · 먹, 처음 값) · 냐키(예전 모양). theme: 미니멀의 밝기
  * (처음 값은 dark, system은 맥 설정을 따른다).
+ * "AI" — aiEmphasis: AI로 채울 때 예문 속 단어를 칠한다. emphasisBold · emphasisUnderline ·
+ * emphasisHighlight: 칠하는 모양(겹쳐도 된다, 처음 값은 굵게 + 밑줄).
  */
-const prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "dark" };
+const prefs = {
+  capturePhoto: true,
+  captureAsExample: false,
+  skin: "minimal",
+  theme: "dark",
+  aiEmphasis: true,
+  emphasisBold: true,
+  emphasisUnderline: true,
+  emphasisHighlight: false,
+};
 /** 고르는 설정의 값 — 여기 없는 설정은 켜고 끄는 것(true · false)이다. */
 const PREF_CHOICES = { skin: ["minimal", "nyaki"], theme: ["system", "light", "dark"] };
 
@@ -985,6 +996,14 @@ function formPhoto(readId, photo) {
   return null;
 }
 
+/** 서식 기호(웹과 같은 **굵게** · ==형광== · ++밑줄++, 겹쳐도 된다)를 걷어 낸 글자. */
+function stripInline(text) {
+  const next = text.replace(/\*\*([\s\S]+?)\*\*|==([\s\S]+?)==|\+\+([\s\S]+?)\+\+/g, (_match, bold, highlight, underline) =>
+    stripInline(bold ?? highlight ?? underline),
+  );
+  return next;
+}
+
 // 단어장에 단어 넣기 — 채팅 한 줄(readId)에서, 또는 캡처 없이 직접(readId null — "단어 추가").
 // photo는 카드 사진(formPhoto). 돌려주는 것 — { ok, added?(그 줄의 추가 기록 전체),
 // word?(직접 넣었으면 새로 남긴 한 줄 { id, createdAt, added }), note?, error? }.
@@ -1012,8 +1031,9 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
       bookId,
       bookTitle: typeof bookTitle === "string" ? bookTitle : "",
       wordId: result.wordId,
-      term: String(fields.term ?? "").trim(),
-      meaning: String(fields.meaning ?? "").trim(),
+      // 채팅 알림 카드에 보일 글자 — 서식 기호(**굵게** · ==형광== · ++밑줄++)는 걷어 낸다.
+      term: stripInline(String(fields.term ?? "")).trim(),
+      meaning: stripInline(String(fields.meaning ?? "")).trim(),
       photo: result.photoSaved,
       at: new Date().toISOString(),
     };

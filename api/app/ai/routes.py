@@ -243,6 +243,8 @@ class FillResponse(BaseModel):
     explanation: str
     example: str
     example_meaning: str
+    # 예문 속에서 단어가 쓰인 부분(예문 글자 그대로, 없으면 빈 문자열) — 앱이 예문에서 강조할 자리
+    example_term: str
     tickets: TicketsResponse
 
 

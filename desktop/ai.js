@@ -7,7 +7,8 @@
 //     {"type":"refusal"|"error","message":"..."}  끝 — 티켓은 그대로
 //   Pro가 아니거나 티켓이 없거나 너무 빨리 물으면 처음부터 403 · 429로 막는다(detail에 안내 문구).
 // - 채우기: POST /v1/ai/fill { word, meaning, example, example_meaning } — 단어장에 추가 폼의 'AI로 채우기'.
-//     { reading, meaning, explanation, example, example_meaning, tickets } 한 번에 온다. 채웠을 때만 티켓 한 장.
+//     { reading, meaning, explanation, example, example_meaning, example_term, tickets } 한 번에 온다.
+//     example_term은 예문 속에서 단어가 쓰인 부분(예문 글자 그대로) — 폼이 예문에서 강조한다. 채웠을 때만 티켓 한 장.
 //
 // Pro인지 · 티켓이 남았는지는 서버가 정한다. 여기서는 화면을 여닫을 값만 받아 온다.
 // 바깥(fetch · 로그인)은 받아서 쓴다 — 가짜로 바꿔 시험할 수 있게.
@@ -151,6 +152,7 @@ function createAi({ apiBase, auth, fetchImpl = fetch }) {
         explanation: text("explanation"),
         example: text("example"),
         exampleMeaning: text("example_meaning"),
+        exampleTerm: text("example_term"),
       },
       tickets: toTickets(data?.tickets),
     };

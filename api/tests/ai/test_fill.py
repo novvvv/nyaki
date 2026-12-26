@@ -28,6 +28,7 @@ FILLED = {
     "explanation": "명사 · する를 붙여 동사로 쓴다",
     "example": "どうにかして脱出しないと。",
     "example_meaning": "어떻게든 탈출해야 해.",
+    "example_term": "脱出",
 }
 
 
@@ -168,7 +169,7 @@ def test_bad_requests(monkeypatch: pytest.MonkeyPatch) -> None:
     assert model.calls == []
 
 
-def test_parse_fill_keeps_only_the_five_fields() -> None:
+def test_parse_fill_keeps_only_the_six_fields() -> None:
     parsed = parse_fill('{"reading": " だっしゅつ ", "meaning": "탈출", "extra": "x", "example": null}')
     assert parsed == {
         "reading": "だっしゅつ",
@@ -176,6 +177,12 @@ def test_parse_fill_keeps_only_the_five_fields() -> None:
         "explanation": "",
         "example": "",
         "example_meaning": "",
+        "example_term": "",
     }
+    # 예문에 없는 강조 자리는 비운다
+    parsed = parse_fill('{"example": "ご飯を食べた。", "example_term": "食べる"}')
+    assert parsed is not None and parsed["example_term"] == ""
+    parsed = parse_fill('{"example": "ご飯を食べた。", "example_term": "食べた"}')
+    assert parsed is not None and parsed["example_term"] == "食べた"
     assert parse_fill("not json") is None
     assert parse_fill("[1, 2]") is None

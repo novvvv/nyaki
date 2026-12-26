@@ -1,10 +1,15 @@
-/* 냐키 데스크탑 — 웹 미니멀 스킨의 종이 · 먹 색, 말풍선은 웹 오늘 복습 카드처럼
-   먹 테두리에 분홍 그림자. 창 바탕은 투명하다. */
+/* 냐키 데스크탑 — 말풍선은 웹 오늘 복습 카드처럼 먹 테두리에 분홍 그림자. 창 바탕은 투명하다.
+   화면 스킨은 설정에서 고른다: 냐키(아래 :root 색 — 흰 말풍선 · 회색 채팅)와 미니멀(body.skin-minimal —
+   웹 미니멀처럼 종이색 · 먹색에 명조, 밝기는 body.theme-dark). 색은 모두 아래 변수로 쓴다. */
 
 :root {
-  --paper: #ffffff;
+  --paper: #ffffff; /* 말풍선 · 단추 · 입력 칸 면 */
+  --chat-bg: #efeff2; /* 채팅 · 설정 바탕 */
   --ink: #1c1c1e;
   --ink-soft: rgba(28, 28, 30, 0.56);
+  --ink-hover: #3a3a3c; /* 먹색 단추에 올렸을 때 */
+  --on-ink: #fff; /* 먹색 면 위 글씨 */
+  --edge: #000; /* 가는 테두리 색(옅게 섞어 쓴다) */
   --line: #dcdce0;
   --blush: #efd6d6;
   --blush-soft: #f7e9e9;
@@ -19,6 +24,55 @@
 body.character-cat {
   --figure-height: 86px;
   --bubble-tail-right: 77px;
+}
+
+/* 미니멀 — nyaki.kr 미니멀 스킨의 종이 · 먹(web/src/app/globals.css). 모양은 그대로 둥글고 색과 글꼴만.
+   글꼴은 맥에 들어 있는 명조(한글 AppleMyungjo, 일본어 히라기노 명조). */
+body.skin-minimal {
+  --paper: #fcfbf8;
+  --chat-bg: #f7f6f2;
+  --ink: #1d1c1a;
+  --ink-soft: rgba(29, 28, 26, 0.56);
+  --ink-hover: #3a3936;
+  --on-ink: #f7f6f2;
+  --edge: #1d1c1a;
+  --line: #d8d5cc;
+  --blush: #ebe9e3;
+  --blush-soft: #efede7;
+  font-family: "AppleMyungjo", "Hiragino Mincho ProN", serif;
+}
+
+body.skin-minimal.theme-dark {
+  --paper: #2c2b29;
+  --chat-bg: #1a1a19;
+  --ink: #e6e3dc;
+  --ink-soft: rgba(230, 227, 220, 0.56);
+  --ink-hover: #cfccc4;
+  --on-ink: #1a1a19;
+  --edge: #e6e3dc;
+  --line: #3a3935;
+  --blush: #2a2927;
+  --blush-soft: #222220;
+  color-scheme: dark;
+}
+
+body.skin-minimal .reading {
+  font-family: "Hiragino Mincho ProN", "AppleMyungjo", serif;
+}
+
+body.skin-minimal .translation-text,
+body.skin-minimal .added-meaning {
+  font-family: "AppleMyungjo", "Hiragino Mincho ProN", serif;
+}
+
+/* 단어장에 추가 폼은 미니멀에서도 늘 어둡게 — 웹 미니멀 다크의 먹색으로 */
+body.skin-minimal .save-sheet {
+  --sheet-bg: #1a1a19;
+  --sheet-field: #262523;
+  --sheet-line: rgba(230, 227, 220, 0.14);
+  --sheet-text: #e6e3dc;
+  --sheet-soft: rgba(230, 227, 220, 0.6);
+  --sheet-on-text: #1a1a19;
 }
 
 .nyaki[hidden],
@@ -349,7 +403,7 @@ body {
   max-width: calc(100vw - 32px);
   padding: 12px 14px 10px;
   background: var(--paper);
-  border: 1px solid rgba(28, 28, 30, 0.8);
+  border: 1px solid color-mix(in srgb, var(--ink) 80%, transparent);
   border-radius: 16px;
   box-shadow: 0 8px 0 -1px var(--blush);
   animation: pop 160ms ease-out;
@@ -368,8 +422,8 @@ body {
   width: 12px;
   height: 12px;
   background: var(--paper);
-  border-right: 1px solid rgba(28, 28, 30, 0.8);
-  border-bottom: 1px solid rgba(28, 28, 30, 0.8);
+  border-right: 1px solid color-mix(in srgb, var(--ink) 80%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 80%, transparent);
   transform: rotate(45deg);
 }
 
@@ -508,7 +562,7 @@ body {
   color: var(--ink);
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: rgba(28, 28, 30, 0.3);
+  text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
   text-underline-offset: 4px;
 }
 
@@ -530,12 +584,12 @@ body {
   width: 340px;
   height: 640px;
   overflow: hidden;
-  background: #efeff2;
+  background: var(--chat-bg);
   border-radius: 28px;
   box-shadow:
     0 18px 44px rgba(0, 0, 0, 0.16),
     0 2px 6px rgba(0, 0, 0, 0.05),
-    0 0 0 1px rgba(0, 0, 0, 0.07);
+    0 0 0 1px color-mix(in srgb, var(--edge) 7%, transparent);
   animation: pop 160ms ease-out;
 }
 
@@ -578,8 +632,8 @@ body {
   background: var(--paper);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.06),
-    0 0 0 1px rgba(0, 0, 0, 0.04);
-  color: rgba(28, 28, 30, 0.6);
+    0 0 0 1px color-mix(in srgb, var(--edge) 4%, transparent);
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
   cursor: pointer;
 }
 
@@ -609,7 +663,7 @@ body {
   padding: 0;
   border: 0;
   background: none;
-  color: rgba(28, 28, 30, 0.45);
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
   font: inherit;
   font-size: 11px;
   line-height: 1.4;
@@ -623,9 +677,9 @@ body {
 }
 
 .chat-plan .plan-up {
-  color: rgba(28, 28, 30, 0.7);
+  color: color-mix(in srgb, var(--ink) 70%, transparent);
   text-decoration: underline;
-  text-decoration-color: rgba(28, 28, 30, 0.25);
+  text-decoration-color: color-mix(in srgb, var(--ink) 25%, transparent);
   text-underline-offset: 2px;
 }
 
@@ -642,19 +696,19 @@ body {
   margin-top: 2px;
   padding: 1px 8px 1px 6px;
   border-radius: 999px;
-  background: rgba(28, 28, 30, 0.06);
-  color: rgba(28, 28, 30, 0.7);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: color-mix(in srgb, var(--ink) 70%, transparent);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: default;
 }
 
 .chat-plan.tickets.empty {
-  color: rgba(28, 28, 30, 0.4);
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
 
 .chat-plan .ticket-limit {
-  color: rgba(28, 28, 30, 0.35);
+  color: color-mix(in srgb, var(--ink) 35%, transparent);
   font-weight: 500;
 }
 
@@ -687,12 +741,12 @@ body {
   border: 0;
   border-radius: 999px;
   background: none;
-  color: rgba(28, 28, 30, 0.5);
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
   cursor: pointer;
 }
 
 .chat-icon:hover {
-  background: rgba(28, 28, 30, 0.06);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
 }
 
@@ -714,7 +768,7 @@ body {
   padding: 8px 12px;
   border-radius: 14px;
   background: var(--paper);
-  color: rgba(28, 28, 30, 0.75);
+  color: color-mix(in srgb, var(--ink) 75%, transparent);
   font-size: 11.5px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -861,7 +915,7 @@ body {
   padding: 4px 4px 7px;
   border-radius: 18px 18px 6px 18px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .photo {
@@ -874,7 +928,7 @@ body {
 
 .photo-gone {
   padding: 4px 8px 0;
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--on-ink) 60%, transparent);
   font-size: 11px;
 }
 
@@ -899,8 +953,8 @@ body {
 .me-quote {
   margin-bottom: 5px;
   padding-left: 7px;
-  border-left: 2px solid rgba(255, 255, 255, 0.3);
-  color: rgba(255, 255, 255, 0.62);
+  border-left: 2px solid color-mix(in srgb, var(--on-ink) 30%, transparent);
+  color: color-mix(in srgb, var(--on-ink) 62%, transparent);
   font-size: 11px;
   line-height: 1.4;
 }
@@ -913,7 +967,7 @@ body {
 
 .day {
   align-self: center;
-  color: rgba(28, 28, 30, 0.42);
+  color: color-mix(in srgb, var(--ink) 42%, transparent);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
@@ -933,8 +987,8 @@ body {
   border: 0;
   border-radius: 999px;
   background: var(--paper);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
-  color: rgba(28, 28, 30, 0.62);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 6%, transparent);
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
   font: inherit;
   font-size: 11.5px;
   line-height: 1.4;
@@ -942,7 +996,7 @@ body {
 }
 
 .msg-actions button:hover {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 14%, transparent);
   color: var(--ink);
 }
 
@@ -955,14 +1009,14 @@ body {
 .msg-actions button.accent {
   background: var(--ink);
   box-shadow: none;
-  color: #fff;
+  color: var(--on-ink);
   font-weight: 600;
 }
 
 .msg-actions button.accent:hover {
-  background: #3a3a3c;
+  background: var(--ink-hover);
   box-shadow: none;
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .chat-notice .msg-actions {
@@ -1006,7 +1060,7 @@ body {
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: #efeff2;
+  background: var(--chat-bg);
   color: var(--ink);
   animation: sheet-in 160ms ease-out;
 }
@@ -1033,7 +1087,7 @@ body {
 
 .settings-label {
   margin: 0 0 0 6px;
-  color: rgba(28, 28, 30, 0.5);
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -1045,7 +1099,7 @@ body {
   padding: 12px 14px;
   border-radius: 16px;
   background: var(--paper);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
 }
 
 .settings-email {
@@ -1057,7 +1111,7 @@ body {
 
 .settings-text {
   margin: 0;
-  color: rgba(28, 28, 30, 0.6);
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
   font-size: 12px;
   line-height: 1.55;
 }
@@ -1079,7 +1133,7 @@ body {
 
 .settings-item + .settings-item {
   padding-top: 10px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-top: 1px solid color-mix(in srgb, var(--edge) 6%, transparent);
 }
 
 .settings-toggle {
@@ -1103,7 +1157,7 @@ body {
   height: 22px;
   margin: 0;
   border-radius: 999px;
-  background: rgba(28, 28, 30, 0.16);
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
   transition: background 160ms ease;
   appearance: none;
   cursor: pointer;
@@ -1127,11 +1181,44 @@ body {
 }
 
 .settings-toggle input:checked::after {
+  background: var(--on-ink);
   transform: translateX(14px);
 }
 
+/* 고르기 — 옅은 알약 안에 칸 단추, 고른 칸만 먹색(웹 설정의 고르기처럼) */
+.settings-choice {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.settings-choice button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.settings-choice button:hover {
+  color: var(--ink);
+}
+
+.settings-choice button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 600;
+}
+
 .settings-toggle input:focus-visible {
-  outline: 2px solid rgba(28, 28, 30, 0.35);
+  outline: 2px solid color-mix(in srgb, var(--ink) 35%, transparent);
   outline-offset: 2px;
 }
 
@@ -1156,6 +1243,7 @@ body {
   --sheet-text: #f5f5f7;
   --sheet-soft: rgba(245, 245, 247, 0.6);
   --sheet-error: #f0907a;
+  --sheet-on-text: #1c1c1e; /* 밝은 단추 위 글씨 */
   position: absolute;
   inset: 0;
   display: flex;
@@ -1395,7 +1483,7 @@ select.form-input {
 
 .sheet-foot button.primary {
   background: var(--sheet-text);
-  color: var(--ink);
+  color: var(--sheet-on-text);
   font-weight: 600;
 }
 
@@ -1422,7 +1510,7 @@ select.form-input {
   background: var(--paper);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.05),
-    0 0 0 1px rgba(0, 0, 0, 0.06);
+    0 0 0 1px color-mix(in srgb, var(--edge) 6%, transparent);
 }
 
 .composer-lock {
@@ -1432,7 +1520,7 @@ select.form-input {
   gap: 6px;
   min-width: 0;
   margin: 0;
-  color: rgba(28, 28, 30, 0.4);
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
   font-size: 11.5px;
   line-height: 1.3;
   cursor: default;
@@ -1464,7 +1552,7 @@ select.form-input {
   border: 0;
   border-radius: 999px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -1472,7 +1560,7 @@ select.form-input {
 }
 
 .composer-go:hover {
-  background: #3a3a3c;
+  background: var(--ink-hover);
 }
 
 .composer-go svg {
@@ -1490,7 +1578,7 @@ select.form-input {
   padding: 0 11px 0 8px;
   border: 0;
   border-radius: 999px;
-  background: rgba(28, 28, 30, 0.06);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
   font: inherit;
   font-size: 12.5px;
@@ -1499,7 +1587,7 @@ select.form-input {
 }
 
 .composer-add:hover {
-  background: rgba(28, 28, 30, 0.11);
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
 }
 
 .composer-add svg {
@@ -1549,7 +1637,7 @@ select.form-input {
 }
 
 .composer-input::placeholder {
-  color: rgba(28, 28, 30, 0.4);
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
 
 .composer-input:disabled {
@@ -1566,7 +1654,7 @@ select.form-input {
   border: 0;
   border-radius: 999px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   cursor: pointer;
 }
 
@@ -1595,7 +1683,7 @@ select.form-input {
   margin-right: 6px;
   padding: 4px 4px 4px 9px;
   border-radius: 10px;
-  background: rgba(28, 28, 30, 0.05);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   font-size: 11.5px;
   line-height: 1.4;
 }
@@ -1630,14 +1718,14 @@ select.form-input {
 }
 
 .composer-context button:hover {
-  background: rgba(28, 28, 30, 0.08);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
 }
 
 /* 입력칸 아래 티켓 안내 — 작은 회색 글씨 */
 .composer-note {
   margin: 6px 0 0;
-  color: rgba(28, 28, 30, 0.42);
+  color: color-mix(in srgb, var(--ink) 42%, transparent);
   font-size: 10.5px;
   line-height: 1.3;
   text-align: center;

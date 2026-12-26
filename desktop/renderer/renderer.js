@@ -75,6 +75,9 @@ const LINES = {
     prefExampleHelp: (on) =>
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 드려요. 단어 · 의미는 직접 써 주세요." : "읽은 글자는 단어, 번역은 의미에 넣어 드려요.",
     webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있어요.",
+    skinHelp: (skin) =>
+      skin === "nyaki" ? "흰 말풍선에 고딕 글씨예요." : "nyaki.kr 미니멀처럼 종이색 바탕에 명조 글씨예요.",
+    themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
     clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -137,6 +140,9 @@ const LINES = {
     prefExampleHelp: (on) =>
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 주겠다냥. 단어 · 의미는 직접 써 달라냥." : "읽은 글자는 단어, 번역은 의미에 넣어 주겠다냥.",
     webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있다냥.",
+    skinHelp: (skin) =>
+      skin === "nyaki" ? "흰 말풍선에 고딕 글씨다냥." : "nyaki.kr 미니멀처럼 종이색 바탕에 명조 글씨다냥.",
+    themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
     clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -395,12 +401,25 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
-/** 설정의 단어장에 추가 토글(main.js prefs) — 캡처한 줄에서 폼을 열 때 쓴다. */
-let prefs = { capturePhoto: true, captureAsExample: false };
+/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때)과 화면 스킨 · 밝기. */
+let prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "system" };
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+/** 화면 스킨 — 미니멀이면 body.skin-minimal, 그중 어두우면 theme-dark(style.css). 냐키는 늘 밝다. */
+function applyLook() {
+  const minimal = prefs.skin !== "nyaki";
+  const dark = minimal && (prefs.theme === "dark" || (prefs.theme !== "light" && darkQuery.matches));
+  document.body.classList.toggle("skin-minimal", minimal);
+  document.body.classList.toggle("theme-dark", dark);
+}
+
+applyLook();
+darkQuery.addEventListener("change", applyLook);
 void window.nyaki
   .getPrefs()
   .then((saved) => {
     prefs = { ...prefs, ...saved };
+    applyLook();
   })
   .catch(() => {});
 
@@ -1093,6 +1112,39 @@ function settingsToggle(label, help, key) {
   return wrap;
 }
 
+/** 고르는 줄 — 이름 · 칸 단추(고른 칸만 먹색), 그 아래 설명. 바꾸면 바로 화면에 쓰고 settings.json에 남긴다. */
+function settingsChoice(label, help, key, options) {
+  const row = document.createElement("div");
+  row.className = "settings-toggle";
+  const name = document.createElement("span");
+  name.className = "settings-toggle-name";
+  name.textContent = label;
+  const choice = document.createElement("div");
+  choice.className = "settings-choice";
+  choice.setAttribute("role", "group");
+  choice.setAttribute("aria-label", label);
+  for (const [value, text] of options) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.textContent = text;
+    option.setAttribute("aria-pressed", String(prefs[key] === value));
+    option.addEventListener("click", async () => {
+      if (prefs[key] === value) return;
+      prefs = { ...prefs, [key]: value };
+      applyLook();
+      renderSettings();
+      const saved = await window.nyaki.setPref(key, value).catch(() => null);
+      if (saved) prefs = { ...prefs, ...saved };
+    });
+    choice.append(option);
+  }
+  row.append(name, choice);
+  const wrap = document.createElement("div");
+  wrap.className = "settings-item";
+  wrap.append(row, sheetText(help, "settings-text"));
+  return wrap;
+}
+
 function renderSettings() {
   const state = settings;
   if (!state) return;
@@ -1137,6 +1189,24 @@ function renderSettings() {
     );
   }
   body.append(settingsGroup("계정", ...accountParts));
+
+  // 화면 — 스킨, 미니멀이면 밝기도
+  const look = [
+    settingsChoice("스킨", say.skinHelp(prefs.skin), "skin", [
+      ["minimal", "미니멀"],
+      ["nyaki", "냐키"],
+    ]),
+  ];
+  if (prefs.skin !== "nyaki") {
+    look.push(
+      settingsChoice("밝기", say.themeHelp, "theme", [
+        ["system", "시스템"],
+        ["light", "라이트"],
+        ["dark", "다크"],
+      ]),
+    );
+  }
+  body.append(settingsGroup("화면", ...look));
 
   // 단어장에 추가 — 캡처한 줄에서 폼을 열 때
   body.append(

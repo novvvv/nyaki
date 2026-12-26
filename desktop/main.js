@@ -172,11 +172,21 @@ function settingsFile() {
 }
 
 /**
- * 채팅 설정의 "단어장에 추가" 토글 — 캡처한 줄에서 폼을 열 때.
- * capturePhoto: 고른 화면을 카드 사진으로 넣어 둔다. captureAsExample: 원문 · 번역을 예문 · 예문 뜻에
- * (끄면 단어 · 의미에). 처음 값은 예전 그대로.
+ * 채팅 설정.
+ * "단어장에 추가" 토글 — 캡처한 줄에서 폼을 열 때. capturePhoto: 고른 화면을 카드 사진으로 넣어 둔다.
+ * captureAsExample: 원문 · 번역을 예문 · 예문 뜻에(끄면 단어 · 의미에). 처음 값은 예전 그대로.
+ * "화면" — skin: 미니멀(웹 미니멀처럼 종이 · 먹, 처음 값) · 냐키(예전 모양). theme: 미니멀의 밝기
+ * (system은 맥 설정을 따른다).
  */
-const prefs = { capturePhoto: true, captureAsExample: false };
+const prefs = { capturePhoto: true, captureAsExample: false, skin: "minimal", theme: "system" };
+/** 고르는 설정의 값 — 여기 없는 설정은 켜고 끄는 것(true · false)이다. */
+const PREF_CHOICES = { skin: ["minimal", "nyaki"], theme: ["system", "light", "dark"] };
+
+function validPref(key, value) {
+  if (!Object.hasOwn(prefs, key)) return false;
+  const choices = PREF_CHOICES[key];
+  return choices ? choices.includes(value) : typeof value === "boolean";
+}
 
 function loadSettings() {
   try {
@@ -184,7 +194,7 @@ function loadSettings() {
     if (CHARACTERS.some(([id]) => id === saved.character)) character = saved.character;
     if (typeof saved.lastBookId === "string") lastBookId = saved.lastBookId;
     for (const key of Object.keys(prefs)) {
-      if (typeof saved[key] === "boolean") prefs[key] = saved[key];
+      if (validPref(key, saved[key])) prefs[key] = saved[key];
     }
   } catch {
     // 처음 켤 때는 파일이 없다 — 기본값(냐키).
@@ -1026,11 +1036,11 @@ ipcMain.handle("nyaki:account", () => {
   return { status: "out" };
 });
 
-// 설정 화면의 토글 — { capturePhoto, captureAsExample }. 바꾸면 settings.json에 남긴다.
+// 설정 화면의 토글 · 고르기 — { capturePhoto, captureAsExample, skin, theme }. 바꾸면 settings.json에 남긴다.
 ipcMain.handle("nyaki:prefs", () => ({ ...prefs }));
 
 ipcMain.handle("nyaki:set-pref", (_event, key, value) => {
-  if (Object.hasOwn(prefs, key) && typeof value === "boolean") {
+  if (validPref(key, value)) {
     prefs[key] = value;
     saveSettings();
   }

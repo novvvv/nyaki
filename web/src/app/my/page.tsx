@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { loadTicketBurst, saveTicketBurst } from "@/components/ticket-burst";
 import { Card, PageHeader, SubtleButton, TextInput } from "@/components/ui";
 import {
   checkIn,
@@ -124,6 +125,35 @@ function DelayHintToggle() {
         setOn(next);
         saveShowDelays(next);
       }}
+      className={cn(
+        "px-3.5 py-1.5 text-xs",
+        on && "border-ink bg-ink text-cream hover:text-cream",
+      )}
+    >
+      {on ? "켜짐" : "꺼짐"}
+    </SubtleButton>
+  );
+}
+
+/**
+ * AI 티켓을 쓸 때 큰 티켓이 찢어지는 움직임(components/ticket-burst.tsx)을 보일지.
+ * 끄면 남은 장수 숫자만 굴러 준다. 이 브라우저에만 남고, 누르는 즉시 반영된다.
+ */
+function TicketBurstToggle() {
+  const [on, setOn] = useState(loadTicketBurst);
+  const app = useAppMode();
+  const toggle = () => {
+    const next = !on;
+    setOn(next);
+    saveTicketBurst(next);
+  };
+
+  if (app) return <Switch on={on} onClick={toggle} />;
+
+  return (
+    <SubtleButton
+      aria-pressed={on}
+      onClick={toggle}
       className={cn(
         "px-3.5 py-1.5 text-xs",
         on && "border-ink bg-ink text-cream hover:text-cream",
@@ -1159,6 +1189,13 @@ export default function MyPage() {
             hint="미니멀은 명조와 가는 선으로 노트처럼, 냐키는 둥근 카드와 둥근 글씨로"
           >
             <SiteSkinPicker />
+          </Field>
+          <Field
+            title="티켓 찢기 효과"
+            hint="AI 티켓을 쓸 때 큰 티켓이 찢어져요. 끄면 남은 장수만 바뀌어요"
+            inline
+          >
+            <TicketBurstToggle />
           </Field>
         </div>
       </section>

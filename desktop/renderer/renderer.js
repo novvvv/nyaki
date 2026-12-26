@@ -78,6 +78,7 @@ const LINES = {
       skin === "nyaki" ? "흰 말풍선에 회색 채팅이에요." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨예요.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 둬요. 활용된 꼴(食べた)도 찾아요.",
+    burstHelp: "티켓을 쓸 때 큰 티켓이 찢어져요. 끄면 남은 장수만 바뀌어요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
     clearError: "기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -144,6 +145,7 @@ const LINES = {
       skin === "nyaki" ? "흰 말풍선에 회색 채팅이다냥." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨다냥.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 두겠다냥. 활용된 꼴(食べた)도 찾는다냥.",
+    burstHelp: "티켓을 쓸 때 큰 티켓을 찢어 보이겠다냥. 끄면 남은 장수만 바뀐다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
     clearError: "기록을 못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -402,7 +404,7 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
-/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기, AI 강조. */
+/** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기, AI 강조 · 티켓 찢기. */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -412,6 +414,7 @@ let prefs = {
   emphasisBold: true,
   emphasisUnderline: true,
   emphasisHighlight: false,
+  ticketBurst: true,
 };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -867,7 +870,7 @@ function ticketIcon(className = "ticket-icon") {
 // ── 티켓 쓰기 움직임 ─────────────────────────────────────────
 // 냐키 창(채팅 · 단어장에 추가 폼) 가운데에 큰 티켓이 톡 튀어나와 흔들리다가 절취선에서 찢어진다. 오른쪽 조각은 돌며 떨어지고,
 // 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다(웹 ticket-burst.tsx와 같다).
-// 움직임 줄이기를 켰으면 티켓은 띄우지 않고 숫자만 바뀐다.
+// 움직임 줄이기를 켰거나 설정의 티켓 찢기 효과를 껐으면 티켓은 띄우지 않고 숫자만 바뀐다.
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** 큰 티켓의 왼쪽 조각이 숫자에 닿는 때(performance.now) — 그때 숫자를 굴린다. */
@@ -884,7 +887,7 @@ const BURST_RIGHT =
 
 /** area(채팅 · 폼) 가운데에서 티켓 한 장을 찢어 target(남은 장수 숫자)으로 보낸다. */
 function ticketBurst(area, target) {
-  if (reduceMotion.matches || !area) return;
+  if (reduceMotion.matches || !prefs.ticketBurst || !area) return;
   const box = area.getBoundingClientRect();
   if (!box.width) return;
   const left = Math.min(Math.max(box.left + box.width / 2 - BURST_W / 2, 6), window.innerWidth - BURST_W - 6);
@@ -1498,10 +1501,13 @@ function renderSettings() {
     ),
   );
 
-  // AI — AI로 채우기(Pro)가 예문 속 단어를 칠할지, 어떤 모양으로
-  const emphasis = [settingsToggle("예문 속 단어 강조", say.emphasisHelp, "aiEmphasis")];
-  if (prefs.aiEmphasis) emphasis.push(settingsEmphasisStyle());
-  body.append(settingsGroup("AI", ...emphasis));
+  // AI — 티켓을 쓸 때 찢어지는 움직임, AI로 채우기(Pro)가 예문 속 단어를 칠할지 · 어떤 모양으로
+  const aiParts = [
+    settingsToggle("티켓 찢기 효과", say.burstHelp, "ticketBurst"),
+    settingsToggle("예문 속 단어 강조", say.emphasisHelp, "aiEmphasis"),
+  ];
+  if (prefs.aiEmphasis) aiParts.push(settingsEmphasisStyle());
+  body.append(settingsGroup("AI", ...aiParts));
 
   // 바로가기
   body.append(settingsGroup("바로가기", sheetText(say.webHelp, "settings-text"), actionsRow([["nyaki.kr 열기", () => window.nyaki.openWeb(), true]])));

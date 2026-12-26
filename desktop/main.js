@@ -178,7 +178,8 @@ function settingsFile() {
  * "화면" — skin: 미니멀(웹 미니멀처럼 종이 · 먹, 처음 값) · 냐키(예전 모양). theme: 미니멀의 밝기
  * (처음 값은 dark, system은 맥 설정을 따른다).
  * "AI" — aiEmphasis: AI로 채울 때 예문 속 단어를 칠한다. emphasisBold · emphasisUnderline ·
- * emphasisHighlight: 칠하는 모양(겹쳐도 된다, 처음 값은 굵게 + 밑줄).
+ * emphasisHighlight: 칠하는 모양(겹쳐도 된다, 처음 값은 굵게 + 밑줄). ticketBurst: 티켓을 쓸 때
+ * 큰 티켓이 찢어지는 움직임(끄면 남은 장수 숫자만 굴러 준다).
  */
 const prefs = {
   capturePhoto: true,
@@ -189,6 +190,7 @@ const prefs = {
   emphasisBold: true,
   emphasisUnderline: true,
   emphasisHighlight: false,
+  ticketBurst: true,
 };
 /** 고르는 설정의 값 — 여기 없는 설정은 켜고 끄는 것(true · false)이다. */
 const PREF_CHOICES = { skin: ["minimal", "nyaki"], theme: ["system", "light", "dark"] };

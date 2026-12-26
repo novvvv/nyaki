@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
  * 절취선에서 찢어진다.
  * 오른쪽 조각은 돌며 떨어지고, 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다.
  * 맥 앱(desktop/renderer/renderer.js ticketBurst · rollNumber)과 같은 모양 · 같은 시간이다.
- * 움직임 줄이기를 켰으면 티켓은 띄우지 않고 숫자만 바뀐다(globals.css).
+ * 움직임 줄이기를 켰거나 마이페이지에서 티켓 찢기 효과를 껐으면 티켓은 띄우지 않고 숫자만
+ * 바뀐다(globals.css).
  */
 
 const LAND_MS = 900;
@@ -21,6 +22,25 @@ const LEFT =
   "M10 2H65A5 5 0 0 0 70 7L68 10.5 72 14 68 17.5 72 21 68 24.5 72 28 68 31.5 72 35 68 38.5 72 42 70 45A5 5 0 0 0 65 50H10A8 8 0 0 1 2 42V10A8 8 0 0 1 10 2Z";
 const RIGHT =
   "M75 2H90A8 8 0 0 1 98 10V42A8 8 0 0 1 90 50H75A5 5 0 0 0 70 45L72 42 68 38.5 72 35 68 31.5 72 28 68 24.5 72 21 68 17.5 72 14 68 10.5 70 7A5 5 0 0 0 75 2Z";
+
+const BURST_KEY = "nyaki.ticketBurst";
+
+/** 티켓 찢기 효과를 보일지 — 처음엔 켜짐. 기기마다 다른 화면 설정이라 이 브라우저에만 남는다. */
+export function loadTicketBurst(): boolean {
+  try {
+    return window.localStorage.getItem(BURST_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function saveTicketBurst(on: boolean) {
+  try {
+    window.localStorage.setItem(BURST_KEY, on ? "on" : "off");
+  } catch {
+    // 사생활 보호 모드 등에서 막힐 수 있다. 기억 못 해도 동작에는 지장 없다.
+  }
+}
 
 /** 큰 티켓의 왼쪽 조각이 숫자에 닿는 때(performance.now) — 그때 숫자를 굴린다. */
 let landsAt = 0;
@@ -39,7 +59,7 @@ export function burstTicket(
   area: HTMLElement | null,
   target: HTMLElement | null,
 ) {
-  if (reducedMotion()) return;
+  if (reducedMotion() || !loadTicketBurst()) return;
   const root = document.documentElement;
   const box = area
     ? area.getBoundingClientRect()

@@ -11,6 +11,10 @@ import { cn } from "@/lib/utils";
 
 /** 탭 아이콘 — 먹색 선 그림. 고른 탭만 안을 형광펜 노랑으로 채운다. */
 const ICONS: Record<string, ReactNode> = {
+  // 냐키 머리(귀 둘 · 둥근 얼굴) — 휴대폰 냐키 채팅
+  "/app": (
+    <path d="M5.2 9.6 6 4.2l4.2 3.1h3.6L18 4.2l.8 5.4c.8 1.1 1.2 2.4 1.2 3.7 0 4.1-3.6 6.7-8 6.7s-8-2.6-8-6.7c0-1.3.4-2.6 1.2-3.7z" />
+  ),
   "/today": (
     <>
       <path d="M4 10.5 12 4l8 6.5V20H4z" />
@@ -69,9 +73,9 @@ const WEB_TABS: Tab[] = navItems.map((item) => ({
   }[item.href],
 }));
 
-/** 앱 — 오늘 화면이 첫 탭이다. 단어 다운로드는 오늘 화면에서 들어간다. */
+/** 앱 — 휴대폰 냐키 채팅(/app)이 첫 탭이다. 오늘 화면(/today)은 주소로만 남아 있다. */
 const APP_TABS: Tab[] = [
-  { href: "/today", label: "오늘" },
+  { href: "/app", label: "냐키" },
   { href: "/word-books", label: "단어장" },
   { href: "/review", label: "테스트" },
   { href: "/word-books/overview", label: "통계" },
@@ -85,11 +89,7 @@ export function isAppTabRoot(pathname: string): boolean {
 
 /** 지금 화면이 속한 앱 탭 — 앱 위 바의 뒤로 가기가 갈 곳이 없을 때 이리로 간다. */
 export function appTabFor(pathname: string): Tab | undefined {
-  return APP_TABS.find((tab) =>
-    tab.href === "/today"
-      ? pathname === "/today"
-      : isActive(pathname, tab.href),
-  );
+  return APP_TABS.find((tab) => isActive(pathname, tab.href));
 }
 
 /**
@@ -103,12 +103,10 @@ export function MobileTabBar() {
   // 맥 앱 · 다운로드)도 탭 없이 — 소개용 머리말이 길을 낸다. 앱에서는 늘 보인다.
   if (pathname === "/login") return null;
   if (!appMode && isMarketingPath(pathname)) return null;
+  // 브라우저로 연 휴대폰 냐키(/app)는 채팅만 — 웹 탭에는 냐키 탭이 없다.
+  if (!appMode && pathname === "/app") return null;
   const tabs = appMode ? APP_TABS : WEB_TABS;
-  const current = tabs.find((tab) =>
-    tab.href === "/today"
-      ? pathname === "/today"
-      : isActive(pathname, tab.href),
-  );
+  const current = tabs.find((tab) => isActive(pathname, tab.href));
 
   return (
     <nav

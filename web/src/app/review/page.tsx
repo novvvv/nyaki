@@ -1656,14 +1656,14 @@ export default function ReviewPage() {
             다시 하기
           </button>
           <Link
-            href={appMode ? "/today" : "/word-books"}
+            href={appMode ? "/app" : "/word-books"}
             className={cn(
               "whitespace-nowrap text-sm text-ink/60 transition-colors hover:text-ink",
               appMode && "rounded-full border border-ink/20 py-3.5 text-ink",
               minimal && "rounded-none",
             )}
           >
-            {appMode ? "오늘 화면" : "내 단어장"}
+            {appMode ? "냐키 화면" : "내 단어장"}
           </Link>
         </div>
       </main>

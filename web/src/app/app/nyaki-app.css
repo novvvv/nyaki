@@ -1,0 +1,906 @@
+/* 휴대폰 냐키(nyaki.kr/app) — 맥 냐키 채팅 창(desktop/renderer/style.css)을 휴대폰 화면 가득.
+   모든 규칙은 .nyk 안에서만 — 사이트의 다른 화면에는 닿지 않는다.
+   색은 사이트 스킨을 따른다: 냐키 스킨은 맥 냐키(흰 말풍선 · 회색 채팅), 미니멀은 종이 · 먹,
+   다크는 두 스킨 모두 미니멀 다크의 먹색. 글꼴은 맥과 같이 이름 · 단추는 주아, 본문은 시스템 고딕,
+   일본어는 히라기노 마루 고딕(아이폰 · 맥에 있다, 없으면 다음 글꼴로). */
+
+@font-face {
+  font-family: "Nyk Ja";
+  font-weight: 400;
+  src:
+    local("HiraMaruProN-W4"), local("Hiragino Maru Gothic ProN W4"),
+    local("Hiragino Maru Gothic ProN");
+  unicode-range:
+    U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: "Nyk Ja";
+  font-weight: 700;
+  src: local("HiraginoSans-W6"), local("Hiragino Sans W6");
+  unicode-range:
+    U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+.nyk {
+  --nyk-font:
+    "Nyk Ja", -apple-system, "Apple SD Gothic Neo", var(--font-noto-sans-kr),
+    sans-serif;
+  --nyk-cute: var(--font-jua), "Nyk Ja", "Apple SD Gothic Neo", sans-serif;
+  --nyk-paper: #ffffff;
+  --nyk-bg: #efeff2;
+  --nyk-ink: #1c1c1e;
+  --nyk-soft: rgba(28, 28, 30, 0.56);
+  --nyk-ink-hover: #3a3a3c;
+  --nyk-on-ink: #fff;
+  --nyk-edge: #000;
+  --nyk-line: #dcdce0;
+  /* 아래 탭 바(앱 모드) 높이 — globals.css .app .app-shell과 같다 */
+  --nyk-tabs: 0px;
+
+  position: fixed;
+  top: var(--nyk-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  height: var(--nyk-vh, 100dvh);
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: calc(var(--nyk-tabs) + env(safe-area-inset-bottom));
+  background: var(--nyk-bg);
+  color: var(--nyk-ink);
+  font-family: var(--nyk-font);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 앱 모드는 아래 탭 바(냐키 · 단어장 · …)가 길이다 — 그만큼 비운다. 키보드가 뜨면 탭 바는 가려진다. */
+.app .nyk {
+  --nyk-tabs: 4.25rem;
+}
+
+.app .nyk[data-keyboard="true"] {
+  --nyk-tabs: 0px;
+  padding-bottom: 0;
+}
+
+:root[data-skin="minimal"] .nyk {
+  --nyk-paper: #fcfbf8;
+  --nyk-bg: #f7f6f2;
+  --nyk-ink: #1d1c1a;
+  --nyk-soft: rgba(29, 28, 26, 0.56);
+  --nyk-ink-hover: #3a3936;
+  --nyk-on-ink: #f7f6f2;
+  --nyk-edge: #1d1c1a;
+  --nyk-line: #d8d5cc;
+}
+
+:root.dark .nyk {
+  --nyk-paper: #2c2b29;
+  --nyk-bg: #1a1a19;
+  --nyk-ink: #e6e3dc;
+  --nyk-soft: rgba(230, 227, 220, 0.56);
+  --nyk-ink-hover: #cfccc4;
+  --nyk-on-ink: #1a1a19;
+  --nyk-edge: #e6e3dc;
+  --nyk-line: #3a3935;
+  color-scheme: dark;
+}
+
+.nyk-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  height: 100%;
+  min-height: 0;
+}
+
+.nyk button,
+.nyk a {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ── 머리말 — 왼쪽 기록, 가운데 이름과 남은 티켓, 오른쪽 설정 ───────────── */
+
+.nyk-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 6px;
+}
+
+.nyk-head-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.nyk-head-tools.start {
+  justify-content: flex-start;
+}
+
+.nyk-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--nyk-paper);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 0 0 1px color-mix(in srgb, var(--nyk-edge) 4%, transparent);
+  color: color-mix(in srgb, var(--nyk-ink) 60%, transparent);
+}
+
+.nyk-round:hover,
+.nyk-round:active {
+  color: var(--nyk-ink);
+}
+
+.nyk-round svg,
+.nyk-add svg,
+.nyk-send svg,
+.nyk-lock svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nyk-round svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+
+.nyk-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nyk-name {
+  margin: 0;
+  font-family: var(--nyk-cute);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+/* 남은 AI 티켓 — 티켓 아이콘 · 남은 장수 / 최대 장수 */
+.nyk-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 2px 0 0;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nyk-ink) 6%, transparent);
+  color: color-mix(in srgb, var(--nyk-ink) 70%, transparent);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.nyk-plan.empty {
+  color: color-mix(in srgb, var(--nyk-ink) 40%, transparent);
+}
+
+.nyk-plan-limit {
+  color: color-mix(in srgb, var(--nyk-ink) 35%, transparent);
+  font-weight: 500;
+}
+
+/* 안내 — 기록을 못 불러옴. 머리말 바로 아래. */
+.nyk-notice {
+  margin: 0 14px 4px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--nyk-paper);
+  color: color-mix(in srgb, var(--nyk-ink) 75%, transparent);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.nyk-notice p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.nyk-notice .nyk-actions {
+  margin-top: 6px;
+}
+
+/* ── 채팅 ──────────────────────────────────────────────────────── */
+
+.nyk-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin: 0;
+  /* 아래는 앉은 냐키 자리만큼 비운다 — 맨 아래 말이 고양이에 가리지 않게. */
+  padding: 4px 14px 78px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  list-style: none;
+}
+
+.nyk-hero {
+  display: flex;
+  padding: 10px 0 0 4px;
+}
+
+.nyk-hero img {
+  display: block;
+  height: 86px;
+}
+
+.nyk-row {
+  display: flex;
+}
+
+.nyk-row.me {
+  justify-content: flex-end;
+}
+
+.nyk-row.bot {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* 얼굴이 있는 냐키 말 — 왼쪽 동그란 얼굴, 오른쪽에 이름 · 말풍선 · 알약 줄 */
+.nyk-row.bot.with-face {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.nyk-face {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #9aa6c0 24%, var(--nyk-paper));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nyk-edge) 6%, transparent);
+  overflow: hidden;
+}
+
+.nyk-face-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: translateY(3px) scale(1.08);
+}
+
+.nyk-stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nyk-bot-name {
+  margin: 0 0 1px 2px;
+  color: var(--nyk-soft);
+  font-family: var(--nyk-cute);
+  font-size: 12px;
+}
+
+.nyk-stack .nyk-msg {
+  max-width: 94%;
+}
+
+/* 냐키 말이 이어지면 얼굴 · 이름은 첫 묶음에만(자리는 남겨 말풍선 줄을 맞춘다) */
+.nyk-row.bot.with-face + .nyk-row.bot.with-face .nyk-face {
+  height: 0;
+  visibility: hidden;
+}
+
+.nyk-row.bot.with-face + .nyk-row.bot.with-face .nyk-bot-name {
+  display: none;
+}
+
+.nyk-msg {
+  box-sizing: border-box;
+  max-width: 86%;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--nyk-paper);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.nyk-msg.original {
+  padding: 9px 14px;
+}
+
+.nyk-text b {
+  font-weight: 700;
+}
+
+.nyk-reading {
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.nyk-translation {
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.nyk-msg.answer .nyk-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 못 받은 답은 흐리게 */
+.nyk-msg.answer.muted .nyk-text {
+  color: var(--nyk-soft);
+  font-size: 13px;
+}
+
+.nyk-msg.typing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nyk-soft);
+  font-size: 13px;
+}
+
+.nyk-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.nyk-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: nyk-dot 1.2s ease-in-out infinite;
+}
+
+.nyk-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.nyk-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes nyk-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* 내 말 — 오른쪽 먹색 말풍선. 맥에서 고른 화면이면 사진과 "이 부분 읽어 줘". */
+.nyk-me {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 78%;
+  padding: 4px 4px 7px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--nyk-ink);
+  color: var(--nyk-on-ink);
+}
+
+.nyk-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.nyk-photo-gone {
+  padding: 4px 8px 0;
+  color: color-mix(in srgb, var(--nyk-on-ink) 60%, transparent);
+  font-size: 12px;
+}
+
+.nyk-me-text {
+  padding: 5px 9px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* AI에게 한 질문 — 글만 있는 먹색 말풍선. 붙인 읽은 글은 위에 흐리게. */
+.nyk-me.text-only {
+  align-items: stretch;
+  padding: 8px 12px;
+}
+
+.nyk-me.text-only .nyk-me-text {
+  padding: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.nyk-me-quote {
+  margin-bottom: 5px;
+  padding-left: 7px;
+  border-left: 2px solid color-mix(in srgb, var(--nyk-on-ink) 30%, transparent);
+  color: color-mix(in srgb, var(--nyk-on-ink) 62%, transparent);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.nyk-day {
+  align-self: center;
+  color: color-mix(in srgb, var(--nyk-ink) 42%, transparent);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+/* 말풍선 아래 작은 알약 — 단어장에 추가 · 복사 · 지우기 */
+.nyk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.nyk-actions button {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--nyk-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nyk-edge) 6%, transparent);
+  color: color-mix(in srgb, var(--nyk-ink) 62%, transparent);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.nyk-actions button.strong {
+  color: var(--nyk-ink);
+  font-weight: 600;
+}
+
+.nyk-actions button.accent {
+  background: var(--nyk-ink);
+  box-shadow: none;
+  color: var(--nyk-on-ink);
+  font-weight: 600;
+}
+
+.nyk-note {
+  margin: 2px 0 0 4px;
+  color: #c2412d;
+  font-size: 12px;
+}
+
+/* 단어장에 넣은 단어 — 단어 · 의미 · 사진 */
+.nyk-added-term {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.nyk-added-meaning {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.nyk-added-meta {
+  margin-top: 4px;
+  color: var(--nyk-soft);
+  font-size: 12px;
+}
+
+/* ── 앉은 냐키 — 입력칸 위 오른쪽. 누르면 쓰다듬기. ─────────────────── */
+
+.nyk-cat {
+  position: absolute;
+  right: 16px;
+  bottom: calc(100% - 8px);
+  width: 96px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.nyk-cat-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 0.6px rgba(38, 42, 58, 0.6))
+    drop-shadow(0 2px 3px rgba(38, 42, 58, 0.14));
+}
+
+.nyk-cat-fill {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.nyk-cat-tail {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+
+.nyk-cat-eyes ellipse {
+  fill: #2b2d3a;
+}
+
+.nyk-cat-eyes path,
+.nyk-cat-mouth {
+  fill: none;
+  stroke: #2b2d3a;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 눈 — 기다릴 때 •, 기쁘면 ^ ^, 안 되면 - - */
+.nyk-cat-eyes-happy,
+.nyk-cat-eyes-flat,
+.nyk-cat[data-mood="happy"] .nyk-cat-eyes-open,
+.nyk-cat[data-mood="angry"] .nyk-cat-eyes-open {
+  display: none;
+}
+
+.nyk-cat[data-mood="happy"] .nyk-cat-eyes-happy,
+.nyk-cat[data-mood="angry"] .nyk-cat-eyes-flat {
+  display: inline;
+}
+
+.nyk-cat-all,
+.nyk-cat-breath,
+.nyk-cat-tail,
+.nyk-cat-head,
+.nyk-cat-ear {
+  transform-box: view-box;
+}
+
+.nyk-cat-breath {
+  transform-origin: 86px 116px;
+  animation: nyk-breath 3.2s ease-in-out infinite;
+}
+
+@keyframes nyk-breath {
+  50% {
+    transform: scaleY(1.018);
+  }
+}
+
+.nyk-cat-tail {
+  transform-origin: 118px 56px;
+  animation: nyk-tail 2.6s ease-in-out infinite;
+}
+
+@keyframes nyk-tail {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+.nyk-cat-head {
+  transform-origin: 44px 70px;
+  animation: nyk-tilt 7s ease-in-out infinite;
+}
+
+@keyframes nyk-tilt {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70%,
+  85% {
+    transform: rotate(-5deg);
+  }
+}
+
+.nyk-cat-eyes-open ellipse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nyk-blink 4.6s infinite;
+}
+
+@keyframes nyk-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+/* 묻는 중 — 꼬리를 빠르게, 고개를 까딱까딱 */
+.nyk-cat[data-mood="fighting"] .nyk-cat-tail {
+  animation-duration: 0.7s;
+}
+
+.nyk-cat[data-mood="fighting"] .nyk-cat-head {
+  animation: nyk-bob 0.7s ease-in-out infinite;
+}
+
+@keyframes nyk-bob {
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+/* 기쁨 — 두 번 깡총, 꼬리를 바짝 */
+.nyk-cat[data-mood="happy"] .nyk-cat-all {
+  animation: nyk-hop 0.9s ease-out 1;
+}
+
+@keyframes nyk-hop {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  22% {
+    transform: translateY(-11px);
+  }
+  72% {
+    transform: translateY(-6px);
+  }
+}
+
+.nyk-cat[data-mood="happy"] .nyk-cat-tail {
+  animation: nyk-tail-up 1.2s ease-in-out infinite;
+}
+
+@keyframes nyk-tail-up {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(-4deg);
+  }
+}
+
+/* 안 됨 — 귀를 눕히고 고개를 떨구고 꼬리를 내린다 */
+.nyk-cat[data-mood="angry"] .nyk-cat-ear-left {
+  transform-origin: 29.5px 33px;
+  transform: translate(1px, 5px) rotate(-30deg) scale(0.8);
+}
+
+.nyk-cat[data-mood="angry"] .nyk-cat-ear-right {
+  transform-origin: 53.5px 35px;
+  transform: translate(-1px, 5px) rotate(28deg) scale(0.8);
+}
+
+.nyk-cat[data-mood="angry"] .nyk-cat-head {
+  animation: none;
+  transform: translateY(1.5px) rotate(-4deg);
+}
+
+.nyk-cat[data-mood="angry"] .nyk-cat-tail {
+  animation: none;
+  transform: rotate(40deg);
+}
+
+/* ── 입력칸 ────────────────────────────────────────────────────── */
+
+.nyk-foot {
+  position: relative;
+  z-index: 3;
+  padding: 6px 12px 10px;
+}
+
+.nyk-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: var(--nyk-paper);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 0 0 1px color-mix(in srgb, var(--nyk-edge) 6%, transparent);
+}
+
+/* AI를 쓸 수 있으면 — 위에 질문 칸(붙인 읽은 글이 있으면 그 위), 아래 오른쪽에 단어 · 복습 · 보내기 */
+.nyk-composer.ai {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding: 10px 8px 8px 14px;
+  border-radius: 22px;
+}
+
+.nyk-composer.ai .nyk-tools {
+  margin-left: auto;
+  gap: 6px;
+}
+
+.nyk-lock {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: color-mix(in srgb, var(--nyk-ink) 40%, transparent);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.nyk-lock svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
+}
+
+.nyk-input {
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  min-height: 22px;
+  max-height: 92px;
+  margin: 0;
+  padding: 0 6px 0 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow-y: hidden;
+  background: transparent;
+  color: var(--nyk-ink);
+  font: inherit;
+  /* 16px 아래면 아이폰이 입력할 때 화면을 확대한다 */
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.nyk-input::placeholder {
+  color: color-mix(in srgb, var(--nyk-ink) 40%, transparent);
+}
+
+.nyk-input:disabled {
+  cursor: not-allowed;
+}
+
+.nyk-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.nyk-add {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 12px 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nyk-ink) 6%, transparent);
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nyk-add svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+.nyk-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--nyk-ink);
+  color: var(--nyk-on-ink);
+  cursor: pointer;
+}
+
+.nyk-send:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+.nyk-send svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+
+/* 물어보기로 붙인 읽은 글 — 질문 칸 위 작은 줄, ×로 뺀다 */
+.nyk-context {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-right: 6px;
+  padding: 4px 4px 4px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--nyk-ink) 5%, transparent);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.nyk-context-label {
+  flex-shrink: 0;
+  color: var(--nyk-soft);
+  font-weight: 600;
+}
+
+.nyk-context-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nyk-context button {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--nyk-soft);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nyk-cat *,
+  .nyk-dots i {
+    animation: none !important;
+    transition: none !important;
+  }
+}

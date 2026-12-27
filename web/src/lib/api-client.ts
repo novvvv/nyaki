@@ -1285,3 +1285,141 @@ export async function createDesktopLoginCode(
   );
   return body.code;
 }
+
+// =============== 냐키 채팅 기록(맥 · 휴대폰이 같이 본다) =============== //
+
+/** 그 줄에서 단어장에 넣은 단어 하나 */
+export interface ChatAddedWord {
+  bookId: string;
+  bookTitle: string;
+  wordId: string;
+  term: string;
+  meaning: string;
+  /** 카드 사진도 같이 붙었나 */
+  photo: boolean;
+  at: string;
+}
+
+/**
+ * 채팅 기록 한 줄. read: 맥에서 읽은 글(사진 · 원문 · 번역), ask: AI 문답(질문 · 답),
+ * word: 단어장에 넣었다는 알림(added).
+ */
+export interface ChatEntry {
+  id: string;
+  kind: "read" | "ask" | "word";
+  createdAt: string;
+  /** read: 읽은 글자 · ask: 답 · word: 빈 글 */
+  text: string;
+  translation: string | null;
+  sourceLang: string | null;
+  photoUrl: string | null;
+  /** 남길 수 있는 사진 수를 넘어 사진만 지운 줄 */
+  photoRemoved: boolean;
+  /** ask: 입력한 질문 · 붙인 읽은 글(짧게) · AI에 보낸 질문 전체 */
+  question: string | null;
+  quote: string | null;
+  prompt: string | null;
+  added: ChatAddedWord[];
+}
+
+type ApiChatEntry = {
+  id: string;
+  kind: "read" | "ask" | "word";
+  created_at: string;
+  text: string;
+  translation: string | null;
+  source_lang: string | null;
+  photo_url: string | null;
+  photo_removed: boolean;
+  question: string | null;
+  quote: string | null;
+  prompt: string | null;
+  added: {
+    book_id: string;
+    book_title: string;
+    word_id: string;
+    term: string;
+    meaning: string;
+    photo: boolean;
+    at: string;
+  }[];
+};
+
+function toChatEntry(value: ApiChatEntry): ChatEntry {
+  return {
+    id: value.id,
+    kind: value.kind,
+    createdAt: value.created_at,
+    text: value.text,
+    translation: value.translation,
+    sourceLang: value.source_lang,
+    photoUrl: value.photo_url,
+    photoRemoved: value.photo_removed,
+    question: value.question,
+    quote: value.quote,
+    prompt: value.prompt,
+    added: value.added.map((item) => ({
+      bookId: item.book_id,
+      bookTitle: item.book_title,
+      wordId: item.word_id,
+      term: item.term,
+      meaning: item.meaning,
+      photo: item.photo,
+      at: item.at,
+    })),
+  };
+}
+
+/** 최근 limit줄을 **오래된 것부터** 돌려준다(서버는 최근 것부터 준다). */
+export async function listChatEntries(
+  token: string,
+  limit = 100,
+): Promise<ChatEntry[]> {
+  const body = await request<{ items: ApiChatEntry[]; photo_limit: number }>(
+    `/v1/chat/entries?limit=${limit}`,
+    token,
+  );
+  return body.items.map(toChatEntry).reverse();
+}
+
+export interface ChatAskInput {
+  id: string;
+  createdAt: string;
+  question: string;
+  quote: string | null;
+  prompt: string;
+  text: string;
+}
+
+/** 끝까지 받은 AI 문답을 기록에 남긴다. 같은 id로 다시 보내도 안전하다(덮어쓴다). */
+export async function saveChatAsk(
+  token: string,
+  input: ChatAskInput,
+): Promise<ChatEntry> {
+  const value = await request<ApiChatEntry>(
+    `/v1/chat/entries/${encodeURIComponent(input.id)}`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        kind: "ask",
+        created_at: input.createdAt,
+        question: input.question,
+        quote: input.quote,
+        prompt: input.prompt,
+        text: input.text,
+      }),
+    },
+  );
+  return toChatEntry(value);
+}
+
+/** 기록 한 줄을 지운다(사진도 같이). 없는 줄이어도 조용히 끝난다. */
+export async function deleteChatEntry(
+  token: string,
+  id: string,
+): Promise<void> {
+  await request<void>(`/v1/chat/entries/${encodeURIComponent(id)}`, token, {
+    method: "DELETE",
+  });
+}

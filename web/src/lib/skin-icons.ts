@@ -41,7 +41,7 @@ export function appManifest(skin: Skin): MetadataRoute.Manifest {
     short_name: "Nyaki",
     description: "내 단어를 담아 두면 잊을 때쯤 다시 묻는 일본어 단어장",
     lang: "ko",
-    start_url: "/today",
+    start_url: "/app",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

@@ -42,14 +42,15 @@ function useDueTotal(): number | null {
 /**
  * 앱 모드의 위 바 — 탭 첫 화면이면 냐키 로고, 안쪽 화면이면 뒤로 가기. 오른쪽에 오늘 복습 수
  * (남았으면 형광펜 알약).
- * 오늘 화면은 자기 인사말 머리가 있어서 이 바를 쓰지 않는다.
+ * 오늘 화면 · 휴대폰 냐키(/app)는 자기 머리말이 있어서 이 바를 쓰지 않는다.
  */
 export function AppTopBar() {
   const pathname = usePathname();
   const router = useRouter();
   const due = useDueTotal();
 
-  if (pathname === "/today" || pathname === "/login") return null;
+  if (pathname === "/today" || pathname === "/app" || pathname === "/login")
+    return null;
   const tab = appTabFor(pathname);
   // 탭 첫 화면이 아니면(단어장 안, 단어 다운로드 등) 뒤로 갈 길을 준다.
   const nested = !isAppTabRoot(pathname);
@@ -64,7 +65,7 @@ export function AppTopBar() {
             onClick={() =>
               window.history.length > 1
                 ? router.back()
-                : router.push(tab?.href ?? "/today")
+                : router.push(tab?.href ?? "/app")
             }
             aria-label="뒤로"
             className="-ml-1 grid size-9 place-items-center rounded-full text-ink transition hover:bg-subtle"
@@ -83,7 +84,7 @@ export function AppTopBar() {
             </svg>
           </button>
         ) : (
-          <AppLogo href="/today" small />
+          <AppLogo href="/app" small />
         )}
 
         {/* 화면 제목은 본문 머리(PageHeader)가 크게 보여 준다 — 여기서 또 쓰지 않는다. */}

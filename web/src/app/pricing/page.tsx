@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * 요금제 — 무료는 "입양권"(표처럼 뜯는 점선 · '무료' 도장), Pro · Pro+는 준비 중이라 결제는
+ * 요금제 — 무료는 "입양권"(표처럼 뜯는 점선 · '무료' 도장), Pro · Max는 준비 중이라 결제는
  * 아직 받지 않는다. 플랜 내용은 lib/pricing-plans.ts 하나에서 오고 소개 화면도 같은 것을 쓴다.
  * 세 카드는 subgrid로 줄(이름 · 가격 · 단추 · 기능)을 맞춘다. 움직임은 globals.css의
  * land-* · mk-*이고, 동작 줄이기를 켜면 멈춰 보인다.
@@ -71,7 +71,7 @@ export default function PricingPage() {
 
       <PlanCards start={start} />
       <p className="mt-6 text-center text-[13px] text-[var(--mk-faint)]">
-        Pro와 Pro+는 준비 중이라 아직 결제는 받지 않아요. 가격과 구성은 열 때
+        Pro와 Max는 준비 중이라 아직 결제는 받지 않아요. 가격과 구성은 열 때
         바뀔 수 있어요.
       </p>
 
@@ -262,11 +262,7 @@ function TicketSection() {
           <div>
             <SectionHead
               id="ticket-title"
-              tag={
-                <>
-                  AI 티켓 <SoonBadge />
-                </>
-              }
+              tag="AI 티켓"
               title="AI는 한 번에 티켓 한 장"
             >
               <p>모르는 문장을 해설받거나 단어를 채울 때 한 장씩 써요.</p>
@@ -280,8 +276,9 @@ function TicketSection() {
               ))}
             </dl>
             <p className="mt-6 max-w-md text-[13px] leading-relaxed text-[var(--mk-faint)]">
-              Pro와 Pro+ 티켓은 결제한 날을 기준으로 매달 다시 채워져요. 남은
-              티켓은 다음 달로 넘어가지 않아요.
+              누구나 출석하고 오늘 할 일(냐키 쓰다듬기 · 단어 추가 · 복습 끝내기)을
+              하면 받아요. Pro와 Max는 결제한 날을 기준으로 매달 더 채워지고, 남은
+              티켓은 모아 둘 수 있어요(무료 30 · Pro 300 · Max 600장까지).
             </p>
           </div>
           <AiTickets />
@@ -320,14 +317,12 @@ const COMPARE: { label: string; soon?: boolean; cells: [Cell, Cell, Cell] }[] =
     { label: "복습, 통계", cells: [true, true, true] },
     { label: "맥 앱 (읽기, 번역)", cells: [true, true, true] },
     { label: "카드 사진", cells: [`${FREE_PHOTOS}장`, "무제한", "무제한"] },
-    {
-      label: "AI 티켓",
-      soon: true,
-      cells: ["하루 1장", "월 300장", "월 1,000장"],
-    },
-    { label: "AI 해설", soon: true, cells: [true, true, true] },
-    { label: "AI 단어 채우기", soon: true, cells: [false, true, true] },
-    { label: "맥 앱 채팅", soon: true, cells: [false, true, true] },
+    { label: "AI 티켓 (매달)", cells: ["처음 10장", "100장", "200장"] },
+    { label: "출석 · 오늘 할 일", cells: ["1장씩", "5장씩", "10장씩"] },
+    { label: "티켓 모아 두기", cells: ["30장까지", "300장까지", "600장까지"] },
+    { label: "AI 해설", cells: [true, true, true] },
+    { label: "AI 단어 채우기", cells: [true, true, true] },
+    { label: "맥 앱 채팅", cells: [true, true, true] },
     { label: "새 기능 먼저 쓰기", cells: [false, false, true] },
   ];
 
@@ -423,11 +418,11 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: "AI 티켓 한 장으로 뭘 할 수 있나요?",
-    a: "문장 해설 한 번이나 단어 채우기 한 번이요. 해설은 무료에서도 쓸 수 있고, 단어 채우기는 Pro부터 써요.",
+    a: "문장 해설 한 번이나 단어 채우기 한 번이요. 무료에서도 둘 다 쓸 수 있어요.",
   },
   {
     q: "AI 티켓은 언제 다시 채워지나요?",
-    a: "무료는 출석한 날 한 장을 받아요. Pro와 Pro+는 결제한 날을 기준으로 매달 다시 채워지고, 남은 티켓은 다음 달로 넘어가지 않아요.",
+    a: "누구나 출석하면 받고, 오늘 할 일 세 가지를 다 하면 더 받아요(무료 1 · Pro 5 · Max 10장씩). Pro와 Max는 결제한 날을 기준으로 매달 100 · 200장이 더 채워져요. 하루는 오전 5시에 바뀌고, 남은 티켓은 다음 달로 넘어가요(무료 30 · Pro 300 · Max 600장까지).",
   },
   {
     q: `무료 사진 ${FREE_PHOTOS}장을 다 쓰면 어떻게 되나요?`,

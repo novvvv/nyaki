@@ -133,11 +133,14 @@ class FeaturesResponse(BaseModel):
     photo_limit: int | None = None
     # 지금 사진이 붙어 있는 카드 수
     photos_used: int = 0
-    # 냐키 AI 채팅 — Pro이고 AI가 켜진 서버면 true. false면 입력 칸을 잠근다.
+    # 요금제: free · pro · max
+    plan: str = "free"
+    # 냐키 AI — AI가 켜진 서버면 누구나 true(티켓이 있으면 쓴다). false면 입력 칸을 잠근다.
     ai_chat: bool = False
-    # 이번 달 AI 티켓: 받은 장수 · 남은 장수 · 다시 차는 때(아직 안 썼으면 None — 첫 질문부터 한 달)
+    # AI 티켓: 보유 상한 · 남은 장수 · 매달 채우는 장수(무료 0) · 다음에 채우는 때(무료 None)
     ai_tickets: int = 0
     ai_tickets_left: int = 0
+    ai_tickets_monthly: int = 0
     ai_tickets_reset_at: datetime | None = None
 
 

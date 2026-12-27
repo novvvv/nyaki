@@ -6,6 +6,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..core.days import study_offset, today_start_utc
 from ..core.photos import schedule_delete
 from ..models import (
     CardModel,
@@ -740,7 +741,8 @@ def mastery_history(
 
     지워진 단어 · 노트 · 카드는 뺀다. 카드가 하나도 없던 날은 보내지 않는다.
     """
-    offset = timedelta(minutes=tz_offset_minutes)
+    # 하루는 로컬 오전 5시에 바뀐다(app/core/days.py) — 새벽 공부는 어제로 친다.
+    offset = study_offset(tz_offset_minutes)
     now = utc_now()
     today_local = (now + offset).date()
     dates = [today_local - timedelta(days=i) for i in range(days - 1, -1, -1)]
@@ -907,7 +909,8 @@ def daily_added_counts(
 
     개수가 0인 날은 보내지 않는다 — 빈 날짜 채우기는 "오늘"을 아는 클라이언트 몫이다.
     """
-    offset = timedelta(minutes=tz_offset_minutes)
+    # 하루는 로컬 오전 5시에 바뀐다(app/core/days.py) — 새벽 공부는 어제로 친다.
+    offset = study_offset(tz_offset_minutes)
 
     created: list[datetime] = []
     created.extend(
@@ -961,7 +964,8 @@ def daily_reviewed_counts(
 
     0개인 날은 보내지 않는다.
     """
-    offset = timedelta(minutes=tz_offset_minutes)
+    # 하루는 로컬 오전 5시에 바뀐다(app/core/days.py) — 새벽 공부는 어제로 친다.
+    offset = study_offset(tz_offset_minutes)
     today_local = (utc_now() + offset).date()
     floor = today_local - timedelta(days=days - 1)
     # 로컬 자정을 UTC로 바꾼 시각부터 읽는다.
@@ -1137,8 +1141,6 @@ def sync_cards_for_book(session: Session, user_id: str, word_book_id: str) -> No
 # 신규/복습을 가르는 기준은 srs_last_reviewed_at이다. null이면 한 번도 채점하지
 # 않은 "새 카드"다. 컬럼을 새로 만들 필요가 없다.
 
-KST = timezone(timedelta(hours=9))
-
 # 기본은 **한도 없음**이다.
 #
 # 원래 목적은 복습 폭발을 막는 것이다 — 하루에 새 단어 100개를 배우면 며칠 뒤
@@ -1149,9 +1151,8 @@ DEFAULT_REVIEW_LIMIT = 9999
 
 
 def _today_start_utc() -> datetime:
-    """오늘(KST) 자정을 UTC 절대시각으로. 출석과 같은 날짜 경계를 쓴다."""
-    now_kst = datetime.now(KST)
-    return datetime.combine(now_kst.date(), time.min, tzinfo=KST).astimezone(timezone.utc)
+    """오늘(냐키의 하루)이 시작한 때 — KST 오전 5시를 UTC로. 출석과 같은 날짜 경계를 쓴다."""
+    return today_start_utc()
 
 
 def _daily_limits(session: Session, user_id: str) -> tuple[int, int]:

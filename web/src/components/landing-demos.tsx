@@ -693,7 +693,7 @@ function MacChat({
         </Appear>
       </div>
 
-      {/* 아래 칸 — 채팅은 Pro부터, + 단어 · 캡처 */}
+      {/* 아래 칸 — 질문 입력칸, + 단어 · 캡처 */}
       <div
         className="flex shrink-0 items-center rounded-full border border-black/[0.07] bg-white"
         style={{
@@ -702,31 +702,11 @@ function MacChat({
           padding: `${u(0.4)} ${u(0.4)} ${u(0.4)} ${u(0.9)}`,
         }}
       >
-        <svg
-          viewBox="0 0 24 24"
-          style={{ width: u(1), height: u(1) }}
-          className="shrink-0 text-[#9a978f]"
-        >
-          <rect
-            x="5"
-            y="10.5"
-            width="14"
-            height="10"
-            rx="2.5"
-            fill="currentColor"
-          />
-          <path
-            d="M8 10.5V8a4 4 0 0 1 8 0v2.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-          />
-        </svg>
         <span
           className="min-w-0 flex-1 truncate text-[#9a978f]"
           style={{ fontSize: u(0.82) }}
         >
-          냐키랑 채팅은 Pro부터 된다냥
+          일본어 단어나 문장을 물어봐 달라냥
         </span>
         <span
           className="shrink-0 rounded-full bg-[#f1f0ed] font-semibold"

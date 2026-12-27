@@ -16,7 +16,7 @@ import type { ChatEnd, ChatTurn, Features } from "@/lib/api-client";
  * 이미 물은 질문은 칩에서 빠짐, Esc로 닫으면 초점이 버튼으로 돌아감,
  * 말투와 이름은 고른 캐릭터를 따름(냐키 냥체 · 냥키 존댓말).
  *
- * 아래 입력칸은 Pro만 열리는 AI 채팅 — 남은 티켓을 보이고(다시 차는 날은 마우스를 올리면),
+ * 아래 입력칸은 AI 채팅(무료도 티켓으로) — 남은 티켓을 보이고(받는 법은 마우스를 올리면),
  * 답은 오는 대로 그리고, 끝까지 받은 문답만 다음 질문에 같이 보낸다. 티켓이 없으면 입력칸이
  * 잠긴다. 말풍선에서 글자를 끌어 고르면 단어 추가 메뉴가 뜬다.
  */
@@ -64,13 +64,14 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   streamChat: account.streamChat,
 }));
 
-function pro(left = 300, resetsAt: string | null = null): Features {
+function pro(left = 300, resetsAt = "2027-01-26T03:00:00Z"): Features {
   return {
     cardPhotos: true,
     photoLimit: null,
     photosUsed: 0,
+    plan: "pro",
     aiChat: true,
-    aiTickets: { limit: 300, left, resetsAt },
+    aiTickets: { limit: 300, left, monthly: 100, resetsAt },
   };
 }
 
@@ -116,7 +117,7 @@ describe("NyakiChat", () => {
       ).toBeTruthy();
     }
     expect(
-      within(dialog).getByText("냥키와 채팅은 Pro 플랜부터 할 수 있어요"),
+      within(dialog).getByText("지금은 냥키가 대답할 수 없어요"),
     ).toBeTruthy();
   });
 
@@ -155,7 +156,7 @@ describe("NyakiChat", () => {
     const dialog = screen.getByRole("dialog", { name: "냐키" });
     expect(within(dialog).getByText("안녕, 냐키다냥.")).toBeTruthy();
     expect(
-      within(dialog).getByText("냐키랑 채팅은 Pro 플랜부터 된다냥"),
+      within(dialog).getByText("지금은 냐키가 대답할 수 없다냥"),
     ).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "사용 방법" }));
@@ -212,7 +213,7 @@ describe("NyakiChat", () => {
     account.features = pro();
     answer(["猫(ねこ)는 ", "고양이다냥."], {
       type: "done",
-      tickets: { limit: 300, left: 299, resetsAt: "2027-01-26T03:00:00Z" },
+      tickets: { limit: 300, left: 299, monthly: 100, resetsAt: "2027-01-26T03:00:00Z" },
     });
     const user = userEvent.setup();
     render(<NyakiChat />);
@@ -220,15 +221,17 @@ describe("NyakiChat", () => {
 
     const dialog = screen.getByRole("dialog", { name: "냐키" });
     expect(
-      within(dialog).getByLabelText("AI 티켓 300장 중 300장 남음"),
+      within(dialog).getByLabelText("AI 티켓 300장 남음"),
     ).toBeTruthy();
-    expect(within(dialog).queryByText(/Pro 플랜부터/)).toBeNull();
+    expect(within(dialog).queryByText(/대답할 수 없/)).toBeNull();
     // 다시 차는 날은 머리말 티켓에 마우스를 올리면 — 입력칸 아래 줄은 없다.
     expect(
       within(dialog)
-        .getByLabelText("AI 티켓 300장 중 300장 남음")
+        .getByLabelText("AI 티켓 300장 남음")
         .getAttribute("title"),
-    ).toBe("첫 질문부터 한 달마다 300장");
+    ).toBe(
+      "1월 26일에 100장이 채워져요 · 출석 · 오늘 할 일로도 받아요(최대 300장)",
+    );
     expect(within(dialog).queryByText(/질문 한 번에 티켓/)).toBeNull();
 
     await user.type(
@@ -248,9 +251,11 @@ describe("NyakiChat", () => {
     );
     expect(
       within(dialog)
-        .getByLabelText("AI 티켓 300장 중 299장 남음")
+        .getByLabelText("AI 티켓 299장 남음")
         .getAttribute("title"),
-    ).toBe("1월 26일에 300장으로 다시 차요");
+    ).toBe(
+      "1월 26일에 100장이 채워져요 · 출석 · 오늘 할 일로도 받아요(최대 300장)",
+    );
   });
 
   it("보내는 동안은 한 장 쓴 것으로 보이고, 못 받으면 돌아간다", async () => {
@@ -269,11 +274,11 @@ describe("NyakiChat", () => {
     );
 
     expect(
-      await screen.findByLabelText("AI 티켓 300장 중 299장 남음"),
+      await screen.findByLabelText("AI 티켓 299장 남음"),
     ).toBeTruthy();
     finish({ type: "error", message: "못 했다냥." });
     expect(
-      await screen.findByLabelText("AI 티켓 300장 중 300장 남음"),
+      await screen.findByLabelText("AI 티켓 300장 남음"),
     ).toBeTruthy();
   });
 
@@ -367,7 +372,7 @@ describe("NyakiChat", () => {
     ).toBeTruthy();
   });
 
-  it("이번 달 티켓을 다 쓰면 입력칸이 잠긴다", async () => {
+  it("티켓을 다 쓰면 입력칸이 잠긴다", async () => {
     character.skin = "cat";
     account.features = pro(0, "2027-01-26T03:00:00Z");
     const user = userEvent.setup();
@@ -376,10 +381,14 @@ describe("NyakiChat", () => {
 
     const box = screen.getByRole("textbox", { name: "냐키에게 질문" });
     expect((box as HTMLTextAreaElement).disabled).toBe(true);
-    expect(box.getAttribute("placeholder")).toBe("이번 달 티켓을 다 썼다냥");
+    expect(box.getAttribute("placeholder")).toBe(
+      "티켓을 다 썼다냥 · 출석하면 다시 받는다냥",
+    );
     expect(
-      screen.getByLabelText("AI 티켓 300장 중 0장 남음").getAttribute("title"),
-    ).toBe("1월 26일에 300장으로 다시 차요");
+      screen.getByLabelText("AI 티켓 0장 남음").getAttribute("title"),
+    ).toBe(
+      "1월 26일에 100장이 채워져요 · 출석 · 오늘 할 일로도 받아요(최대 300장)",
+    );
     expect(account.streamChat).not.toHaveBeenCalled();
   });
 });

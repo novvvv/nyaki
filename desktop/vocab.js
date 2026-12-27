@@ -165,7 +165,78 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     return { reviewed: rows(reviewed), added: rows(added) };
   }
 
-  return { formData, addWord, dueCount, dueCards, sendGrades, dailyStats };
+  /**
+   * 오늘의 티켓 — 출석 · 오늘 할 일 세 가지 · 남은 AI 티켓(GET /v1/progress).
+   * 하루는 오전 5시(KST)에 바뀐다 — 서버가 정한다.
+   */
+  async function daily() {
+    return toDaily(await api("GET", "/v1/progress"));
+  }
+
+  /** 출석(POST /v1/attendance) — { first, granted, daily }. 같은 날 다시 불러도 granted만 0이다. */
+  async function checkIn() {
+    const data = await api("POST", "/v1/attendance", {});
+    const tickets = toWallet(data?.tickets);
+    return {
+      first: data?.first === true,
+      granted: Number(data?.granted) || 0,
+      attendance: { ...toAttendance(data), reward: tickets?.attendance ?? 0 },
+      tickets,
+    };
+  }
+
+  /** 냐키 쓰다듬기(POST /v1/progress/pet) — { granted, quests, tickets }. granted는 할 일을 다 해 받은 티켓. */
+  async function pet() {
+    const data = await api("POST", "/v1/progress/pet", {});
+    return { granted: Number(data?.granted) || 0, quests: toQuests(data?.quests), tickets: toWallet(data?.tickets) };
+  }
+
+  return { formData, addWord, dueCount, dueCards, sendGrades, dailyStats, daily, checkIn, pet };
+}
+
+function toAttendance(value) {
+  return {
+    checkedInToday: value?.checked_in_today === true || value?.checked_in === true,
+    streak: Number(value?.streak) || 0,
+    nextResetAt: typeof value?.next_reset_at === "string" ? value.next_reset_at : null,
+    reward: Number(value?.reward) || 0,
+  };
+}
+
+function toQuest(value) {
+  const status = ["done", "open", "empty"].includes(value?.status) ? value.status : "open";
+  return { status, left: Number(value?.left) || 0 };
+}
+
+function toQuests(value) {
+  return {
+    pet: toQuest(value?.pet),
+    addWord: toQuest(value?.add_word),
+    review: toQuest(value?.review),
+    reward: Number(value?.reward) || 0,
+    rewarded: value?.rewarded === true,
+  };
+}
+
+/** AI 티켓 지갑 — { plan, left, limit, monthly, resetsAt, attendance, quests }. */
+function toWallet(value) {
+  if (!value || typeof value.left !== "number" || typeof value.limit !== "number") return null;
+  return {
+    plan: typeof value.plan === "string" ? value.plan : "free",
+    left: value.left,
+    limit: value.limit,
+    monthly: Number(value.monthly) || 0,
+    resetsAt: value.resets_at ?? null,
+    attendance: Number(value.attendance) || 0,
+    quests: Number(value.quests) || 0,
+  };
+}
+
+/** 출석 · 할 일 · 지갑이 다 와야 카드를 그린다(예전 서버면 null — 카드만 빠진다). */
+function toDaily(data) {
+  const tickets = toWallet(data?.tickets);
+  if (!data?.attendance || !data?.quests || !tickets) return null;
+  return { attendance: toAttendance(data.attendance), quests: toQuests(data.quests), tickets };
 }
 
 /**

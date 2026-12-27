@@ -11,6 +11,7 @@ import {
 } from "@/components/dashboard-widgets";
 import { InstallButton } from "@/components/install-button";
 import { MinimalHome } from "@/components/minimal-home";
+import { TodayTickets } from "@/components/today-tickets";
 import type { TodayViewProps, WeekDay } from "@/components/today-view";
 import { useDashboardLayout } from "@/lib/dashboard-layout";
 import { useNyakiImage } from "@/lib/nyaki-skin";
@@ -155,45 +156,6 @@ function WeekLog({ week }: { week: WeekDay[] }) {
   );
 }
 
-/** 출석 — 하루 한 번. 인사 옆에 한 줄로. */
-function Attendance({
-  streak,
-  checkedIn,
-  checkingIn,
-  onCheckIn,
-}: {
-  streak: number;
-  checkedIn: boolean;
-  checkingIn: boolean;
-  onCheckIn: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-4">
-      <div className="sm:text-right">
-        <p className="text-[15px] font-semibold text-ink">
-          {streak > 0 ? `${streak}일 연속 출석` : "오늘 첫 출석"}
-        </p>
-        <p className="mt-0.5 text-sm text-ink/55">
-          {checkedIn ? "오늘 출석했어요" : "하루 한 번 눌러 주세요"}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={onCheckIn}
-        disabled={checkedIn || checkingIn}
-        className={cn(
-          "h-10 shrink-0 rounded-full px-4 text-sm font-medium transition-colors",
-          checkedIn
-            ? "border border-ink/15 text-ink/55"
-            : "bg-ink text-cream hover:bg-ink/85 disabled:opacity-60",
-        )}
-      >
-        {checkedIn ? "완료" : checkingIn ? "출석 중…" : "출석하기"}
-      </button>
-    </div>
-  );
-}
-
 /**
  * 앱 설치 — 폰 홈 화면이나 컴퓨터에 냐키를 앱처럼 둔다. 이미 앱으로 열었으면 그리지 않는다.
  * 설치 방법은 /download에 플랫폼별로 있다.
@@ -227,7 +189,7 @@ function InstallCard() {
 
 /**
  * 대시보드(로그인한 사람, 냐키 스킨) — 앱의 오늘 화면과 같은 데이터를 넓은 화면 모양으로.
- * 첫 화면: 날짜 · 인사 · 출석, 왼쪽에 오늘 복습 카드, 오른쪽에 이번 주 기록.
+ * 첫 화면: 날짜 · 인사, 오늘의 티켓(출석 · 오늘 할 일), 왼쪽에 오늘 복습 카드, 오른쪽에 이번 주 기록.
  * 아래: 고른 그래프(처음은 내 단어장 · 장기 기억 · 단어 추가), 앱 설치, 요금제.
  */
 export function WebHomeView({
@@ -245,15 +207,13 @@ export function WebHomeView({
             안녕하세요!
           </h1>
         </div>
-        {today.streak !== null ? (
-          <Attendance
-            streak={today.streak}
-            checkedIn={today.checkedIn}
-            checkingIn={today.checkingIn}
-            onCheckIn={today.onCheckIn}
-          />
-        ) : null}
       </header>
+
+      {today.daily ? (
+        <div className="mt-9">
+          <TodayTickets data={today.daily} skin="nyaki" />
+        </div>
+      ) : null}
 
       <div className="mt-9 grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
         <DueHero due={today.due} />

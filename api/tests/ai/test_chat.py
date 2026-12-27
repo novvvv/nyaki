@@ -1,12 +1,12 @@
 """냐키 AI 채팅 — 실제 Anthropic 대신 가짜 모델로 돈다(돈이 안 나간다).
 
 여기서 지키는 것
-- 키가 없는 서버면 503, Pro가 아니면 403 — 둘 다 모델을 부르지 않는다
+- 키가 없는 서버면 503 — 모델을 부르지 않는다. 무료도 티켓이 있으면 묻는다(처음 10장)
 - 끝까지 받은 답만 티켓 한 장. 거절 · 오류는 그대로(토큰은 남긴다)
-- 티켓을 다 쓰면 429와 다시 차는 날짜
+- 티켓을 다 쓰면 429 — 무료는 출석 · 할 일, 유료는 다시 차는 날짜와 장수
 - 앞 대화는 최근 10개만, 질문으로 시작하게 보낸다. 마지막은 질문, 1,000자까지
 - 한 사람이 동시에 둘 · 1분에 너무 많이는 못 묻는다
-- 한 달은 처음 쓴 날부터 — 31일에 시작하면 짧은 달은 마지막 날에 다시 찬다
+- 한 달은 지갑을 만든 날부터 — 31일에 시작하면 짧은 달은 마지막 날에 다시 찬다
 - 기능 확인(/v1/me/features)에 티켓이 보인다
 """
 
@@ -87,17 +87,23 @@ def test_server_without_key_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.get("/v1/me/features").json()["ai_chat"] is False
 
 
-def test_free_account_cannot_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_free_account_chats_with_welcome_tickets(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeModel()
     set_chat_model(fake)
     client, _ = _client(monkeypatch, pro=False)
-    res = _ask(client)
-    assert res.status_code == 403
-    assert "Pro" in res.json()["detail"]
-    assert fake.calls == []
+
     features = client.get("/v1/me/features").json()
-    assert features["ai_chat"] is False
-    assert features["ai_tickets"] == 0
+    assert features["ai_chat"] is True
+    assert features["plan"] == "free"
+    assert (features["ai_tickets"], features["ai_tickets_left"]) == (30, 10)
+    assert features["ai_tickets_monthly"] == 0
+    assert features["ai_tickets_reset_at"] is None  # 무료는 매달 채우지 않는다
+
+    done = _events(_ask(client))[-1]
+    assert done["type"] == "done"
+    assert done["tickets"]["plan"] == "free"
+    assert done["tickets"]["left"] == 9
+    assert client.get("/v1/me/features").json()["ai_tickets_left"] == 9
 
 
 def test_pro_answer_streams_and_uses_one_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,14 +113,15 @@ def test_pro_answer_streams_and_uses_one_ticket(monkeypatch: pytest.MonkeyPatch)
 
     before = client.get("/v1/me/features").json()
     assert before["ai_chat"] is True
-    assert (before["ai_tickets"], before["ai_tickets_left"]) == (300, 300)
-    assert before["ai_tickets_reset_at"] is None  # 첫 질문부터 한 달
+    assert before["plan"] == "pro"
+    assert (before["ai_tickets"], before["ai_tickets_left"]) == (300, 100)
+    assert before["ai_tickets_monthly"] == 100
 
     events = _events(_ask(client))
     assert [e["text"] for e in events if e["type"] == "text"] == list(fake.chunks)
     done = events[-1]
     assert done["type"] == "done"
-    assert (done["tickets"]["limit"], done["tickets"]["left"]) == (300, 299)
+    assert (done["tickets"]["limit"], done["tickets"]["left"]) == (300, 99)
     assert fake.calls[0][0] == SYSTEM_PROMPT
 
     usage = _usage(user)
@@ -122,7 +129,7 @@ def test_pro_answer_streams_and_uses_one_ticket(monkeypatch: pytest.MonkeyPatch)
     assert (usage.used, usage.input_tokens, usage.output_tokens) == (1, 1200, 80)
 
     after = client.get("/v1/me/features").json()
-    assert after["ai_tickets_left"] == 299
+    assert after["ai_tickets_left"] == 99
     assert after["ai_tickets_reset_at"] is not None
 
 
@@ -143,22 +150,42 @@ def test_refusal_and_errors_keep_the_ticket(monkeypatch: pytest.MonkeyPatch) -> 
     assert _events(_ask(client))[-1]["type"] == "error"
 
     assert _usage(user).used == 0
-    assert client.get("/v1/me/features").json()["ai_tickets_left"] == 300
+    assert client.get("/v1/me/features").json()["ai_tickets_left"] == 100
+
+
+def _set_balance(user: str, balance: int) -> None:
+    """지갑을 만들고 남은 장수를 정한다."""
+    with SessionLocal() as session:
+        record(session, user, datetime.now(timezone.utc), counted=False, input_tokens=0, output_tokens=0)
+        session.get(AiUsageModel, user).balance = balance
+        session.commit()
 
 
 def test_no_tickets_left(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeModel()
     set_chat_model(fake)
-    client, _ = _client(monkeypatch)
-    monkeypatch.setattr(get_settings(), "ai_monthly_tickets", 2)
+    client, user = _client(monkeypatch)
+    _set_balance(user, 2)
 
     for _ in range(2):
         assert _events(_ask(client))[-1]["type"] == "done"
     res = _ask(client)
     assert res.status_code == 429
-    assert "티켓 2장을 다 썼어요" in res.json()["detail"]
-    assert "다시 채워져요" in res.json()["detail"]
+    detail = res.json()["detail"]
+    assert "티켓을 다 썼어요" in detail
+    assert "100장이 채워지고" in detail
     assert len(fake.calls) == 2
+
+
+def test_free_account_out_of_tickets_is_told_to_check_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeModel()
+    set_chat_model(fake)
+    client, user = _client(monkeypatch, pro=False)
+    _set_balance(user, 0)
+    res = _ask(client)
+    assert res.status_code == 429
+    assert "출석" in res.json()["detail"]
+    assert fake.calls == []
 
 
 def test_history_is_trimmed_and_starts_with_a_question(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -226,14 +253,14 @@ def test_tickets_refill_when_the_month_turns(monkeypatch: pytest.MonkeyPatch) ->
     with SessionLocal() as session:
         for _ in range(3):
             record(session, user, first, counted=True, input_tokens=10, output_tokens=5)
-        assert peek(session, user, first + timedelta(days=5)).left == 297
+        assert peek(session, user, first + timedelta(days=5)).left == 97
 
         later = datetime(2027, 2, 11, tzinfo=timezone.utc)
         refilled = peek(session, user, later)
-        assert refilled.left == 300
+        assert refilled.left == 197  # 남은 97에 매달 100을 더한다
         assert refilled.resets_at == datetime(2027, 3, 10, 12, 0, tzinfo=timezone.utc)
 
         tickets = record(session, user, later, counted=True, input_tokens=10, output_tokens=5)
-        assert tickets.left == 299
+        assert tickets.left == 196
         row = session.get(AiUsageModel, user)
         assert (row.used, row.input_tokens) == (1, 10)

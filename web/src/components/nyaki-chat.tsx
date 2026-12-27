@@ -31,12 +31,12 @@ import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
  * · 요금제와 계정). 답의 내용은 소개 · 요금제 · 로그인 · 설정 화면의 문구와 같다 — 화면 문구가
  * 바뀌면 여기도 같이 고친다.
  *
- * 아래 입력칸은 냐키 AI 채팅(서버 /v1/ai/chat, Claude Haiku)이다. Pro만 열리고 그 밖에는
- * 자물쇠다. 질문 한 번(끝까지 받은 답)에 티켓 한 장 — 머리말에 남은 장수를 보이고(다시 차는
- * 날은 그 위에 마우스를 올리면), 보내는 순간 티켓이 찢긴다.
+ * 아래 입력칸은 냐키 AI 채팅(서버 /v1/ai/chat, Claude Haiku)이다. 누구나 티켓이 있으면 묻고,
+ * 서버에 AI가 꺼져 있을 때만 자물쇠다. 질문 한 번(끝까지 받은 답)에 티켓 한 장 — 머리말에
+ * 남은 장수를 보이고(받는 법은 그 위에 마우스를 올리면), 보내는 순간 티켓이 찢긴다.
  *
  * 말풍선(AI 답 · 내 질문)에서 글자를 끌어 고르면 위에 작은 메뉴가 뜬다 — '단어 추가'는 그
- * 단어와 문장을 단어 추가 폼으로 넘기고, 'AI로 채우기'(Pro)는 폼이 열리자마자 AI가 채운다. 답은 글자가 오는 대로 그린다. 대화는 서버에 남지 않고, 이 창에서 받은
+ * 단어와 문장을 단어 추가 폼으로 넘기고, 'AI로 채우기'는 폼이 열리자마자 AI가 채운다. 답은 글자가 오는 대로 그린다. 대화는 서버에 남지 않고, 이 창에서 받은
  * 답만 최근 몇 개를 다음 질문에 같이 보낸다. AI는 늘 냐키(하얀 고양이) 말투로 답한다.
  *
  * 모양은 데스크탑 냐키 채팅과 같다 — 연회색 바탕, 동그란 닫기(∨) · 가운데 이름과 플랜,
@@ -232,13 +232,13 @@ export const TOPICS: Topic[] = [
         answer: {
           cat: [
             "단어장이랑 복습, 통계는 무료로 다 쓸 수 있다냥. 카드 사진도 100장까지 넣을 수 있다.",
-            "AI 해설은 한 번에 티켓 한 장을 쓴다냥. 무료는 출석하면 하루에 한 장 받는다.",
-            "Pro는 월 3,900원에 매달 300장, Pro+는 월 6,900원에 1,000장이다냥. 아직 준비 중이라 결제는 안 된다.",
+            "AI 해설은 한 번에 티켓 한 장을 쓴다냥. 처음에 10장을 주고, 출석하면 한 장, 오늘 할 일을 다 하면 한 장 더 받는다.",
+            "Pro는 월 4,900원에 매달 100장, 출석 · 할 일마다 5장이다냥. Max는 월 8,900원에 매달 200장, 10장씩이다. 아직 준비 중이라 결제는 안 된다.",
           ],
           person: [
             "단어장과 복습, 통계는 무료로 모두 쓸 수 있어요. 카드 사진도 100장까지 넣을 수 있어요.",
-            "AI 해설은 한 번에 티켓 한 장을 써요. 무료는 출석하면 하루에 한 장 받아요.",
-            "Pro는 월 3,900원에 매달 300장, Pro+는 월 6,900원에 1,000장이에요. 아직 준비 중이라 결제는 할 수 없어요.",
+            "AI 해설은 한 번에 티켓 한 장을 써요. 처음에 10장을 드리고, 출석하면 한 장, 오늘 할 일을 다 하면 한 장 더 받아요.",
+            "Pro는 월 4,900원에 매달 100장, 출석 · 할 일마다 5장이에요. Max는 월 8,900원에 매달 200장, 10장씩이에요. 아직 준비 중이라 결제는 할 수 없어요.",
           ],
         },
         link: { href: "/pricing", label: "요금제 보기" },
@@ -287,7 +287,7 @@ const VOICES: Record<
     typing: string;
     /** AI 입력칸 안내 */
     ask: string;
-    /** 이번 달 티켓을 다 썼을 때 입력칸 안내 */
+    /** 티켓을 다 썼을 때 입력칸 안내 */
     noTickets: string;
     /** 연결이 끊겼을 때 */
     offline: string;
@@ -300,10 +300,10 @@ const VOICES: Record<
       "서비스 소개부터 쓰는 법까지, 궁금한 걸 아래에서 골라 달라냥.",
     ],
     again: "또 궁금한 게 있으면 골라 달라냥.",
-    locked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
+    locked: "지금은 냐키가 대답할 수 없다냥",
     typing: "냐키가 답을 쓰는 중",
     ask: "일본어 단어나 문장을 물어봐 달라냥",
-    noTickets: "이번 달 티켓을 다 썼다냥",
+    noTickets: "티켓을 다 썼다냥 · 출석하면 다시 받는다냥",
     offline: "연결이 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.",
   },
   person: {
@@ -313,10 +313,10 @@ const VOICES: Record<
       "서비스 소개부터 사용 방법까지, 궁금한 걸 아래에서 골라 주세요.",
     ],
     again: "또 궁금한 게 있으면 골라 주세요.",
-    locked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
+    locked: "지금은 냥키가 대답할 수 없어요",
     typing: "냥키가 답을 쓰는 중",
     ask: "일본어 단어나 문장을 물어보세요",
-    noTickets: "이번 달 티켓을 다 썼어요",
+    noTickets: "티켓을 다 썼어요 · 출석하면 다시 받아요",
     offline: "연결이 끊겼어요. 티켓은 그대로니 다시 물어봐 주세요.",
   },
 };
@@ -808,11 +808,11 @@ export function NyakiChat() {
               </p>
               {tickets ? (
                 <p
-                  aria-label={`AI 티켓 ${tickets.limit}장 중 ${shownLeft}장 남음`}
+                  aria-label={`AI 티켓 ${shownLeft}장 남음`}
                   title={
-                    tickets.resetsAt
-                      ? `${resetLabel(tickets.resetsAt)}에 ${tickets.limit}장으로 다시 차요`
-                      : `첫 질문부터 한 달마다 ${tickets.limit}장`
+                    tickets.resetsAt && tickets.monthly > 0
+                      ? `${resetLabel(tickets.resetsAt)}에 ${tickets.monthly}장이 채워져요 · 출석 · 오늘 할 일로도 받아요(최대 ${tickets.limit}장)`
+                      : `출석 · 오늘 할 일로 받아요(최대 ${tickets.limit}장)`
                   }
                   className={cn(
                     "mt-1 inline-flex items-center gap-1 rounded-full bg-ink/[0.06] px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink/65 dark:bg-white/[0.08]",
@@ -827,7 +827,7 @@ export function NyakiChat() {
                     / {tickets.limit.toLocaleString("ko-KR")}
                   </span>
                 </p>
-              ) : (
+              ) : features?.plan === "free" ? (
                 <Link
                   href="/pricing"
                   onClick={() => setPhase("closed")}
@@ -838,7 +838,7 @@ export function NyakiChat() {
                     업그레이드
                   </span>
                 </Link>
-              )}
+              ) : null}
             </div>
             <button
               type="button"
@@ -1012,7 +1012,7 @@ export function NyakiChat() {
             ))}
           </div>
 
-          {/* 아래 입력칸 — Pro는 냐키 AI에게 묻는 칸, 그 밖에는 자물쇠. */}
+          {/* 아래 입력칸 — 냐키 AI에게 묻는 칸. 서버에 AI가 꺼져 있으면 자물쇠. */}
           {aiChat ? (
             <form
               className="px-3.5 pb-3"
@@ -1087,7 +1087,7 @@ export function NyakiChat() {
                 <button
                   type="button"
                   disabled
-                  aria-label="보내기 — Pro 플랜부터"
+                  aria-label="보내기 — 지금은 쓸 수 없어요"
                   className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/10 text-ink/35"
                 >
                   <SendIcon />

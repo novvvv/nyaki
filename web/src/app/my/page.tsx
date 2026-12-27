@@ -30,6 +30,7 @@ import {
 } from "@/lib/chart-prefs";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
+import { resetLabel } from "@/lib/study-day";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { bookMeta, useVocab } from "@/lib/vocab-store";
@@ -747,22 +748,17 @@ function Stat({
   );
 }
 
-/** "다음 출석까지 5시간 12분". 화면 표시용이라 기기 시계를 쓴다 — 판정은 서버가 한다. */
-function untilLabel(nextResetAt: string, now: number): string {
-  const minutes = Math.max(
-    0,
-    Math.ceil((new Date(nextResetAt).getTime() - now) / 60000),
-  );
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours}시간 ${minutes % 60}분` : `${minutes}분`;
+/** "내일 오전 5시에 다시 받을 수 있어요". 화면 표시용이라 기기 시계를 쓴다 — 판정은 서버가 한다. */
+function againLabel(nextResetAt: string, now: number): string {
+  return `${resetLabel(nextResetAt, new Date(now))}에 다시 받을 수 있어요`;
 }
 
 /**
- * 출석 버튼. 하루 한 번 츄르 5개.
+ * 출석 버튼. 하루 한 번 AI 티켓(무료 1 · Pro 5 · Max 10장).
  *
- * "오늘"은 서버가 정한다(KST 자정). 화면은 서버가 준 다음 리셋 시각까지 남은
- * 시간만 보여주고, 그 시각이 지나면 진행도를 다시 받아 버튼을 되살린다 —
- * 자정을 넘겨 켜둔 화면이 "출석 완료"에 멈춰 있지 않게.
+ * "오늘"은 서버가 정한다(KST 오전 5시에 바뀐다). 화면은 서버가 준 다음 리셋 시각을
+ * 보여 주고, 그 시각이 지나면 진행도를 다시 받아 버튼을 되살린다 —
+ * 5시를 넘겨 켜 둔 화면이 "출석 완료"에 멈춰 있지 않게.
  */
 function CheckIn({
   progress,
@@ -815,7 +811,7 @@ function CheckIn({
       const result = await checkIn(token);
       onChange({
         ...progress,
-        churuBalance: result.churuBalance,
+        tickets: result.tickets,
         attendance: result.attendance,
       });
     } catch (reason) {
@@ -856,8 +852,8 @@ function CheckIn({
             {error
               ? error
               : attendance.checkedInToday
-                ? `다음 출석까지 ${untilLabel(attendance.nextResetAt, now)}`
-                : "하루 한 번 눌러 주세요"}
+                ? againLabel(attendance.nextResetAt, now)
+                : `하루 한 번, 누르면 티켓 ${attendance.reward}장`}
           </p>
         </div>
         <button
@@ -875,7 +871,7 @@ function CheckIn({
             ? "완료"
             : pending
               ? "출석 중…"
-              : "출석하기"}
+              : `${attendance.reward}장 받기`}
         </button>
       </section>
     );
@@ -886,7 +882,7 @@ function CheckIn({
       {error ? <p className="text-xs text-red-700">{error}</p> : null}
       {attendance.checkedInToday ? (
         <p className="text-xs tabular-nums text-umber/45">
-          다음 출석까지 {untilLabel(attendance.nextResetAt, now)}
+          {againLabel(attendance.nextResetAt, now)}
         </p>
       ) : null}
       <SubtleButton
@@ -898,7 +894,7 @@ function CheckIn({
           ? `출석 완료 · ${attendance.streak}일 연속`
           : pending
             ? "출석하는 중…"
-            : "출석하기"}
+            : `출석하고 티켓 ${attendance.reward}장 받기`}
       </SubtleButton>
     </div>
   );
@@ -1162,9 +1158,13 @@ export default function MyPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-4">
+      <div className="mb-4 grid grid-cols-3 gap-4">
         <Stat label="단어장" value={`${wordBooks.length}`} />
         <Stat label="모은 단어" value={`${wordCount}`} />
+        <Stat
+          label="AI 티켓"
+          value={progress?.tickets ? `${progress.tickets.left}` : "–"}
+        />
       </div>
 
       <div className="mb-12">

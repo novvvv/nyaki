@@ -1,6 +1,7 @@
 import type { BookSummary, DailyAdded } from "./api-client";
 import { activeWords, bookMeta } from "./vocab-store";
 import type { WordBook } from "./types";
+import { studyNow } from "./study-day";
 
 export interface OverviewSummary {
   totalBooks: number;
@@ -72,7 +73,8 @@ export function fillDailyCounts(
 ): DailyCount[] {
   const counts = new Map(rows.map((row) => [row.date, row.count]));
 
-  const today = new Date();
+  // 냐키의 하루는 오전 5시에 바뀐다 — 서버가 묶어 준 날짜와 맞춘다.
+  const today = studyNow();
   today.setHours(0, 0, 0, 0);
 
   let start: Date;

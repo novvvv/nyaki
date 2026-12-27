@@ -44,12 +44,16 @@ contextBridge.exposeInMainWorld("nyaki", {
   setPref: (key, value) => ipcRenderer.invoke("nyaki:set-pref", key, value),
   /** nyaki.kr 첫 화면을 브라우저로 연다(설정의 바로가기). */
   openWeb: (page) => ipcRenderer.send("nyaki:open-web", page),
-  /** 기록 화면 — { reviewed, added, due } · { error } */
+  /** 기록 화면 — { reviewed, added, due, today(오늘의 티켓 — { attendance, quests, tickets } | null) } · { error } */
   stats: () => ipcRenderer.invoke("nyaki:stats"),
   /** 복습 — 오늘 낼 카드 limit장(이번에 본 카드 id exclude는 빼고, { cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
   reviewCards: (limit, exclude) => ipcRenderer.invoke("nyaki:review-cards", limit, exclude),
   reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
   reviewFinished: () => ipcRenderer.send("nyaki:review-finished"),
+  /** 출석 — { first, granted, attendance, tickets } · { error }. */
+  checkIn: () => ipcRenderer.invoke("nyaki:check-in"),
+  /** 냐키 쓰다듬기(오늘 할 일) — { granted, quests, tickets } · { error }. */
+  pet: () => ipcRenderer.invoke("nyaki:pet"),
   /** 기록 한 줄 지우기 · 전부 지우기 — 됐으면 true. */
   deleteRead: (id) => ipcRenderer.invoke("nyaki:delete-read", id),
   clearHistory: () => ipcRenderer.invoke("nyaki:clear-history"),
@@ -57,14 +61,14 @@ contextBridge.exposeInMainWorld("nyaki", {
   openWordBooks: () => ipcRenderer.send("nyaki:open-word-books"),
   /** nyaki.kr 요금제를 브라우저로 연다(단어장에 추가 화면의 카드 사진 안내에서). */
   openPricing: () => ipcRenderer.send("nyaki:open-pricing"),
-  /** 냐키 AI 채팅을 쓸 수 있는지 · 남은 티켓 — { aiChat, tickets: { limit, left, resetsAt } | null }. */
+  /** 냐키 AI 채팅을 쓸 수 있는지 · 요금제 · 남은 티켓 — { aiChat, plan, tickets: { limit, left, monthly, resetsAt } | null }. */
   aiStatus: () => ipcRenderer.invoke("nyaki:ai-status"),
-  /** 냐키에게 묻기(Pro). messages: [{ role: "user" | "assistant", content }] — 마지막이 지금 질문.
+  /** 냐키에게 묻기(티켓 한 장). messages: [{ role: "user" | "assistant", content }] — 마지막이 지금 질문.
    *  돌려주는 것 — { type: "done", tickets } · { type: "refusal" | "error", message } · { type: "aborted" }. */
   askNyaki: (requestId, messages) => ipcRenderer.invoke("nyaki:ai-ask", requestId, messages),
   /** 묻는 중인 질문을 그만둔다. */
   cancelAsk: (requestId) => ipcRenderer.send("nyaki:ai-cancel", requestId),
-  /** 단어장에 추가 폼의 'AI로 채우기'(Pro). input: { word, meaning, example, exampleMeaning }.
+  /** 단어장에 추가 폼의 'AI로 채우기'(티켓 한 장). input: { word, meaning, example, exampleMeaning }.
    *  돌려주는 것 — { type: "done", fields: { reading, meaning, explanation, example, exampleMeaning }, tickets }
    *  · { type: "error", message }. */
   fillWord: (input) => ipcRenderer.invoke("nyaki:ai-fill", input),

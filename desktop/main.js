@@ -150,7 +150,7 @@ let auth = null;
 let history = null;
 /** 냐키 단어장에 단어 넣기(vocab.js) */
 let vocab = null;
-/** 냐키 AI 채팅(Pro) — ai.js */
+/** 냐키 AI 채팅(티켓 한 장에 한 번) — ai.js */
 let ai = null;
 /** 복습 알림 · 채점(review.js) */
 let review = null;
@@ -970,7 +970,7 @@ ipcMain.handle("nyaki:history", async () => {
 });
 
 // 단어장에 추가 화면을 열 때 — { loggedIn, books, cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? }.
-// 냐키 AI 채팅 — Pro인지 · 남은 티켓. { aiChat, tickets: { limit, left, resetsAt } | null }.
+// 냐키 AI 채팅 — 쓸 수 있는지 · 요금제 · 남은 티켓. { aiChat, plan, tickets: { limit, left, monthly, resetsAt } | null }.
 ipcMain.handle("nyaki:ai-status", async () => {
   if (!auth?.account() || !ai) return { aiChat: false, tickets: null };
   return ai.status();
@@ -1014,7 +1014,7 @@ ipcMain.on("nyaki:ai-cancel", (_event, requestId) => {
   asking.get(requestId)?.abort();
 });
 
-// 단어장에 추가 폼의 'AI로 채우기'(Pro) — { type: "done", fields, tickets } · { type: "error", message }.
+// 단어장에 추가 폼의 'AI로 채우기'(티켓 한 장) — { type: "done", fields, tickets } · { type: "error", message }.
 ipcMain.handle("nyaki:ai-fill", async (_event, input) => {
   if (!ai) return { type: "error", message: "지금은 채울 수 없어요." };
   if (!auth?.account()) return { type: "error", message: "웹 냐키 계정으로 로그인하면 쓸 수 있어요." };
@@ -1234,13 +1234,18 @@ ipcMain.handle("nyaki:review-cards", async (_event, limit, exclude) => {
 
 ipcMain.handle("nyaki:review-grade", (_event, input) => Boolean(review?.grade(input ?? {})));
 
-// 기록 화면 — 날짜별 복습 수(연속 일수를 세려고 1년치) · 추가 수(그래프 14일)와 지금 복습할 수.
-// { reviewed: [{ date, count }], added, due } · { error: "login" | 말 }.
+// 기록 화면 — 날짜별 복습 수(연속 일수를 세려고 1년치) · 추가 수(그래프 14일)와 지금 복습할 수,
+// 맨 위 "오늘의 티켓"(출석 · 오늘 할 일 · 남은 티켓 — 못 받으면 null이고 카드만 빠진다).
+// { reviewed: [{ date, count }], added, due, today } · { error: "login" | 말 }.
 ipcMain.handle("nyaki:stats", async () => {
   if (!vocab || !auth?.account()) return { error: "login" };
   try {
-    const [daily, due] = await Promise.all([vocab.dailyStats(366, 14), vocab.dueCount().catch(() => null)]);
-    return { ...daily, due };
+    const [counts, due, today] = await Promise.all([
+      vocab.dailyStats(366, 14),
+      vocab.dueCount().catch(() => null),
+      vocab.daily().catch(() => null),
+    ]);
+    return { ...counts, due, today };
   } catch (error) {
     if (error?.status === 401) return { error: "login" };
     return { error: speak("기록을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "기록을 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
@@ -1248,6 +1253,28 @@ ipcMain.handle("nyaki:stats", async () => {
 });
 
 ipcMain.on("nyaki:review-finished", () => review?.reviewed());
+
+// 출석 — 하루 한 번(오전 5시에 바뀐다) 티켓을 받는다. { first, granted, attendance, tickets } · { error }.
+ipcMain.handle("nyaki:check-in", async () => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  try {
+    return await vocab.checkIn();
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: speak("출석하지 못했어요. 잠시 뒤 다시 해 주세요.", "출석을 못 했다냥. 잠시 뒤 다시 해 달라냥.") };
+  }
+});
+
+// 냐키 쓰다듬기 — 오늘 할 일 하나. 고양이를 누르거나 기록 화면에서. { granted, quests, tickets } · { error }.
+ipcMain.handle("nyaki:pet", async () => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  try {
+    return await vocab.pet();
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: "failed" };
+  }
+});
 
 // 설정 화면의 바로가기 — nyaki.kr 첫 화면. 기록 화면의 "웹에서 자세히 보기"는 대시보드(page "dashboard").
 ipcMain.on("nyaki:open-web", (_event, page) => {

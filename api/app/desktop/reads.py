@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..core.config import get_settings
+from ..core.plans import is_paid
 from ..core.photos import MAX_PHOTO_BYTES, PHOTO_TYPES, TMP_PREFIX, get_photo_store, schedule_delete
 from ..models import DesktopReadModel
 
@@ -38,7 +38,7 @@ class PhotoTooLarge(Exception):
 
 
 def photo_limit(user_id: str) -> int:
-    return PREMIUM_PHOTOS if user_id in get_settings().premium_uid_list else FREE_PHOTOS
+    return PREMIUM_PHOTOS if is_paid(user_id) else FREE_PHOTOS
 
 
 def _prefix(user_id: str) -> str:

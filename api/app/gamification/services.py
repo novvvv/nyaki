@@ -1,36 +1,45 @@
+import logging
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
-from sqlalchemy import select
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from ..models import AttendanceLogModel, UserProgressModel
+
+from ..ai import tickets as wallet
+from ..core.days import KST, next_day_start_utc, study_date
+from ..models import AttendanceLogModel, QuestStateModel, UserProgressModel
 from ..vocab.services import (
     DEFAULT_LEARNING_STEPS,
     DEFAULT_NEW_LIMIT,
     DEFAULT_RELEARNING_STEPS,
     DEFAULT_REVIEW_LIMIT,
+    count_due_cards,
     steps_or_default,
 )
-from .schemas import AttendanceInfo, ProgressResponse, ProgressSettingsRequest
+from .schemas import (
+    AttendanceInfo,
+    ProgressResponse,
+    ProgressSettingsRequest,
+    QuestInfo,
+    QuestsInfo,
+    TicketsInfo,
+)
 
-# 한국 표준시(KST, UTC+9) 고정 오프셋 — DST 없는 시간대라 zoneinfo/tzdata
-# 의존성 없이 고정 오프셋으로 충분함(python:3.13-slim 이미지엔 tzdata가 없음).
-_KST = timezone(timedelta(hours=9))
+logger = logging.getLogger(__name__)
 
-# ====================== [util] KST 시각 ====================== #
+# ====================== [util] 냐키의 하루 ====================== #
 # - _now_kst() : 지금 시각(KST)
-# - _today()   : 오늘 날짜(KST). 출석 "오늘 했나" 판정에 쓴다
+# - _today()   : 오늘(냐키의 하루). KST 오전 5시에 바뀐다 — 새벽 1시에 공부해도
+#                어제로 친다(app/core/days.py). 출석 · 오늘 할 일 판정에 쓴다.
 #
-# UTC가 아니라 KST인 이유 — 클라이언트(로컬시간)와 기준을 맞춰 자정(00:00 KST)에
-# 딱 맞게 리셋되게 한다. 2026-08-28 변경, 기존엔 UTC라 한국 오전 9시에야
-# 날짜가 바뀌었다.
+# 테스트가 _now_kst를 바꿔 끼워 시각을 정한다.
 def _now_kst() -> datetime:
-    return datetime.now(_KST)
+    return datetime.now(KST)
 
 
-# 시각은 제외하고 날짜만 반환
 def _today() -> date:
-    return _now_kst().date()
+    return study_date(_now_kst())
 # ===================================================================== #
 
 # ====================== ✨ [method] get_or_create_progress ✨ ====================== #
@@ -39,11 +48,10 @@ def _today() -> date:
 # - return parametrer 
 #   -- UserProgressModel 
 # - role 
-#   -- 유저 잔액 조회용 Helper 
-#   -- 유저의 잔액 row가 있으면 가져오고, 없으면 (처음 출석 · 설정하는 유저) 새로 반환한다.
+#   -- 유저 설정 조회용 Helper 
+#   -- 유저의 설정 row가 있으면 가져오고, 없으면 (처음 설정하는 유저) 새로 반환한다.
 
 def _get_or_create_progress(session: Session, user_id: str) -> UserProgressModel:
-    # 유저의 잔액 데이터를 가져온다. 
     progress = session.get(UserProgressModel, user_id)
     if progress is None:
         progress = UserProgressModel(user_id=user_id)
@@ -54,12 +62,12 @@ def _get_or_create_progress(session: Session, user_id: str) -> UserProgressModel
 
 # ====================== [method] _response ====================== #
 # - feat : API 응답(ProgressResponse) 조립 메서드
-# - logic -> 잔액 두 개(츄르·열빙어) + 하루 한도 · 복습 흐름 + 출석을 담아 반환
+# - logic -> 하루 한도 · 복습 흐름 + 출석 · 오늘 할 일 · 티켓을 담아 반환
 # - parameter
-#     session  : DB Session — 출석 상태를 조회하는 데 쓴다
+#     session  : DB Session — 출석 · 할 일 · 티켓을 조회하는 데 쓴다
 #     user_id  : 유저 ID
-#     progress : 이 유저의 잔액 행. 출석 · 설정을 한 번도 안 한 신규 유저면 None이고,
-#                이 경우 잔액을 0으로 채운다
+#     progress : 이 유저의 설정 행. 설정을 한 번도 안 한 신규 유저면 None이고,
+#                이 경우 기본값을 채운다
 # - 조회(get_progress)와 설정 변경(update_settings)이 같은 응답을 쓰므로 한 곳에서만
 #   조립한다 — 필드가 늘어날 때 한쪽만 고치는 실수를 막는다.
 def _response(
@@ -68,8 +76,6 @@ def _response(
     new_limit = progress.daily_new_limit if progress is not None else None
     review_limit = progress.daily_review_limit if progress is not None else None
     return ProgressResponse(
-        churu_balance=progress.churu_balance if progress is not None else 0,
-        capelin_balance=progress.capelin_balance if progress is not None else 0,
         # 저장값이 없으면 기본값을 채워 내려준다. 화면이 "설정 안 함"을 따로
         # 해석하지 않아도 되고, 기본값 숫자가 서버 한 곳에만 있게 된다.
         daily_new_limit=new_limit if new_limit is not None else DEFAULT_NEW_LIMIT,
@@ -95,6 +101,8 @@ def _response(
             else 1
         ),
         attendance=_attendance_info(session, user_id),
+        quests=quests_info(session, user_id),
+        tickets=tickets_info(session, user_id),
     )
 
 
@@ -104,11 +112,34 @@ def _attendance_info(session: Session, user_id: str) -> AttendanceInfo:
         checked_in_today=status.checked_in_today,
         streak=status.streak,
         next_reset_at=status.next_reset_at,
+        reward=wallet.PLAN_TICKETS[wallet.peek(session, user_id, _utc_now()).plan].attendance,
+    )
+
+
+def _utc_now() -> datetime:
+    return _now_kst().astimezone(timezone.utc)
+
+
+def tickets_info(session: Session, user_id: str) -> TicketsInfo:
+    tickets = wallet.peek(session, user_id, _utc_now())
+    return _tickets_info(tickets)
+
+
+def _tickets_info(tickets: "wallet.Tickets") -> TicketsInfo:
+    rule = wallet.PLAN_TICKETS[tickets.plan]
+    return TicketsInfo(
+        plan=tickets.plan,
+        left=tickets.left,
+        limit=tickets.limit,
+        monthly=tickets.monthly,
+        resets_at=tickets.resets_at,
+        attendance=rule.attendance,
+        quests=rule.quests,
     )
 
 
 # [service method] get_progress
-#   feat : 현재 유저의 잔액 · 하루 한도 · 출석을 읽기 전용으로 조회한다.
+#   feat : 현재 유저의 하루 한도 · 출석 · 오늘 할 일 · 티켓을 읽기 전용으로 조회한다.
 #   parameter
 #       session : db session
 #       user_id : user token id  
@@ -132,28 +163,26 @@ def update_settings(
 
 # ====================== 출석 ====================== #
 #
-# 하루 한 번 버튼을 누르면 츄르를 준다. 규칙은 루트 check_in_plan.md 참고.
+# 하루 한 번 버튼을 누르면 AI 티켓을 준다(무료 1 · Pro 5 · Max 10, app/ai/tickets.py).
 #
-# - "오늘"은 서버가 정한다(KST 자정 기준, 서버 수신 시각). 클라이언트는 날짜를
-#   보낼 길이 없다 — 기기 시계를 바꿔도 통하지 않는다.
+# - "오늘"은 서버가 정한다(냐키의 하루 — KST 오전 5시에 바뀐다, 서버 수신 시각).
+#   클라이언트는 날짜를 보낼 길이 없다 — 기기 시계를 바꿔도 통하지 않는다.
 # - 같은 날 두 번 주지 않는 건 attendance_logs의 (user_id, date) 기본키가 한다.
 #   "있나 먼저 읽고 없으면 쓰기"를 하지 않는다 — 동시 요청 두 개가 둘 다 "없음"을
 #   읽고 둘 다 지급한다. INSERT를 먼저 하고, 기본키 충돌이면 이미 출석한 것이다.
-# - 출석 기록과 츄르는 같은 트랜잭션에 들어간다. 커밋은 라우트가 한다.
-
-CHECK_IN_REWARD = 5
+# - 티켓이 상한까지 차 있으면 0장이지만 출석은 남는다(연속 일수가 이어진다).
+# - 출석 기록과 티켓은 같은 트랜잭션에 들어간다. 커밋은 라우트가 한다.
 
 # 연속 출석을 셀 때 거슬러 보는 최대 일수. 이보다 길게 연속이면 이 값에서 멈춘다.
 STREAK_LOOKBACK_DAYS = 400
 
 
 def next_reset_at() -> datetime:
-    """다음 KST 자정(UTC). 화면이 "다음 출석까지"를 계산하는 기준이다.
+    """다음 오전 5시(KST)를 UTC로. 화면이 "N시에 다시 받을 수 있어요"를 보여 주는 기준이다.
 
-    클라이언트 시계로 자정을 계산하면 기기 시계 · 시간대에 따라 어긋난다.
+    클라이언트 시계로 계산하면 기기 시계 · 시간대에 따라 어긋난다.
     """
-    tomorrow = _today() + timedelta(days=1)
-    return datetime.combine(tomorrow, time.min, tzinfo=_KST).astimezone(timezone.utc)
+    return next_day_start_utc(_now_kst())
 
 
 @dataclass(frozen=True)
@@ -166,7 +195,7 @@ class AttendanceStatus:
 def attendance_status(session: Session, user_id: str) -> AttendanceStatus:
     """오늘 출석했나, 연속 며칠인가.
 
-    연속은 오늘부터 거꾸로 센다. 오늘 아직 출석 전이면 어제부터 센다 — 자정이
+    연속은 오늘부터 거꾸로 센다. 오늘 아직 출석 전이면 어제부터 센다 — 5시가
     지났다고 어제까지의 연속이 바로 0으로 보이면 안 된다(오늘 누르면 이어진다).
     """
     today = _today()
@@ -196,32 +225,154 @@ def attendance_status(session: Session, user_id: str) -> AttendanceStatus:
     )
 
 
-def check_in(session: Session, user_id: str) -> tuple[int, date, UserProgressModel]:
-    """오늘 출석한다. (이번에 준 츄르, 오늘 날짜, 잔액 행)
+@dataclass(frozen=True)
+class CheckInResult:
+    # 이번에 처음 출석했나(같은 날 두 번째면 False)
+    first: bool
+    # 이번에 준 티켓. 이미 출석했거나 가득 찼으면 0.
+    granted: int
+    date: date
+    tickets: TicketsInfo
 
-    다시 불러도 안전하다 — 이미 출석했으면 아무것도 주지 않고 0을 돌려준다.
-    """
+
+def check_in(session: Session, user_id: str) -> CheckInResult:
+    """오늘 출석한다. 다시 불러도 안전하다 — 이미 출석했으면 아무것도 주지 않는다."""
     today = _today()
+    now = _utc_now()
 
     # INSERT로 판정한다. 같은 날 두 번째면 기본키 충돌이다. 세이브포인트 안에서
     # 해서 충돌이 나도 바깥 트랜잭션은 살아 있다.
     try:
         with session.begin_nested():
-            session.add(
-                AttendanceLogModel(
+            log = AttendanceLogModel(
+                user_id=user_id,
+                date=today,
+                reward=0,
+                created_at=now,
+            )
+            session.add(log)
+    except IntegrityError:
+        return CheckInResult(False, 0, today, tickets_info(session, user_id))
+
+    granted, tickets = wallet.grant(session, user_id, "attendance", now)
+    log.reward = granted
+    session.flush()
+    return CheckInResult(True, granted, today, _tickets_info(tickets))
+
+
+# ====================== 오늘 할 일 ====================== #
+#
+# 세 가지를 다 하면 티켓을 준다(무료 1 · Pro 5 · Max 10). 오전 5시에 다시 시작한다.
+#   - pet_cat     : 냐키 쓰다듬기(누르기만 하면 된다) — POST /v1/progress/pet
+#   - add_word    : 단어 · 빈칸 노트 하나 넣기 — 새로 넣을 때만(고치기는 아니다)
+#   - review_done : 복습 끝내기 — 채점한 뒤 지금 낼 카드가 0장이 되면
+#
+# 한 번 한 일은 그날 되돌리지 않는다(복습을 끝낸 뒤 배우는 중인 카드가 다시 나와도).
+# 보상은 세 번째 일을 하는 순간 서버가 바로 넣는다 — 받기 단추가 없다.
+# 같은 날 두 번 주지 않는 건 quest_states의 daily_reward 줄이 한다(조건부 UPDATE ·
+# INSERT 기본키 — 동시에 끝나도 한 요청만 이긴다).
+
+QUESTS = ("pet_cat", "add_word", "review_done")
+REWARD = "daily_reward"
+
+
+def _done_today(session: Session, user_id: str, today: date) -> set[str]:
+    return set(
+        session.scalars(
+            select(QuestStateModel.quest_id).where(
+                QuestStateModel.user_id == user_id,
+                QuestStateModel.last_completed_date == today,
+            )
+        )
+    )
+
+
+def _mark(session: Session, user_id: str, quest_id: str, today: date, now: datetime) -> bool:
+    """오늘 했다고 남긴다. 이번에 처음 남겼으면 True(이미 했으면 False)."""
+    moved = session.execute(
+        update(QuestStateModel)
+        .where(
+            QuestStateModel.user_id == user_id,
+            QuestStateModel.quest_id == quest_id,
+            QuestStateModel.last_completed_date != today,
+        )
+        .values(last_completed_date=today, updated_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if moved.rowcount:
+        return True
+    try:
+        with session.begin_nested():
+            session.execute(
+                insert(QuestStateModel).values(
                     user_id=user_id,
-                    date=today,
-                    reward=CHECK_IN_REWARD,
-                    created_at=datetime.now(timezone.utc),
+                    quest_id=quest_id,
+                    last_completed_date=today,
+                    updated_at=now,
                 )
             )
     except IntegrityError:
-        return 0, today, _get_or_create_progress(session, user_id)
+        return False
+    return True
 
-    progress = _get_or_create_progress(session, user_id)
-    # 잔액은 SQL 안에서 더한다(churu = churu + 5). 파이썬에서 읽고 더해 쓰면, 같은
-    # 순간 다른 요청이 잔액을 바꿀 때 한쪽 증가가 사라진다.
-    progress.churu_balance = UserProgressModel.churu_balance + CHECK_IN_REWARD
+
+def complete_quest(session: Session, user_id: str, quest_id: str) -> int:
+    """할 일 하나를 했다고 남긴다. 이걸로 세 가지가 다 끝났으면 티켓을 넣는다.
+
+    이번에 넣은 티켓 수를 돌려준다(대부분 0). 커밋은 부른 쪽이 한다.
+    """
+    if quest_id not in QUESTS:
+        raise ValueError(quest_id)
+    today = _today()
+    now = _utc_now()
+    if not _mark(session, user_id, quest_id, today, now):
+        return 0
+    if not set(QUESTS) <= _done_today(session, user_id, today):
+        return 0
+    if not _mark(session, user_id, REWARD, today, now):
+        return 0
+    granted, _ = wallet.grant(session, user_id, "quests", now)
     session.flush()
-    session.refresh(progress)
-    return CHECK_IN_REWARD, today, progress
+    return granted
+
+
+def complete_quest_quietly(session: Session, user_id: str, quest_id: str) -> None:
+    """단어 저장 · 채점이 끝난 뒤 부른다. 실패해도 그 요청은 성공으로 둔다.
+
+    본 작업은 이미 커밋됐다 — 할 일 표시가 안 됐다고 단어 저장을 실패로 돌려보내면 안 된다.
+    """
+    try:
+        complete_quest(session, user_id, quest_id)
+        session.commit()
+    except Exception:
+        session.rollback()
+        logger.exception("quest %s: could not mark", quest_id)
+
+
+def finish_review_quietly(session: Session, user_id: str) -> None:
+    """채점을 반영한 뒤 부른다. 지금 낼 카드가 0장이면 '복습 끝내기'를 했다고 남긴다."""
+    try:
+        if any(count_due_cards(session, user_id).values()):
+            return
+    except Exception:
+        logger.exception("quest review_done: could not count due cards")
+        return
+    complete_quest_quietly(session, user_id, "review_done")
+
+
+def quests_info(session: Session, user_id: str) -> QuestsInfo:
+    today = _today()
+    done = _done_today(session, user_id, today)
+    if "review_done" in done:
+        review = QuestInfo(status="done")
+    else:
+        due = sum(count_due_cards(session, user_id).values())
+        review = QuestInfo(status="open", left=due) if due else QuestInfo(status="empty")
+    plan = wallet.peek(session, user_id, _utc_now()).plan
+    return QuestsInfo(
+        pet=QuestInfo(status="done" if "pet_cat" in done else "open"),
+        add_word=QuestInfo(status="done" if "add_word" in done else "open"),
+        review=review,
+        reward=wallet.PLAN_TICKETS[plan].quests,
+        rewarded=REWARD in done,
+    )

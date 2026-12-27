@@ -10,8 +10,10 @@ class Settings(BaseSettings):
     firebase_project_id: str
     cors_origins: str = "http://localhost:3000"
     admin_uids: str = ""
-    # 유료 기능(카드 사진)을 쓸 수 있는 uid 목록(콤마). 결제를 붙이기 전까지는 손으로 넣는다.
+    # Pro · Max 계정 uid 목록(콤마). 결제를 붙이기 전까지는 손으로 넣는다(app/core/plans.py).
+    # 두 목록에 다 있으면 Max다.
     premium_uids: str = ""
+    max_uids: str = ""
     # 카드 사진 저장소(Cloudflare R2). 넷 중 하나라도 비면 사진 기능이 꺼진다.
     r2_account_id: str = ""
     r2_access_key_id: str = ""
@@ -19,8 +21,6 @@ class Settings(BaseSettings):
     r2_bucket: str = ""
     # 냐키 AI 채팅(Claude Haiku). 키가 비면 AI 기능이 꺼진다. 키는 운영 서버 .env에만 둔다.
     anthropic_api_key: str = ""
-    # Pro가 한 달에 받는 AI 티켓 수 — 질문 한 번(끝까지 받은 답)에 한 장.
-    ai_monthly_tickets: int = 300
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     @property
     def premium_uid_list(self) -> list[str]:
         return [uid.strip() for uid in self.premium_uids.split(",") if uid.strip()]
+
+    @property
+    def max_uid_list(self) -> list[str]:
+        return [uid.strip() for uid in self.max_uids.split(",") if uid.strip()]
 
     @property
     def ai_configured(self) -> bool:

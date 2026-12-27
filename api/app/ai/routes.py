@@ -1,4 +1,4 @@
-"""POST /v1/ai/chat — Pro가 물으면 냐키(Claude Haiku)가 답을 흘려보낸다.
+"""POST /v1/ai/chat — 물으면 냐키(Claude Haiku)가 답을 흘려보낸다. 누구나, 티켓이 있으면.
 
 응답은 text/event-stream이다. 한 줄에 `data: {json}` 하나:
   {"type": "text", "text": "..."}            글자 조각(여러 번)
@@ -35,7 +35,7 @@ from ..core.auth import get_current_user_id
 from ..core.database import SessionLocal, get_session
 from .model import ChatModel, ModelError, ReplyEnd, get_chat_model
 from .prompt import FILL_PROMPT, SYSTEM_PROMPT
-from .tickets import Tickets, has_ai_chat, now_utc, peek, record
+from .tickets import Tickets, now_utc, peek, record
 
 logger = logging.getLogger(__name__)
 
@@ -52,14 +52,13 @@ KST = timezone(timedelta(hours=9))
 COMPLETE = {"end_turn", "max_tokens", "stop_sequence"}
 
 AI_OFF = "지금은 냐키가 대답할 수 없어요. 잠시 뒤에 다시 물어봐 주세요."
-NOT_PRO = "냐키 AI 채팅은 Pro에서 쓸 수 있어요."
-NO_TICKETS = "이번 달 티켓 {limit:,}장을 다 썼어요. {date}에 다시 채워져요."
+NO_TICKETS_FREE = "티켓을 다 썼어요. 출석하고 오늘 할 일을 하면 다시 받을 수 있어요."
+NO_TICKETS = "티켓을 다 썼어요. {date}에 {monthly:,}장이 채워지고, 출석 · 오늘 할 일로도 받을 수 있어요."
 BUSY = "냐키가 아직 앞 질문에 답하고 있어요."
 TOO_FAST = "질문이 너무 빨라요. 잠깐 쉬었다가 물어봐 주세요."
 MODEL_FAILED = "냐키가 지금 대답을 못 했다냥. 티켓은 그대로니 조금 뒤에 다시 물어봐 달라냥."
 REFUSED = "그 질문에는 대답할 수 없다냥. 티켓은 그대로다냥."
 EMPTY = "냐키가 할 말을 못 찾았다냥. 티켓은 그대로니 다시 물어봐 달라냥."
-FILL_NOT_PRO = "AI로 채우기는 Pro에서 쓸 수 있어요."
 FILL_FAILED = "지금은 채우지 못했어요. 티켓은 그대로예요. 잠시 뒤에 다시 눌러 주세요."
 FILL_REFUSED = "이 단어는 채울 수 없어요. 티켓은 그대로예요."
 FILL_EMPTY = "이 단어는 채울 내용을 찾지 못했어요. 티켓은 그대로예요."
@@ -86,13 +85,24 @@ class ChatRequest(BaseModel):
 
 
 class TicketsResponse(BaseModel):
+    plan: str = "free"
+    # 보유 상한
     limit: int
     left: int
+    # 매달 채우는 장수(무료는 0)
+    monthly: int = 0
+    # 다음에 매달 장수가 들어오는 때. 무료는 None.
     resets_at: datetime | None = None
 
 
 def tickets_response(tickets: Tickets) -> TicketsResponse:
-    return TicketsResponse(limit=tickets.limit, left=tickets.left, resets_at=tickets.resets_at)
+    return TicketsResponse(
+        plan=tickets.plan,
+        limit=tickets.limit,
+        left=tickets.left,
+        monthly=tickets.monthly,
+        resets_at=tickets.resets_at,
+    )
 
 
 class _Gate:
@@ -143,11 +153,15 @@ def _event(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-def _reset_date(when: datetime | None) -> str:
-    if when is None:
-        return "다음 달"
+def _reset_date(when: datetime) -> str:
     local = when.astimezone(KST)
     return f"{local.month}월 {local.day}일"
+
+
+def no_tickets(tickets: Tickets) -> str:
+    if tickets.monthly and tickets.resets_at is not None:
+        return NO_TICKETS.format(date=_reset_date(tickets.resets_at), monthly=tickets.monthly)
+    return NO_TICKETS_FREE
 
 
 def _answer(model: ChatModel, user_id: str, messages: list[dict[str, str]]) -> Iterator[str]:
@@ -206,12 +220,9 @@ def post_chat(
     model = get_chat_model()
     if model is None:
         raise HTTPException(status_code=503, detail=AI_OFF)
-    if not has_ai_chat(user_id):
-        raise HTTPException(status_code=403, detail=NOT_PRO)
     tickets = peek(session, user_id, now_utc())
     if tickets.left <= 0:
-        detail = NO_TICKETS.format(limit=tickets.limit, date=_reset_date(tickets.resets_at))
-        raise HTTPException(status_code=429, detail=detail)
+        raise HTTPException(status_code=429, detail=no_tickets(tickets))
     blocked = gate.enter(user_id, time.monotonic())
     if blocked is not None:
         raise HTTPException(status_code=429, detail=blocked)
@@ -269,12 +280,9 @@ def post_fill(
     model = get_chat_model()
     if model is None:
         raise HTTPException(status_code=503, detail=AI_OFF)
-    if not has_ai_chat(user_id):
-        raise HTTPException(status_code=403, detail=FILL_NOT_PRO)
     tickets = peek(session, user_id, now_utc())
     if tickets.left <= 0:
-        detail = NO_TICKETS.format(limit=tickets.limit, date=_reset_date(tickets.resets_at))
-        raise HTTPException(status_code=429, detail=detail)
+        raise HTTPException(status_code=429, detail=no_tickets(tickets))
     blocked = gate.enter(user_id, time.monotonic())
     if blocked is not None:
         raise HTTPException(status_code=429, detail=blocked)

@@ -1786,3 +1786,50 @@ body:has([data-nyaki-chat-off]) .nyaki-chat {
   box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-ink) 4%, transparent);
   transition: background 0.3s, box-shadow 0.3s;
 }
+
+/* ── 티켓 받기 (components/today-tickets.tsx) ──────────────────────
+   출석 · 오늘 할 일로 티켓을 받으면 남은 장수 숫자가 아래에서 톡 올라오고 "+N"이 떠올라 사라진다.
+   동작 줄이기를 켜면 숫자만 바뀐다. */
+.ticket-gain-number {
+  display: inline-block;
+  animation: ticket-gain-number 520ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.ticket-gain-plus {
+  animation: ticket-gain-plus 1400ms ease-out both;
+}
+@keyframes ticket-gain-number {
+  from {
+    opacity: 0;
+    transform: translateY(60%) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ticket-gain-plus {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticket-gain-number {
+    animation: none;
+  }
+  .ticket-gain-plus {
+    display: none;
+  }
+}

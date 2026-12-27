@@ -11,7 +11,7 @@ export interface WordDraft {
   term: string;
   example: string;
   exampleMeaning: string;
-  /** 폼이 열리면 바로 'AI로 채우기'를 한 번 누른다(Pro만). */
+  /** 폼이 열리면 바로 'AI로 채우기'를 한 번 누른다(티켓 한 장). */
   ai: boolean;
 }
 

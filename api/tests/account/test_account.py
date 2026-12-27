@@ -9,7 +9,7 @@
 """
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +21,6 @@ from app.ai.tickets import record
 from app.core.auth import CurrentUser, get_current_user, get_current_user_id, require_admin_id
 from app.core.database import Base, SessionLocal, engine
 from app.main import app
-from app.models.gamification import QuestStateModel
 
 
 def _client(user: str, **kwargs) -> TestClient:
@@ -69,8 +68,10 @@ def _fill(client: TestClient) -> None:
             "words": [{"id": "w2", "word_book_id": "b1", "term": "犬", "meaning": "개", **stamp}],
         },
     ).status_code == 201
-    # 출석
+    # 출석 · 하루 한도 설정 · 오늘 할 일(냐키 쓰다듬기)
     assert client.post("/v1/attendance").status_code == 200
+    assert client.put("/v1/progress/settings", json={"daily_new_limit": 10}).status_code == 200
+    assert client.post("/v1/progress/pet").status_code == 200
     # 잡은 물고기 — 물고기 자체는 공용 콘텐츠라 관리자 PUT으로 먼저 만든다
     app.dependency_overrides[require_admin_id] = lambda: "admin"
     assert client.put(
@@ -100,10 +101,6 @@ def _fill(client: TestClient) -> None:
     # 냐키 AI 채팅 티켓 — 모델을 부르지 않고 쓴 기록만 남긴다
     with SessionLocal() as session:
         record(session, uid, datetime.now(timezone.utc), counted=True, input_tokens=10, output_tokens=5)
-    # 퀘스트 기록 — 퀘스트 완료 API는 없앴지만 테이블은 남아 있어서 직접 한 줄 넣는다
-    with SessionLocal() as session:
-        session.add(QuestStateModel(user_id=uid, quest_id="pet_cat", last_completed_date=date.today()))
-        session.commit()
 
 
 def _counts(user: str) -> dict[str, int]:

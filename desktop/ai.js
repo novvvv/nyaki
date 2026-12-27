@@ -1,16 +1,17 @@
 // 냐키 AI 채팅 — 웹 냐키 채팅과 같은 서버 API(api.nyangki.com)를 부른다.
 //
-// - 쓸 수 있는지 · 남은 티켓: GET /v1/me/features(ai_chat · ai_tickets · ai_tickets_left · ai_tickets_reset_at)
+// - 쓸 수 있는지 · 남은 티켓: GET /v1/me/features(ai_chat · plan · ai_tickets · ai_tickets_left ·
+//   ai_tickets_monthly · ai_tickets_reset_at). 무료도 티켓으로 쓴다(출석 · 오늘 할 일로 받는다).
 // - 묻기: POST /v1/ai/chat { messages } — 답은 SSE("data: {...}" + 빈 줄)로 온다.
 //     {"type":"text","text":"..."}  글자 조각(여러 번)
 //     {"type":"done","tickets":{...}}  끝 — 티켓 한 장을 썼다
 //     {"type":"refusal"|"error","message":"..."}  끝 — 티켓은 그대로
-//   Pro가 아니거나 티켓이 없거나 너무 빨리 물으면 처음부터 403 · 429로 막는다(detail에 안내 문구).
+//   티켓이 없거나 너무 빨리 물으면 처음부터 429로 막는다(detail에 안내 문구).
 // - 채우기: POST /v1/ai/fill { word, meaning, example, example_meaning } — 단어장에 추가 폼의 'AI로 채우기'.
 //     { reading, meaning, explanation, example, example_meaning, example_term, tickets } 한 번에 온다.
 //     example_term은 예문 속에서 단어가 쓰인 부분(예문 글자 그대로) — 폼이 예문에서 강조한다. 채웠을 때만 티켓 한 장.
 //
-// Pro인지 · 티켓이 남았는지는 서버가 정한다. 여기서는 화면을 여닫을 값만 받아 온다.
+// 쓸 수 있는지 · 티켓이 남았는지는 서버가 정한다. 여기서는 화면을 여닫을 값만 받아 온다.
 // 바깥(fetch · 로그인)은 받아서 쓴다 — 가짜로 바꿔 시험할 수 있게.
 
 const LOGIN_AGAIN = "로그인이 끝났어요. 다시 로그인해 주세요.";
@@ -18,15 +19,23 @@ const BROKEN = "답이 중간에 끊겼다냥. 티켓은 그대로니 다시 물
 const OFFLINE = "연결이 끊겼다냥. 티켓은 그대로니 다시 물어봐 달라냥.";
 const FILL_OFFLINE = "연결이 끊겨서 채우지 못했어요. 티켓은 그대로예요.";
 
-const LOCKED = { aiChat: false, tickets: null };
+const LOCKED = { aiChat: false, plan: null, tickets: null };
 
 function toTickets(value) {
   if (!value || typeof value.limit !== "number" || typeof value.left !== "number") return null;
-  return { limit: value.limit, left: value.left, resetsAt: value.resets_at ?? null };
+  return {
+    limit: value.limit,
+    left: value.left,
+    monthly: Number(value.monthly) || 0,
+    resetsAt: value.resets_at ?? null,
+  };
 }
 
 function createAi({ apiBase, auth, fetchImpl = fetch }) {
-  /** { aiChat, tickets: { limit, left, resetsAt } | null }. 모르면 잠긴 것으로 본다. */
+  /**
+   * { aiChat, plan, tickets: { limit, left, monthly, resetsAt } | null }. 모르면 잠긴 것으로 본다.
+   * limit은 보유 상한(무료 30 · Pro 300 · Max 600), monthly는 매달 채우는 장수(무료 0).
+   */
   async function status() {
     const token = await auth.getIdToken().catch(() => null);
     if (!token) return LOCKED;
@@ -36,12 +45,15 @@ function createAi({ apiBase, auth, fetchImpl = fetch }) {
       });
       if (!response.ok) return LOCKED;
       const data = await response.json();
-      if (data?.ai_chat !== true) return LOCKED;
+      const plan = typeof data?.plan === "string" ? data.plan : null;
+      if (data?.ai_chat !== true) return { ...LOCKED, plan };
       return {
         aiChat: true,
+        plan,
         tickets: {
           limit: Number(data.ai_tickets) || 0,
           left: Number(data.ai_tickets_left) || 0,
+          monthly: Number(data.ai_tickets_monthly) || 0,
           resetsAt: data.ai_tickets_reset_at ?? null,
         },
       };

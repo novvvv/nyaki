@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
+from ..gamification.services import complete_quest_quietly, finish_review_quietly
 from ..models import (
     ClozeNoteModel,
     FolderModel,
@@ -191,8 +192,15 @@ def put_word(
     if word_id != payload.id or word_book_id != payload.word_book_id:
         raise HTTPException(status_code=400, detail="URL과 payload ID가 일치하지 않습니다.")
     _get_word_book(session, user_id, word_book_id)
+    # 새 단어면 오늘 할 일 '단어 추가하기'를 했다고 남긴다(고치기는 아니다).
+    is_new = not payload.is_deleted and session.get(
+        WordModel, {"id": word_id, "user_id": user_id}
+    ) is None
     entity, _ = upsert_word(session, user_id, payload)
     session.commit()
+    if is_new:
+        complete_quest_quietly(session, user_id, "add_word")
+        session.refresh(entity)
     return entity
 
 
@@ -330,8 +338,13 @@ def put_cloze_note(
     if payload.id != note_id or payload.word_book_id != word_book_id:
         raise HTTPException(status_code=400, detail="URL과 payload의 ID가 다릅니다.")
     _get_word_book(session, user_id, word_book_id)
+    is_new = not payload.is_deleted and session.get(
+        ClozeNoteModel, {"id": note_id, "user_id": user_id}
+    ) is None
     entity, _ = upsert_cloze_note(session, user_id, payload)
     session.commit()
+    if is_new:
+        complete_quest_quietly(session, user_id, "add_word")
     session.refresh(entity)
     return ClozeNoteResponse.model_validate(entity)
 
@@ -400,6 +413,9 @@ def post_pack_import(
     except WordBookAlreadyExistsError as error:
         raise HTTPException(status_code=409, detail="같은 ID의 단어장이 이미 있습니다.") from error
     session.commit()
+    if created and payload.words:
+        complete_quest_quietly(session, user_id, "add_word")
+        session.refresh(record)
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
     return PackImportResponse.model_validate(record)
 
@@ -546,4 +562,7 @@ def post_review_grades(
     """
     applied, skipped, missing = apply_review_grades(session, user_id, payload.grades)
     session.commit()
+    # 이번 채점으로 지금 낼 카드가 0장이 됐으면 오늘 할 일 '복습 끝내기'를 했다고 남긴다.
+    if applied:
+        finish_review_quietly(session, user_id)
     return ReviewGradesResponse(applied=applied, skipped=skipped, missing=missing)

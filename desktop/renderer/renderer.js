@@ -5,8 +5,8 @@
 // 읽은 것은 이 맥에만 남는다. 냐키 답의 "단어장에 추가"를 누르면 채팅을 덮는 폼이 열린다 — 웹 단어
 // 추가 폼과 같은 칸(단어장 · 단어 · 의미 · 발음 · 설명 · 예문 · 예문 뜻 · 사진 · 태그 · 북마크)이고,
 // 원문은 단어, 번역은 의미에 미리 채운다. 넣으면 냐키 단어장(nyaki.kr)에 단어가 생긴다(main.js · vocab.js).
-// Pro면 아래 입력칸에서 냐키 AI에게 일본어를 물을 수 있다(main.js · ai.js → 서버 /v1/ai/chat). 질문 한 번에 티켓
-// 한 장 — 머리말에 남은 장수, 입력칸 아래에 다시 차는 날. 읽은 줄의 "물어보기"를 누르면 그 원문 · 번역을 질문에
+// 로그인하면 아래 입력칸에서 냐키 AI에게 일본어를 물을 수 있다(main.js · ai.js → 서버 /v1/ai/chat). 질문 한 번에
+// 티켓 한 장(무료도 출석 · 오늘 할 일로 받는다) — 머리말에 남은 장수, 마우스를 올리면 받는 법. 읽은 줄의 "물어보기"를 누르면 그 원문 · 번역을 질문에
 // 붙여 보낸다. AI 문답은 이 실행 동안만 보인다(이 맥에도 서버에도 남기지 않는다).
 // 끌면 옮기기. 투명한 자리는 클릭이 뒤 창으로 통과한다.
 // 캐릭터는 냥키(사람 그림, 키 nyaki) 또는 냐키(하얀 고양이, 키 cat, 코드로 그림) — 냐키는 냥체로 말한다. 냐키는
@@ -60,10 +60,11 @@ const LINES = {
     hint: (key) => `저를 누르면 채팅이 열려요.\n${key}를 누르면 바로 화면 글자를 읽어 드릴게요.`,
     greetingTitle: "무엇을 읽어 드릴까요?",
     greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
-    chatLocked: "냥키와 채팅은 Pro 플랜부터 할 수 있어요",
+    chatLocked: "지금은 냥키가 대답할 수 없어요",
+    chatLoggedOut: "웹 냐키 계정으로 로그인하면 물어볼 수 있어요",
     askPlaceholder: "일본어 단어나 문장을 물어보세요",
     askAboutPlaceholder: "이 글에서 궁금한 걸 물어보세요",
-    noTickets: "이번 달 티켓을 다 썼어요",
+    noTickets: "티켓을 다 썼어요 · 출석하면 다시 받아요",
     answering: "답을 쓰는 중이에요",
     askOffline: "물어보지 못했어요. 티켓은 그대로예요.",
     clearArmed: "한 번 더 누르면 기록을 다 지울게요",
@@ -140,6 +141,18 @@ const LINES = {
     statsLoading: "기록을 불러오고 있어요…",
     statsLogin: "웹 냐키 계정으로 로그인하면\n여기서 기록을 볼 수 있어요.",
     statsFailed: "기록을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    ticketsIntro: (attendance, quests) =>
+      `출석하면 ${attendance}장, 오늘 할 일을 다 하면 ${quests}장 더 받아요. 티켓 한 장으로 한 번 물어볼 수 있어요.`,
+    checkInLine: (reward) => `하루 한 번, 누르면 ${reward}장`,
+    checkInFull: "가득 찼어요 · 티켓을 쓰면 다시 받을 수 있어요",
+    checkInAgain: (when) => `${when}에 다시 받을 수 있어요`,
+    checkInFullDone: "출석했어요 · 티켓이 가득 차서 이번엔 못 받았어요",
+    questPetHint: "저를 한 번 눌러 주세요",
+    questAddHint: "단어나 빈칸 노트 하나",
+    questReviewLeft: (left) => `남은 카드 ${left}장`,
+    questReviewEmpty: "복습할 카드가 없어요 · 단어를 하나 추가해 주세요",
+    questsDone: (reward) => `다 했어요 · ${reward}장 받았어요`,
+    questsReward: (reward) => `오늘 할 일을 다 해서 티켓 ${reward}장을 받았어요!`,
     statsAllDone: "오늘 복습은 다 했어요!",
     statsNothingDue: "지금 복습할 단어가 없어요.",
     statsStreak: (days) => `${days}일 연속`,
@@ -151,10 +164,11 @@ const LINES = {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
     greetingTitle: "뭘 읽어 줄까냥?",
     greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
-    chatLocked: "냐키랑 채팅은 Pro 플랜부터 된다냥",
+    chatLocked: "지금은 냐키가 대답할 수 없다냥",
+    chatLoggedOut: "웹 냐키 계정으로 로그인하면 물어볼 수 있다냥",
     askPlaceholder: "일본어 단어나 문장을 물어봐 달라냥",
     askAboutPlaceholder: "이 글에서 궁금한 걸 물어봐 달라냥",
-    noTickets: "이번 달 티켓을 다 썼다냥",
+    noTickets: "티켓을 다 썼다냥 · 출석하면 다시 받는다냥",
     answering: "답을 쓰는 중이다냥",
     askOffline: "물어보지 못했다냥. 티켓은 그대로다냥.",
     clearArmed: "한 번 더 누르면 기록을 다 지운다냥",
@@ -231,6 +245,18 @@ const LINES = {
     statsLoading: "기록을 가져오는 중이다냥…",
     statsLogin: "웹 냐키 계정으로 로그인하면\n여기서 기록을 볼 수 있다냥.",
     statsFailed: "기록을 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    ticketsIntro: (attendance, quests) =>
+      `출석하면 ${attendance}장, 오늘 할 일을 다 하면 ${quests}장 더 준다냥. 티켓 한 장이면 한 번 물어볼 수 있다냥.`,
+    checkInLine: (reward) => `하루 한 번, 누르면 ${reward}장이다냥`,
+    checkInFull: "가득 찼다냥 · 티켓을 쓰면 다시 받을 수 있다냥",
+    checkInAgain: (when) => `${when}에 다시 받을 수 있다냥`,
+    checkInFullDone: "출석했다냥 · 티켓이 가득 차서 이번엔 못 받았다냥",
+    questPetHint: "나를 한 번 쓰다듬어 달라냥",
+    questAddHint: "단어나 빈칸 노트 하나면 된다냥",
+    questReviewLeft: (left) => `남은 카드 ${left}장이다냥`,
+    questReviewEmpty: "복습할 카드가 없다냥 · 단어를 하나 넣어 달라냥",
+    questsDone: (reward) => `다 했다냥 · ${reward}장 받았다냥`,
+    questsReward: (reward) => `오늘 할 일을 다 해서 티켓 ${reward}장을 받았다냥!`,
     statsAllDone: "오늘 복습은 다 했다냥!",
     statsNothingDue: "지금 복습할 단어가 없다냥.",
     statsStreak: (days) => `${days}일 연속`,
@@ -500,8 +526,8 @@ void window.nyaki
   })
   .catch(() => {});
 
-/** 냐키 AI 채팅(Pro) — main.js ai-status. tickets: { limit, left, resetsAt } */
-let aiState = { aiChat: false, tickets: null };
+/** 냐키 AI 채팅 — main.js ai-status. plan: free | pro | max | null(모름), tickets: { limit, left, monthly, resetsAt } */
+let aiState = { aiChat: false, plan: null, tickets: null };
 /** 입력칸에 붙여 둔 읽은 글(읽은 줄의 "물어보기") — { text, translation } | null */
 let askContext = null;
 /** 지금 묻는 중인 문답 id — 하나씩만 묻는다. */
@@ -969,7 +995,7 @@ function renderNotice() {
   chatNotice.replaceChildren(body, ...(actions.length ? [actionsRow(actions)] : []));
 }
 
-/** 머리말 — 가운데 이름과 그 아래 플랜(Pro면 남은 AI 티켓). */
+/** 머리말 — 가운데 이름과 그 아래 남은 AI 티켓(못 쓰면 무료 플랜 · 업그레이드, 모르면 비운다). */
 function renderHead() {
   const say = lines();
   chatName.textContent = character === "cat" ? "냐키" : "냥키";
@@ -986,22 +1012,30 @@ function renderHead() {
     rollNumber(chatPlan.querySelector(".ticket-left"), left.toLocaleString("ko"));
     chatPlan.querySelector(".ticket-limit").textContent = `/ ${tickets.limit.toLocaleString("ko")}`;
     chatPlan.title = ticketHelp(tickets);
-    chatPlan.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${left}장 남음`);
-  } else {
+    chatPlan.setAttribute("aria-label", `AI 티켓 ${left}장 남음`);
+  } else if (aiState.plan === "free") {
     chatPlan.replaceChildren(textSpan("무료 플랜", "plan-name"), textSpan("·", "plan-dot"), textSpan("업그레이드", "plan-up"));
     chatPlan.title = "nyaki.kr 요금제 보기";
     chatPlan.removeAttribute("aria-label");
+  } else {
+    chatPlan.replaceChildren();
+    chatPlan.removeAttribute("title");
+    chatPlan.removeAttribute("aria-label");
   }
-  chatLocked.textContent = say.chatLocked;
+  chatLocked.textContent = chatState.loggedIn ? say.chatLocked : say.chatLoggedOut;
 }
 
-/** 머리말 티켓에 마우스를 올리면 — "1월 26일에 300장으로 다시 차요"(웹과 같은 말). */
+/**
+ * 머리말 티켓에 마우스를 올리면 — 받는 법(웹과 같은 말).
+ * 유료: "1월 26일에 100장이 채워져요 · 출석 · 오늘 할 일로도 받아요(최대 300장)"
+ * 무료: "출석 · 오늘 할 일로 받아요(최대 30장)"
+ */
 function ticketHelp(tickets) {
   const limit = tickets.limit.toLocaleString("ko");
   const reset = tickets.resetsAt ? new Date(tickets.resetsAt) : null;
-  return reset && !Number.isNaN(reset.getTime())
-    ? `${resetFormat.format(reset)}에 ${limit}장으로 다시 차요`
-    : `첫 질문부터 한 달마다 ${limit}장`;
+  return reset && !Number.isNaN(reset.getTime()) && tickets.monthly > 0
+    ? `${resetFormat.format(reset)}에 ${tickets.monthly.toLocaleString("ko")}장이 채워져요 · 출석 · 오늘 할 일로도 받아요(최대 ${limit}장)`
+    : `출석 · 오늘 할 일로 받아요(최대 ${limit}장)`;
 }
 
 const TICKET_PATH =
@@ -1095,13 +1129,16 @@ function rollNumber(element, text) {
   element.replaceChildren(textSpan(current, "roll-out"), textSpan(text, "roll-in"));
 }
 
-// ── 냐키 AI 채팅(Pro) ───────────────────────────────────────
+// ── 냐키 AI 채팅(티켓 한 장에 한 번) ───────────────────────────────────────
 // 입력칸 — Enter로 보내고 Shift+Enter로 줄바꿈(한글 조합 중 Enter는 보내지 않는다). 답 글자는 main이
 // "nyaki:ai-text"로 보내는 대로 그 말풍선에 붙인다. 끝까지 받은 문답만 다음 질문에 같이 보낸다.
 
 async function refreshAi() {
   const status = await window.nyaki.aiStatus().catch(() => null);
-  const next = status?.aiChat ? { aiChat: true, tickets: status.tickets ?? null } : { aiChat: false, tickets: null };
+  const plan = status?.plan ?? null;
+  const next = status?.aiChat
+    ? { aiChat: true, plan, tickets: status.tickets ?? null }
+    : { aiChat: false, plan, tickets: null };
   // 묻는 중에 받은 값은 그 답이 끝나며 받는 값보다 오래됐다 — 그때는 쓸 수 있는지만 바꾼다.
   aiState = askingId && next.aiChat ? { ...next, tickets: aiState.tickets ?? next.tickets } : next;
   if (!aiState.aiChat) askContext = null;
@@ -1226,7 +1263,7 @@ async function sendQuestion() {
     entry.status = "failed";
     entry.text = end.message || lines().askOffline;
     setMood("normal");
-    // 서버가 막은 이유(Pro가 아님 · 티켓 없음)를 머리말 · 입력칸에도 맞춘다.
+    // 서버가 막은 이유(티켓 없음 · AI 꺼짐)를 머리말 · 입력칸에도 맞춘다.
     if (end.status === 403 || end.status === 429) void refreshAi();
   }
   if (!chat.hidden) renderChat({ toBottom: stickToBottom });
@@ -1244,7 +1281,7 @@ function removeAsk(entry) {
 
 // ── 말풍선에서 단어 끌어 고르기 ────────────────────────────────
 // 원문 · 번역 · AI 답 · 내 질문에서 짧은 글자를 끌어 고르면 위에 작은 메뉴가 뜬다.
-// '단어 추가'는 그 단어 · 문장 · (있으면) 번역을 단어장에 추가 폼에 넣고, 'AI로 채우기'(Pro)는
+// '단어 추가'는 그 단어 · 문장 · (있으면) 번역을 단어장에 추가 폼에 넣고, 'AI로 채우기'(티켓 한 장)는
 // 폼이 열리자마자 AI가 나머지 칸을 채운다. 웹 냐키 채팅(web/src/lib/pick-word.ts)과 같은 규칙.
 
 /** 단어로 받을 만큼 짧은 글자만(문단을 통째로 고른 건 단어가 아니다). */
@@ -1416,7 +1453,7 @@ function textSpan(text, className) {
 }
 
 chatPlan.addEventListener("click", () => {
-  if (!aiState.aiChat) window.nyaki.openPricing();
+  if (!aiState.aiChat && aiState.plan === "free") window.nyaki.openPricing();
 });
 
 /** 채팅 전체를 다시 그린다(많아야 백몇십 줄). */
@@ -1830,7 +1867,7 @@ function renderSettings() {
   );
   body.append(settingsGroup("복습", ...reviewParts));
 
-  // AI — 티켓을 쓸 때 찢어지는 움직임, AI로 채우기(Pro)가 예문 속 단어를 칠할지 · 어떤 모양으로
+  // AI — 티켓을 쓸 때 찢어지는 움직임, AI로 채우기가 예문 속 단어를 칠할지 · 어떤 모양으로
   const aiParts = [
     settingsToggle("티켓 찢기 효과", say.burstHelp, "ticketBurst"),
     settingsToggle("예문 속 단어 강조", say.emphasisHelp, "aiEmphasis"),
@@ -2459,7 +2496,7 @@ function undoAiFill(state) {
   renderWordForm();
 }
 
-/** 단어 카드 아래 — AI로 채우기 단추 · 남은 티켓 · 되돌리기 · 안내(또는 오류). Pro만. */
+/** 단어 카드 아래 — AI로 채우기 단추 · 남은 티켓 · 되돌리기 · 안내(또는 오류). AI를 쓸 수 있을 때만. */
 function aiFillRow(state) {
   const row = document.createElement("div");
   row.className = "form-ai";
@@ -2481,7 +2518,7 @@ function aiFillRow(state) {
     const text = left.toLocaleString("ko");
     const count = document.createElement("span");
     count.className = "form-ai-tickets";
-    count.setAttribute("aria-label", `AI 티켓 ${tickets.limit}장 중 ${left}장 남음`);
+    count.setAttribute("aria-label", `AI 티켓 ${left}장 남음`);
     count.title = ticketHelp(tickets);
     // 폼은 자주 다시 그린다 — 숫자가 굴러가던 중이면 이어서(처음부터) 굴린다.
     const number = textSpan("", "ticket-left");
@@ -2897,6 +2934,8 @@ async function submitWordForm() {
           : null,
     })
     .catch((error) => ({ ok: false, error: String(error) }));
+  // 단어를 넣으면 오늘 할 일(단어 추가하기)이 끝난다 — 그걸로 받은 티켓을 머리말에도.
+  if (result.ok) void refreshAi();
   if (result.ok && result.word) {
     // 직접 넣은 단어 — 냐키 알림 한 줄로 맨 아래에.
     entries.push({ type: "word", status: "done", local: true, ...result.word, note: result.note ?? null });
@@ -3146,8 +3185,12 @@ function closeReview() {
   resetCat();
   reviewSheet.hidden = true;
   reviewSheet.replaceChildren();
-  // 복습을 했으면 알림 간격을 지금부터 다시 센다.
-  if (graded > 0) window.nyaki.reviewFinished();
+  // 복습을 했으면 알림 간격을 지금부터 다시 센다. 채점은 main이 모아 보내서, 복습 끝내기로 받은
+  // 티켓은 조금 뒤에 다시 물어 머리말에 맞춘다.
+  if (graded > 0) {
+    window.nyaki.reviewFinished();
+    setTimeout(() => void refreshAi(), 2000);
+  }
 }
 
 function flipReview() {
@@ -3536,9 +3579,12 @@ function dayKey(date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** 오늘에서 offset일 떨어진 날(정오 — 서머타임에도 날짜가 안 밀리게). */
+/** 냐키의 하루는 오전 5시에 바뀐다 — 새벽 1시 복습은 어제로 친다(서버 app/core/days.py · 웹 study-day.ts와 같다). */
+const DAY_START_HOUR = 5;
+
+/** 냐키의 오늘에서 offset일 떨어진 날(정오 — 서머타임에도 날짜가 안 밀리게). */
 function dayAt(offset) {
-  const date = new Date();
+  const date = new Date(Date.now() - DAY_START_HOUR * 60 * 60 * 1000);
   date.setHours(12, 0, 0, 0);
   date.setDate(date.getDate() + offset);
   return date;
@@ -3616,6 +3662,12 @@ async function loadStats(state) {
     state.animate = !state.data;
     statsCache = { data: result, at: Date.now() };
     Object.assign(state, { status: "ready", data: result, at: statsCache.at, stale: false });
+    // 다른 화면(웹 · 복습 · 단어 추가)에서 오늘 할 일을 다 해 받은 티켓 — 이번 실행에서 한 번만 "+N".
+    const day = dayKey(dayAt(0));
+    if (result.today?.quests?.rewarded && rewardShownDay !== day) {
+      rewardShownDay = day;
+      showGain(result.today.quests.reward);
+    }
   }
   renderStats();
 }
@@ -3625,6 +3677,230 @@ function reviewFromStats() {
   closeStats();
   if (review && review.status !== "ready") closeReview();
   startReview();
+}
+
+// ── 오늘의 티켓 ─────────────────────────────────────────
+// 기록 화면 맨 위. 출석하면 무료 1 · Pro 5 · Max 10장, 오늘 할 일 세 가지(냐키 쓰다듬기 · 단어 추가하기 ·
+// 복습 끝내기)를 다 하면 그만큼 더 — 서버가 바로 넣는다. 하루는 오전 5시에 바뀐다. 웹 대시보드 맨 위
+// 카드(web/src/components/today-tickets.tsx)와 같은 내용이다.
+
+/** 이번 실행에서 쓰다듬기를 보낸 냐키의 하루 — 같은 날 고양이를 또 눌러도 다시 보내지 않는다. */
+let pettedDay = null;
+/** 오늘 할 일 보상을 보여 준 냐키의 하루 — 기록 화면을 열 때 "+N"을 한 번만. */
+let rewardShownDay = null;
+
+/** 서버가 준 다음 리셋 시각을 "오늘 오전 5시" · "내일 오전 5시"로. */
+function resetWhen(nextResetAt) {
+  const at = new Date(nextResetAt);
+  if (Number.isNaN(at.getTime())) return "내일 오전 5시";
+  const now = new Date();
+  const sameDay = at.toDateString() === now.toDateString();
+  const hour = at.getHours();
+  const clock = hour < 12 ? `오전 ${hour === 0 ? 12 : hour}시` : `오후 ${hour === 12 ? 12 : hour - 12}시`;
+  return `${sameDay ? "오늘" : "내일"} ${clock}`;
+}
+
+/** 받은 지갑을 기록 화면 · 채팅 머리말에 같이 맞춘다. */
+function applyWallet(tickets) {
+  if (!tickets) return;
+  if (stats?.data?.today) stats.data.today.tickets = tickets;
+  if (aiState.aiChat && aiState.tickets) {
+    aiState = {
+      ...aiState,
+      tickets: { limit: tickets.limit, left: tickets.left, monthly: tickets.monthly, resetsAt: tickets.resetsAt },
+    };
+    if (!chat.hidden) renderHead();
+  }
+}
+
+/** 방금 받은 티켓 — 기록 화면이 열려 있으면 남은 수 옆에 "+N"을 한 번 띄운다. */
+function showGain(amount) {
+  if (!stats || amount <= 0) return;
+  stats.gain = { amount, key: (stats.gain?.key ?? 0) + 1 };
+}
+
+async function checkInFromStats(state) {
+  const today = state.data?.today;
+  if (!today || today.attendance.checkedInToday || state.checkingIn) return;
+  state.checkingIn = true;
+  renderStats();
+  const result = await window.nyaki.checkIn().catch(() => ({ error: lines().statsFailed }));
+  if (stats !== state) return;
+  state.checkingIn = false;
+  if (result.error === "login") {
+    state.status = "login";
+  } else if (result.error) {
+    state.ticketsError = result.error;
+  } else {
+    state.ticketsError = "";
+    today.attendance = { ...today.attendance, ...result.attendance };
+    state.fullOnCheckIn = result.first && result.granted === 0;
+    applyWallet(result.tickets);
+    showGain(result.granted);
+  }
+  renderStats();
+}
+
+/**
+ * 냐키 쓰다듬기 — 오늘 할 일 하나. 고양이를 누르거나(하루 한 번만 보낸다) 기록 화면의 단추로.
+ * 이걸로 할 일을 다 했으면 받은 장수를 말해 준다.
+ */
+async function petNyaki({ fromStats = false } = {}) {
+  const day = dayKey(dayAt(0));
+  if (!chatState.loggedIn || (!fromStats && pettedDay === day)) return;
+  pettedDay = day;
+  const result = await window.nyaki.pet().catch(() => ({ error: "failed" }));
+  if (result.error) {
+    pettedDay = null;
+    return;
+  }
+  if (stats?.data?.today) stats.data.today.quests = result.quests;
+  applyWallet(result.tickets);
+  if (result.granted > 0) {
+    rewardShownDay = day;
+    showGain(result.granted);
+    say(lines().questsReward(result.granted), { autoHide: true });
+  }
+  if (stats) renderStats();
+}
+
+/** 할 일 한 줄 — 동그라미(다 하면 체크) · 이름 · 도움말 · 단추(다 하면 단추 없음). */
+function questRow(quest, title, hint, action) {
+  const row = document.createElement("li");
+  row.className = `stats-quest ${quest.status}`;
+  const check = document.createElement("span");
+  check.className = "stats-quest-check";
+  check.setAttribute("aria-hidden", "true");
+  if (quest.status === "done") {
+    check.innerHTML = '<svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" /></svg>';
+  }
+  const text = document.createElement("div");
+  text.className = "stats-quest-text";
+  text.append(sheetText(title, "stats-quest-title"));
+  if (hint) text.append(sheetText(hint, "stats-quest-hint"));
+  row.append(check, text);
+  if (quest.status !== "done" && action) {
+    const go = button(action[0], action[1]);
+    go.classList.add("stats-quest-go");
+    row.append(go);
+  }
+  return row;
+}
+
+function statsTickets(state, say) {
+  const { attendance, quests, tickets } = state.data.today;
+  const section = document.createElement("section");
+  section.className = "stats-section stats-tickets";
+  section.setAttribute("aria-label", "오늘의 티켓");
+
+  // 머리 — 이름과 남은 티켓(받으면 숫자가 굴러 오르고 "+N"이 떠오른다).
+  const head = document.createElement("div");
+  head.className = "stats-head";
+  head.append(sheetText("오늘의 티켓", "stats-label"));
+  if (tickets) {
+    const balance = document.createElement("p");
+    balance.className = "stats-balance";
+    balance.setAttribute("aria-label", `AI 티켓 ${tickets.left}장 남음`);
+    const number = textSpan("", "ticket-left");
+    const shown = state.shownLeft;
+    if (shown !== undefined) {
+      number.dataset.value = shown;
+      number.textContent = shown;
+    }
+    rollNumber(number, String(tickets.left));
+    state.shownLeft = String(tickets.left);
+    balance.append(ticketIcon("pick-ticket"), number, textSpan(`/ ${tickets.limit}`, "stats-balance-limit"));
+    if (state.gain && state.gain.key !== state.gainShown) {
+      state.gainShown = state.gain.key;
+      balance.append(textSpan(`+${state.gain.amount}`, "stats-gain"));
+    }
+    head.append(balance);
+  }
+  section.append(head);
+  section.append(sheetText(say.ticketsIntro(attendance.reward, quests.reward), "stats-note"));
+
+  // 출석
+  const full = Boolean(tickets && tickets.left >= tickets.limit);
+  const check = document.createElement("div");
+  check.className = "stats-checkin";
+  const checkText = document.createElement("div");
+  checkText.append(
+    sheetText(attendance.streak > 0 ? `${attendance.streak}일 연속 출석` : "오늘 첫 출석", "stats-quest-title"),
+    sheetText(
+      state.ticketsError ||
+        (attendance.checkedInToday
+          ? state.fullOnCheckIn
+            ? say.checkInFullDone
+            : say.checkInAgain(resetWhen(attendance.nextResetAt))
+          : full
+            ? say.checkInFull
+            : say.checkInLine(attendance.reward)),
+      "stats-quest-hint",
+    ),
+  );
+  const checkButton = button(
+    attendance.checkedInToday
+      ? "출석 완료"
+      : state.checkingIn
+        ? "출석하는 중…"
+        : full
+          ? "출석하기"
+          : `출석하고 ${attendance.reward}장 받기`,
+    () => void checkInFromStats(state),
+    !attendance.checkedInToday,
+  );
+  checkButton.classList.add("stats-checkin-go");
+  checkButton.disabled = attendance.checkedInToday || Boolean(state.checkingIn);
+  check.append(checkText, checkButton);
+  section.append(check);
+
+  // 오늘 할 일
+  const doneCount = [quests.pet, quests.addWord, quests.review].filter((quest) => quest.status === "done").length;
+  const questHead = document.createElement("div");
+  questHead.className = "stats-head";
+  questHead.append(
+    sheetText("오늘 할 일", "stats-quest-title"),
+    textSpan(
+      quests.rewarded ? say.questsDone(quests.reward) : `${doneCount}/3 · 다 하면 ${quests.reward}장`,
+      `stats-streak${quests.rewarded ? " on" : ""}`,
+    ),
+  );
+  const list = document.createElement("ul");
+  list.className = "stats-quests";
+  list.append(
+    questRow(quests.pet, "냐키 쓰다듬기", quests.pet.status === "done" ? "" : say.questPetHint, [
+      "쓰다듬기",
+      () => void petNyaki({ fromStats: true }),
+    ]),
+    questRow(quests.addWord, "단어 추가하기", quests.addWord.status === "done" ? "" : say.questAddHint, [
+      "추가하기",
+      () => {
+        closeStats();
+        openWordForm(null);
+      },
+    ]),
+    questRow(
+      quests.review,
+      "복습 끝내기",
+      quests.review.status === "empty"
+        ? say.questReviewEmpty
+        : quests.review.status === "open"
+          ? say.questReviewLeft(quests.review.left)
+          : "",
+      quests.review.status === "open" ? ["복습하기", reviewFromStats] : null,
+    ),
+  );
+  section.append(questHead, list);
+
+  if (tickets?.plan === "free") {
+    const pro = document.createElement("button");
+    pro.type = "button";
+    pro.className = "stats-pro";
+    pro.textContent = "Pro는 출석 · 오늘 할 일마다 5장";
+    pro.addEventListener("click", () => window.nyaki.openPricing());
+    section.append(pro);
+  }
+  return section;
 }
 
 /** 오늘 — 엎드린 냐키가 걸터앉은 카드. 복습 · 새 단어 · 남은 복습, 그리고 지금 복습하기. */
@@ -3819,6 +4095,7 @@ function renderStats() {
       ],
     ]);
   } else {
+    if (state.data.today) body.append(statsTickets(state, say));
     body.append(statsToday(state, say), statsWeek(state, say), statsChart(state, say));
     const end = document.createElement("div");
     end.className = "stats-end";
@@ -4089,7 +4366,11 @@ for (const character_ of [figure, cat]) {
     if (event.button !== 0) return;
     dragging = false;
     const moved = await window.nyaki.dragEnd();
-    if (!moved) toggleChat();
+    if (!moved) {
+      toggleChat();
+      // 누르기 = 쓰다듬기(오늘 할 일). 하루 한 번만 서버에 알린다.
+      void petNyaki();
+    }
   });
 
   // 포인터를 놓치면(창이 가려지는 등) 끌기만 멈춘다.

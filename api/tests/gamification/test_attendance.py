@@ -1,13 +1,14 @@
-"""출석 — 하루 한 번 츄르 5개.
+"""출석 — 하루 한 번 AI 티켓(무료 1 · Pro 5 · Max 10).
 
 여기서 지키는 것
-- 처음 출석하면 츄르 +5, 같은 날 다시 하면 0
+- 처음 출석하면 티켓을 준다, 같은 날 다시 하면 0
+- 티켓이 가득 차 있으면 0장이지만 출석은 남고 연속 일수가 이어진다
 - **동시에 두 번 눌러도 한 번만 준다** (Postgres에서만 — SQLite는 연결이 하나라 동시가 안 된다)
-- "오늘"은 서버 시각(KST)이 정한다. UTC 14:59와 15:00은 다른 날이다
-- 자정이 지나면 다시 받을 수 있다
+- "오늘"은 서버 시각이 정한다. 하루는 KST 오전 5시에 바뀐다 — 4:59와 5:00은 다른 날이다
+- 5시가 지나면 다시 받을 수 있다
 - 연속 출석: 이어지면 늘고, 하루 빠지면 끊기고, 오늘 출석 전이면 어제까지로 센다
-- 다음 리셋 시각은 다음 KST 자정
-- 진행도(/v1/progress)에 출석 상태가 실린다
+- 다음 리셋 시각은 다음 오전 5시(KST)
+- 진행도(/v1/progress)에 출석 상태 · 티켓이 실린다
 - 로그인 없이는 못 한다
 """
 
@@ -19,10 +20,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.auth import get_current_user_id
+from app.core.config import get_settings
 from app.core.database import Base, SessionLocal, engine
 from app.gamification import services
 from app.main import app
-from app.models import AttendanceLogModel
+from app.models import AiUsageModel, AttendanceLogModel
 
 KST = timezone(timedelta(hours=9))
 
@@ -51,16 +53,32 @@ def _logs(user: str) -> int:
         )
 
 
-def test_first_check_in_gives_five_churu(clock) -> None:
+def test_first_check_in_gives_a_ticket(clock) -> None:
     client, user = _client()
 
     body = client.post("/v1/attendance").json()
 
-    assert body["granted"] == 5
-    assert body["churu_balance"] == 5
+    # 무료: 처음 선물 10장 + 출석 1장
+    assert (body["first"], body["granted"]) == (True, 1)
+    assert body["tickets"]["left"] == 11
+    assert body["tickets"]["plan"] == "free"
     assert body["date"] == "2026-10-08"
     assert body["streak"] == 1
     assert _logs(user) == 1
+
+
+def test_paid_plans_get_more(clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, user = _client()
+    monkeypatch.setattr(get_settings(), "premium_uids", user)
+    body = client.post("/v1/attendance").json()
+    assert body["granted"] == 5
+    assert body["tickets"]["left"] == 105  # 매달 100 + 출석 5
+
+    client, user = _client()
+    monkeypatch.setattr(get_settings(), "max_uids", user)
+    body = client.post("/v1/attendance").json()
+    assert body["granted"] == 10
+    assert body["tickets"]["left"] == 210
 
 
 def test_second_check_in_same_day_gives_nothing(clock) -> None:
@@ -69,8 +87,8 @@ def test_second_check_in_same_day_gives_nothing(clock) -> None:
 
     again = client.post("/v1/attendance").json()
 
-    assert again["granted"] == 0
-    assert again["churu_balance"] == 5
+    assert (again["first"], again["granted"]) == (False, 0)
+    assert again["tickets"]["left"] == 11
     assert again["checked_in"] is True
     assert _logs(user) == 1
 
@@ -82,23 +100,39 @@ def test_next_day_can_check_in_again(clock) -> None:
     clock["kst"] += timedelta(days=1)
     body = client.post("/v1/attendance").json()
 
-    assert body["granted"] == 5
-    assert body["churu_balance"] == 10
+    assert body["granted"] == 1
+    assert body["tickets"]["left"] == 12
     assert body["streak"] == 2
 
 
-def test_day_boundary_is_kst_midnight(clock) -> None:
-    """UTC 14:59는 KST 23:59(그날), UTC 15:00은 KST 0:00(다음 날)."""
+def test_full_wallet_still_counts_attendance(clock) -> None:
+    client, user = _client()
+    client.post("/v1/attendance")
+    with SessionLocal() as session:
+        session.get(AiUsageModel, user).balance = 30  # 무료 상한
+        session.commit()
+
+    clock["kst"] += timedelta(days=1)
+    body = client.post("/v1/attendance").json()
+
+    assert (body["first"], body["granted"]) == (True, 0)
+    assert body["tickets"]["left"] == 30
+    assert body["streak"] == 2
+    assert _logs(user) == 2
+
+
+def test_day_boundary_is_5am_kst(clock) -> None:
+    """KST 4:59는 아직 어제, 5:00부터 오늘이다 — 새벽 공부는 어제로 친다."""
     client, _ = _client()
-    clock["kst"] = datetime(2026, 10, 8, 14, 59, tzinfo=timezone.utc).astimezone(KST)
+    clock["kst"] = datetime(2026, 10, 9, 4, 59, tzinfo=KST)
     first = client.post("/v1/attendance").json()
 
-    clock["kst"] = datetime(2026, 10, 8, 15, 0, tzinfo=timezone.utc).astimezone(KST)
+    clock["kst"] = datetime(2026, 10, 9, 5, 0, tzinfo=KST)
     second = client.post("/v1/attendance").json()
 
     assert first["date"] == "2026-10-08"
     assert second["date"] == "2026-10-09"
-    assert second["granted"] == 5
+    assert second["granted"] == 1
 
 
 def test_client_cannot_pick_the_date(clock) -> None:
@@ -136,14 +170,16 @@ def test_streak_counts_until_yesterday_before_todays_check_in(clock) -> None:
     assert progress["streak"] == 4
 
 
-def test_next_reset_is_next_kst_midnight(clock) -> None:
+def test_next_reset_is_next_5am_kst(clock) -> None:
     client, _ = _client()
     clock["kst"] = datetime(2026, 10, 8, 23, 30, tzinfo=KST)
-
     body = client.post("/v1/attendance").json()
+    # KST 10월 9일 5시 = UTC 10월 8일 20시
+    assert body["next_reset_at"].startswith("2026-10-08T20:00:00")
 
-    # KST 10월 9일 0시 = UTC 10월 8일 15시
-    assert body["next_reset_at"].startswith("2026-10-08T15:00:00")
+    clock["kst"] = datetime(2026, 10, 9, 3, 0, tzinfo=KST)  # 아직 8일
+    body = client.post("/v1/attendance").json()
+    assert body["next_reset_at"].startswith("2026-10-08T20:00:00")
 
 
 def test_progress_carries_attendance(clock) -> None:
@@ -154,8 +190,10 @@ def test_progress_carries_attendance(clock) -> None:
 
     assert before["attendance"]["checked_in_today"] is False
     assert before["attendance"]["streak"] == 0
+    assert before["attendance"]["reward"] == 1
+    assert before["tickets"]["left"] == 10  # 아직 지갑이 없어도 받을 선물을 보여 준다
     assert after["attendance"]["checked_in_today"] is True
-    assert after["churu_balance"] == 5
+    assert after["tickets"]["left"] == 11
 
 
 @pytest.mark.skipif(
@@ -179,10 +217,10 @@ def test_concurrent_check_ins_pay_once(clock) -> None:
     for thread in threads:
         thread.join()
 
-    assert sorted(results) == [0, 0, 0, 5]
+    assert sorted(results) == [0, 0, 0, 1]
     assert _logs(user) == 1
     progress = TestClient(app).get("/v1/progress").json()
-    assert progress["churu_balance"] == 5
+    assert progress["tickets"]["left"] == 11
 
 
 def test_check_in_needs_login() -> None:

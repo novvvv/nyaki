@@ -488,20 +488,50 @@ export interface Features {
   photoLimit: number | null;
   /** 지금 사진이 붙어 있는 카드 수 */
   photosUsed: number;
-  /** 냐키 AI 채팅 — Pro이고 서버에 AI가 켜져 있을 때만 true. */
+  /** 요금제 */
+  plan: Plan;
+  /** 냐키 AI — 서버에 AI가 켜져 있으면 누구나 true(티켓이 있으면 쓴다). */
   aiChat: boolean;
   /** AI 티켓 — aiChat이 false면 모두 0 · null이다. */
   aiTickets: AiTickets;
 }
 
-/** 냐키 AI 티켓. 질문 한 번(끝까지 받은 답)에 한 장. */
+/** 요금제 — 무료 · Pro · Max. */
+export type Plan = "free" | "pro" | "max";
+
+function toPlan(value: string | undefined): Plan {
+  return value === "pro" || value === "max" ? value : "free";
+}
+
+/**
+ * 냐키 AI 티켓. 질문 한 번(끝까지 받은 답)에 한 장.
+ * 출석 · 오늘 할 일로 받고, 유료는 매달 채워진다. 받는 건 보유 상한까지만 쌓인다.
+ */
 export interface AiTickets {
-  /** 한 달에 받는 장수 */
+  /** 보유 상한(무료 30 · Pro 300 · Max 600) */
   limit: number;
-  /** 이번 달 남은 장수 */
+  /** 남은 장수 */
   left: number;
-  /** 다시 꽉 차는 때(ISO). 아직 한 번도 묻지 않았으면 null — 첫 질문부터 한 달을 센다. */
+  /** 매달 채우는 장수(무료 0) */
+  monthly: number;
+  /** 다음에 매달 장수가 들어오는 때(ISO). 무료는 null. */
   resetsAt: string | null;
+}
+
+type ApiTickets = {
+  limit: number;
+  left: number;
+  monthly?: number;
+  resets_at: string | null;
+};
+
+function toTickets(value: ApiTickets): AiTickets {
+  return {
+    limit: value.limit,
+    left: value.left,
+    monthly: value.monthly ?? 0,
+    resetsAt: value.resets_at,
+  };
 }
 
 export async function fetchFeatures(token: string): Promise<Features> {
@@ -509,19 +539,23 @@ export async function fetchFeatures(token: string): Promise<Features> {
     card_photos: boolean;
     photo_limit?: number | null;
     photos_used?: number;
+    plan?: string;
     ai_chat?: boolean;
     ai_tickets?: number;
     ai_tickets_left?: number;
+    ai_tickets_monthly?: number;
     ai_tickets_reset_at?: string | null;
   }>("/v1/me/features", token);
   return {
     cardPhotos: value.card_photos,
     photoLimit: value.photo_limit ?? null,
     photosUsed: value.photos_used ?? 0,
+    plan: toPlan(value.plan),
     aiChat: value.ai_chat ?? false,
     aiTickets: {
       limit: value.ai_tickets ?? 0,
       left: value.ai_tickets_left ?? 0,
+      monthly: value.ai_tickets_monthly ?? 0,
       resetsAt: value.ai_tickets_reset_at ?? null,
     },
   };
@@ -542,7 +576,7 @@ const CHAT_BROKEN = "답이 중간에 끊겼다냥. 티켓은 그대로니 다�
 
 /**
  * 냐키에게 묻는다 — 답 글자가 오는 대로 onText로 넘기고, 끝난 모양을 돌려준다.
- * 서버가 처음부터 막으면(Pro 아님 · 티켓 없음 · 너무 빠름) ApiError를 던진다.
+ * 서버가 처음부터 막으면(티켓 없음 · 너무 빠름 · AI 꺼짐) ApiError를 던진다.
  * signal로 끊으면 fetch처럼 AbortError가 난다.
  */
 export async function streamChat(
@@ -599,7 +633,7 @@ function chatEvent(
     type?: string;
     text?: string;
     message?: string;
-    tickets?: { limit: number; left: number; resets_at: string | null };
+    tickets?: ApiTickets;
   };
   try {
     event = JSON.parse(data);
@@ -611,10 +645,9 @@ function chatEvent(
     return null;
   }
   if (event.type === "done") {
-    const t = event.tickets;
     return {
       type: "done",
-      tickets: t ? { limit: t.limit, left: t.left, resetsAt: t.resets_at } : null,
+      tickets: event.tickets ? toTickets(event.tickets) : null,
     };
   }
   if (event.type === "refusal" || event.type === "error") {
@@ -642,8 +675,8 @@ export interface WordFill {
 }
 
 /**
- * 단어장에 추가 폼의 'AI로 채우기' — Pro만, 채운 칸이 있을 때만 티켓 한 장.
- * 막히거나(Pro 아님 · 티켓 없음 · 너무 빠름) 못 채우면 ApiError(서버 문구)를 던진다.
+ * 단어장에 추가 폼의 'AI로 채우기' — 채운 칸이 있을 때만 티켓 한 장.
+ * 막히거나(티켓 없음 · 너무 빠름) 못 채우면 ApiError(서버 문구)를 던진다.
  */
 export async function fillWord(
   token: string,
@@ -655,7 +688,7 @@ export async function fillWord(
     explanation: string;
     example: string;
     example_meaning: string;
-    tickets: { limit: number; left: number; resets_at: string | null };
+    tickets: ApiTickets;
   }>("/v1/ai/fill", token, {
     method: "POST",
     body: JSON.stringify({
@@ -671,11 +704,7 @@ export async function fillWord(
     explanation: value.explanation,
     example: value.example,
     exampleMeaning: value.example_meaning,
-    tickets: {
-      limit: value.tickets.limit,
-      left: value.tickets.left,
-      resetsAt: value.tickets.resets_at,
-    },
+    tickets: toTickets(value.tickets),
   };
 }
 
@@ -864,8 +893,6 @@ export async function fetchDueCounts(token: string): Promise<DueCounts> {
 }
 
 export interface Progress {
-  churuBalance: number;
-  capelinBalance: number;
   /** 하루에 새로 배울 단어 수 — 안키의 "새 카드/일" */
   dailyNewLimit: number;
   /** 하루 복습 상한 — 안키의 "최대 복습량/일". 9999면 사실상 무제한 */
@@ -878,20 +905,27 @@ export interface Progress {
   graduatingIntervalDays: number;
   /** 출석 상태. 서버가 아직 안 보내면(배포 전) undefined */
   attendance?: Attendance;
+  /** 오늘 할 일 세 가지. 서버가 아직 안 보내면 undefined */
+  quests?: Quests;
+  /** AI 티켓 지갑. 서버가 아직 안 보내면 undefined */
+  tickets?: Wallet;
 }
 
 export interface Attendance {
   checkedInToday: boolean;
   /** 오늘까지 연속 출석 일수. 오늘 출석 전이면 어제까지로 센다 */
   streak: number;
-  /** 다음 출석이 열리는 시각(KST 자정, ISO). 화면은 이 시각까지 남은 시간만 보여준다 */
+  /** 다음 출석이 열리는 시각(KST 오전 5시, ISO). 화면은 "오전 5시에 다시 받을 수 있어요"로 보여 준다 */
   nextResetAt: string;
+  /** 출석하면 받는 티켓(무료 1 · Pro 5 · Max 10) */
+  reward: number;
 }
 
 type ApiAttendance = {
   checked_in_today: boolean;
   streak: number;
   next_reset_at: string;
+  reward?: number;
 };
 
 function toAttendance(value: ApiAttendance): Attendance {
@@ -899,66 +933,152 @@ function toAttendance(value: ApiAttendance): Attendance {
     checkedInToday: value.checked_in_today,
     streak: value.streak,
     nextResetAt: value.next_reset_at,
+    reward: value.reward ?? 0,
+  };
+}
+
+/** 오늘 할 일 하나. done: 했다 / open: 아직 / empty: 지금은 할 수 없다(복습할 카드 0장). */
+export interface Quest {
+  status: "done" | "open" | "empty";
+  /** 복습 끝내기에서 남은 카드 수 */
+  left: number;
+}
+
+/** 오늘 할 일 — 냐키 쓰다듬기 · 단어 추가하기 · 복습 끝내기. 다 하면 서버가 바로 reward장을 넣는다. */
+export interface Quests {
+  pet: Quest;
+  addWord: Quest;
+  review: Quest;
+  reward: number;
+  /** 오늘 보상을 이미 받았나 */
+  rewarded: boolean;
+}
+
+type ApiQuests = {
+  pet: Quest;
+  add_word: Quest;
+  review: Quest;
+  reward: number;
+  rewarded: boolean;
+};
+
+function toQuests(value: ApiQuests): Quests {
+  return {
+    pet: value.pet,
+    addWord: value.add_word,
+    review: value.review,
+    reward: value.reward,
+    rewarded: value.rewarded,
+  };
+}
+
+/** AI 티켓 지갑 — 남은 장수와 받는 규칙. */
+export interface Wallet extends AiTickets {
+  plan: Plan;
+  /** 출석 · 오늘 할 일 보상 장수 */
+  attendance: number;
+  quests: number;
+}
+
+type ApiWallet = ApiTickets & {
+  plan: string;
+  attendance: number;
+  quests: number;
+};
+
+function toWallet(value: ApiWallet): Wallet {
+  return {
+    ...toTickets(value),
+    plan: toPlan(value.plan),
+    attendance: value.attendance,
+    quests: value.quests,
   };
 }
 
 type ApiProgress = {
-  churu_balance: number;
-  capelin_balance: number;
   daily_new_limit: number;
   daily_review_limit: number;
   learning_steps: number[];
   relearning_steps: number[];
   graduating_interval_days: number;
   attendance?: ApiAttendance;
+  quests?: ApiQuests;
+  tickets?: ApiWallet;
 };
 
 function toProgress(value: ApiProgress): Progress {
   return {
-    churuBalance: value.churu_balance,
-    capelinBalance: value.capelin_balance,
     dailyNewLimit: value.daily_new_limit,
     dailyReviewLimit: value.daily_review_limit,
     learningSteps: value.learning_steps,
     relearningSteps: value.relearning_steps,
     graduatingIntervalDays: value.graduating_interval_days,
     attendance: value.attendance ? toAttendance(value.attendance) : undefined,
+    quests: value.quests ? toQuests(value.quests) : undefined,
+    tickets: value.tickets ? toWallet(value.tickets) : undefined,
   };
 }
 
 export interface CheckInResult {
-  /** 이번 요청으로 받은 츄르. 이미 출석했으면 0 */
+  /** 이번에 처음 출석했나. 처음인데 granted가 0이면 티켓이 가득 찬 것이다 */
+  first: boolean;
+  /** 이번 요청으로 받은 티켓. 이미 출석했거나 가득 찼으면 0 */
   granted: number;
-  /** 서버가 정한 출석 날짜(KST, YYYY-MM-DD) */
+  /** 서버가 정한 출석 날짜(냐키의 하루, YYYY-MM-DD) */
   date: string;
-  churuBalance: number;
+  tickets: Wallet;
   attendance: Attendance;
 }
 
 /**
  * 오늘 출석한다. 다시 불러도 안전하다(같은 날이면 granted 0).
  *
- * 날짜를 보내지 않는다 — "오늘"은 서버가 자기 시각(KST)으로 정한다. 기기 시계를
- * 바꿔도 하루 한 번이다.
+ * 날짜를 보내지 않는다 — "오늘"은 서버가 자기 시각(KST 오전 5시에 바뀐다)으로
+ * 정한다. 기기 시계를 바꿔도 하루 한 번이다.
  */
 export async function checkIn(token: string): Promise<CheckInResult> {
   const body = await request<{
     checked_in: boolean;
+    first: boolean;
     granted: number;
     date: string;
     streak: number;
     next_reset_at: string;
-    churu_balance: number;
+    tickets: ApiWallet;
   }>("/v1/attendance", token, { method: "POST" });
+  const tickets = toWallet(body.tickets);
   return {
+    first: body.first,
     granted: body.granted,
     date: body.date,
-    churuBalance: body.churu_balance,
+    tickets,
     attendance: {
       checkedInToday: body.checked_in,
       streak: body.streak,
       nextResetAt: body.next_reset_at,
+      reward: tickets.attendance,
     },
+  };
+}
+
+export interface PetResult {
+  /** 이걸로 오늘 할 일을 다 해서 받은 티켓(대부분 0) */
+  granted: number;
+  quests: Quests;
+  tickets: Wallet;
+}
+
+/** 냐키 쓰다듬기 — 오늘 할 일 하나. 다시 불러도 안전하다. */
+export async function petNyaki(token: string): Promise<PetResult> {
+  const body = await request<{
+    granted: number;
+    quests: ApiQuests;
+    tickets: ApiWallet;
+  }>("/v1/progress/pet", token, { method: "POST" });
+  return {
+    granted: body.granted,
+    quests: toQuests(body.quests),
+    tickets: toWallet(body.tickets),
   };
 }
 

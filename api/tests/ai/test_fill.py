@@ -1,7 +1,7 @@
 """단어장에 추가 폼의 'AI로 채우기' — 실제 Anthropic 대신 가짜 모델로 돈다(돈이 안 나간다).
 
 여기서 지키는 것
-- 키가 없는 서버면 503, Pro가 아니면 403 — 둘 다 모델을 부르지 않는다
+- 키가 없는 서버면 503 — 모델을 부르지 않는다. 무료도 티켓이 있으면 채운다
 - 채운 칸이 있을 때만 티켓 한 장. 거절 · 빈 답 · 오류는 그대로(토큰은 남긴다)
 - 티켓을 다 쓰면 429
 - 모델에는 빈 칸을 뺀 이름표 붙은 글이 간다
@@ -9,6 +9,7 @@
 """
 
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -86,14 +87,16 @@ def test_server_without_key_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _fill(client).status_code == 503
 
 
-def test_free_account_cannot_fill(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_free_account_fills_with_welcome_tickets(monkeypatch: pytest.MonkeyPatch) -> None:
     model = FakeModel()
     set_chat_model(model)
     client, user = _client(monkeypatch, pro=False)
     res = _fill(client)
-    assert res.status_code == 403
-    assert model.calls == []
-    assert _usage(user) is None
+    assert res.status_code == 200, res.text
+    assert res.json()["tickets"]["plan"] == "free"
+    assert res.json()["tickets"]["left"] == 9
+    assert res.json()["tickets"]["resets_at"] is None
+    assert _usage(user).used == 1
 
 
 def test_fill_returns_fields_and_uses_one_ticket(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -105,7 +108,7 @@ def test_fill_returns_fields_and_uses_one_ticket(monkeypatch: pytest.MonkeyPatch
     body = res.json()
     assert {key: body[key] for key in FILLED} == FILLED
     assert body["tickets"]["limit"] == 300
-    assert body["tickets"]["left"] == 299
+    assert body["tickets"]["left"] == 99
     assert body["tickets"]["resets_at"]
 
     system, text = model.calls[0]
@@ -150,12 +153,23 @@ def test_refusal_empty_and_errors_keep_the_ticket(monkeypatch: pytest.MonkeyPatc
 def test_no_tickets_left(monkeypatch: pytest.MonkeyPatch) -> None:
     model = FakeModel()
     set_chat_model(model)
-    client, _ = _client(monkeypatch)
-    monkeypatch.setattr(get_settings(), "ai_monthly_tickets", 1)
+    client, user = _client(monkeypatch)
+    with SessionLocal() as session:
+        session.add(
+            AiUsageModel(
+                user_id=user,
+                balance=1,
+                plan="pro",
+                started_at=datetime.now(timezone.utc),
+                period_start=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc),
+            )
+        )
+        session.commit()
     assert _fill(client).status_code == 200
     res = _fill(client)
     assert res.status_code == 429
-    assert "다시 채워져요" in res.json()["detail"]
+    assert "100장이 채워지고" in res.json()["detail"]
     assert len(model.calls) == 1
 
 

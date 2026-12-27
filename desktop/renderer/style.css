@@ -3142,6 +3142,207 @@ select.form-input {
   opacity: 0.45;
 }
 
+/* 오늘의 티켓 — 기록 화면 맨 위. 출석 · 오늘 할 일 세 가지 · 남은 AI 티켓 */
+.stats-balance {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-balance .ticket-left {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stats-gain {
+  position: absolute;
+  top: -14px;
+  right: -4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: stats-gain 1.4s ease-out both;
+}
+
+@keyframes stats-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.stats-checkin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.stats-checkin-go,
+.stats-quest-go {
+  flex-shrink: 0;
+  border-radius: 999px;
+  font-family: var(--font-cute);
+  cursor: pointer;
+}
+
+.stats-checkin-go {
+  padding: 7px 12px;
+  border: 0;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+}
+
+.stats-checkin-go:hover:not(:disabled) {
+  background: var(--ink-hover);
+}
+
+.stats-checkin-go:disabled {
+  border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.stats-quests {
+  display: flex;
+  flex-direction: column;
+  margin: -4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-quest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+}
+
+.stats-quest + .stats-quest {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.stats-quest-check {
+  display: grid;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 999px;
+}
+
+.stats-quest.empty .stats-quest-check {
+  border-style: dashed;
+}
+
+.stats-quest.done .stats-quest-check {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.stats-quest-check svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stats-quest-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.stats-quest-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stats-quest.done .stats-quest-title {
+  color: var(--ink-soft);
+  font-weight: 400;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+.stats-quest.empty .stats-quest-title {
+  color: var(--ink-soft);
+}
+
+.stats-quest-hint {
+  margin: 1px 0 0;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.stats-quest-go {
+  padding: 5px 11px;
+  border: 1px solid color-mix(in srgb, var(--line) 100%, transparent);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.stats-quest-go:hover {
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.stats-pro {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 11px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+.stats-pro:hover {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-gain {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 /* 복습 | 추가 칸 단추 */
 .stats-tabs {
   display: inline-flex;

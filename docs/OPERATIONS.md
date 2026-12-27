@@ -121,7 +121,8 @@ FIREBASE_SERVICE_ACCOUNT_PATH=/opt/nyaki/secrets/firebase-admin.json
 CORS_ORIGINS=https://nyaki.kr,http://localhost:3000
 CADDY_SITE_ADDRESS=api.nyangki.com
 ADMIN_UIDS=                        # 콤마. 비면 관리자 API는 항상 403
-PREMIUM_UIDS=                      # 콤마. 카드 사진을 쓸 수 있는 계정
+PREMIUM_UIDS=                      # 콤마. Pro 계정(카드 사진 무제한 · AI 티켓 매달 100장)
+MAX_UIDS=                          # 콤마. Max 계정(매달 200장). 비워도 된다
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
@@ -216,7 +217,7 @@ cd web && npm test                # vitest. 타입 검사는 npx tsc --noEmit
 | DB 연결 실패 | `POSTGRES_PASSWORD`와 `DATABASE_URL`의 비밀번호가 같은지 |
 | 배포 후 컨테이너가 안 뜸 | Actions 로그의 기동 로그 80줄 — 보통 마이그레이션 실패 |
 | Actions SSH 실패 | 시크릿에 키 전체를 넣었는지, 서버 `authorized_keys`, 방화벽 22 |
-| 사진 기능이 안 보임 | `PREMIUM_UIDS`에 uid가 있는지, `R2_*` 넷이 다 찼는지 |
+| 사진 기능이 안 보임 | `PREMIUM_UIDS` · `MAX_UIDS`에 uid가 있는지, `R2_*` 넷이 다 찼는지 |
 | 웹에 옛 API 주소가 박힘 | 배포한 기기의 `web/.env.local` — `NEXT_PUBLIC_*`는 빌드 때 들어간다 |
 
 ---

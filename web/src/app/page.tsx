@@ -452,11 +452,7 @@ function AiSection() {
         <SectionHead
           id="ai-title"
           center
-          tag={
-            <>
-              AI <SoonBadge />
-            </>
-          }
+          tag="AI"
           title="모르는 문장은 냐키한테 물어보세요"
         >
           <p>
@@ -521,7 +517,6 @@ function AdoptSection({ adopt }: { adopt: Start }) {
           <div>
             <h3 className="mk-title flex flex-wrap items-center gap-x-3 gap-y-1 text-[28px] leading-tight sm:text-[32px]">
               AI는 티켓으로 써요
-              <SoonBadge />
             </h3>
             <p className="mt-3 max-w-md text-pretty text-[16px] leading-[1.7] text-[var(--mk-sub)]">
               해설 한 번, 단어 채우기 한 번에 티켓 한 장이에요.

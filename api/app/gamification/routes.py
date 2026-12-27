@@ -3,11 +3,14 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
-from .schemas import CheckInResponse, ProgressResponse, ProgressSettingsRequest
+from .schemas import CheckInResponse, PetResponse, ProgressResponse, ProgressSettingsRequest
 from .services import (
     attendance_status,
     check_in,
+    complete_quest,
     get_progress,
+    quests_info,
+    tickets_info,
     update_settings,
 )
 
@@ -42,9 +45,26 @@ def put_progress_settings(
     return result
 
 
+# [API] 냐키 쓰다듬기 — 오늘 할 일 하나
+#   - method : POST /v1/progress/pet
+#   - 누르기만 하면 된다. 이걸로 세 가지가 다 끝나면 티켓을 바로 넣는다. 다시 불러도 안전하다.
+@router.post("/pet", response_model=PetResponse)
+def post_pet(
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_current_user_id),
+) -> PetResponse:
+    granted = complete_quest(session, user_id, "pet_cat")
+    session.commit()
+    return PetResponse(
+        granted=granted,
+        quests=quests_info(session, user_id),
+        tickets=tickets_info(session, user_id),
+    )
+
+
 # [API] 출석
 #   - method : POST /v1/attendance
-#   - 하루 한 번 츄르를 준다. 다시 불러도 안전하다(같은 날이면 granted 0).
+#   - 하루 한 번 AI 티켓을 준다. 다시 불러도 안전하다(같은 날이면 granted 0).
 #   - 본문을 받지 않는다 — 날짜 · 보상을 클라이언트가 정할 여지를 없앤다.
 attendance_router = APIRouter(prefix="/v1/attendance", tags=["progress"])
 
@@ -54,14 +74,15 @@ def post_check_in(
     session: Session = Depends(get_session),
     user_id: str = Depends(get_current_user_id),
 ) -> CheckInResponse:
-    granted, today, progress = check_in(session, user_id)
+    result = check_in(session, user_id)
     session.commit()
     status = attendance_status(session, user_id)
     return CheckInResponse(
         checked_in=True,
-        granted=granted,
-        date=today,
+        first=result.first,
+        granted=result.granted,
+        date=result.date,
         streak=status.streak,
         next_reset_at=status.next_reset_at,
-        churu_balance=progress.churu_balance,
+        tickets=result.tickets,
     )

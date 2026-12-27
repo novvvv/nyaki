@@ -9,8 +9,9 @@ const LOCKED: Features = {
   cardPhotos: false,
   photoLimit: 0,
   photosUsed: 0,
+  plan: "free",
   aiChat: false,
-  aiTickets: { limit: 0, left: 0, resetsAt: null },
+  aiTickets: { limit: 0, left: 0, monthly: 0, resetsAt: null },
 };
 /** 계정마다 마지막으로 받은 값 — 다시 열면 이걸 먼저 보여 주고 새로 받는다. */
 const last = new Map<string, Features>();

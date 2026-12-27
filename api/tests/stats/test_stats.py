@@ -308,16 +308,16 @@ def test_reviews_count_every_grade() -> None:
 
 
 def test_reviews_are_grouped_by_local_date() -> None:
-    """UTC 15시 = KST 다음 날 0시. 저장 날짜가 아니라 한국 날짜로 묶는다."""
+    """UTC 20시 = KST 다음 날 오전 5시. 저장 날짜가 아니라 냐키의 하루(오전 5시에 바뀐다)로 묶는다."""
     user = "firebase-user-stats-reviewed-kst"
     client = _client(user)
     today_utc = datetime.now(timezone.utc).date()
-    # 이틀 전 UTC 14:59 → KST 23:59(이틀 전), UTC 15:00 → KST 0:00(어제)
+    # 이틀 전 UTC 19:59 → KST 4:59(아직 이틀 전), UTC 20:00 → KST 5:00(어제)
     base = datetime.combine(
         today_utc - timedelta(days=2), datetime.min.time(), tzinfo=timezone.utc
     )
-    _log(user, "k1", "w1:recognition", base + timedelta(hours=14, minutes=59))
-    _log(user, "k2", "w2:recognition", base + timedelta(hours=15))
+    _log(user, "k1", "w1:recognition", base + timedelta(hours=19, minutes=59))
+    _log(user, "k2", "w2:recognition", base + timedelta(hours=20))
 
     two_days_ago = (today_utc - timedelta(days=2)).isoformat()
     yesterday = (today_utc - timedelta(days=1)).isoformat()

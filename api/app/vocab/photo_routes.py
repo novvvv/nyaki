@@ -12,7 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..ai.model import get_chat_model
-from ..ai.tickets import has_ai_chat, now_utc, peek
+from ..ai.tickets import now_utc, peek
+from ..core.plans import plan_of
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
 from ..core import photos as photo_rules
@@ -106,14 +107,16 @@ def get_features(
 
 
 def _ai_features(session: Session, user_id: str) -> dict:
-    """냐키 AI 채팅을 쓸 수 있는가와 이번 달 티켓(app/ai/tickets.py)."""
-    if get_chat_model() is None or not has_ai_chat(user_id):
-        return {"ai_chat": False}
+    """요금제, 냐키 AI를 쓸 수 있는가와 남은 티켓(app/ai/tickets.py)."""
+    if get_chat_model() is None:
+        return {"ai_chat": False, "plan": plan_of(user_id)}
     tickets = peek(session, user_id, now_utc())
     return {
         "ai_chat": True,
+        "plan": tickets.plan,
         "ai_tickets": tickets.limit,
         "ai_tickets_left": tickets.left,
+        "ai_tickets_monthly": tickets.monthly,
         "ai_tickets_reset_at": tickets.resets_at,
     }
 

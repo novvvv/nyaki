@@ -211,7 +211,7 @@ export function WordForm({ mode }: WordFormProps) {
     if (draft) clearWordDraft();
   }, [draft]);
 
-  // 'AI로 채우기'로 끌어 온 단어는 폼이 열리면 한 번 채운다(Pro인 걸 안 뒤에).
+  // 'AI로 채우기'로 끌어 온 단어는 폼이 열리면 한 번 채운다(AI를 쓸 수 있는 걸 안 뒤에).
   useEffect(() => {
     if (!draft?.ai || !aiOn || autoFilled.current) return;
     autoFilled.current = true;

@@ -13,8 +13,9 @@ import type { Features } from "@/lib/api-client";
  */
 
 const NO_AI = {
+  plan: "free",
   aiChat: false,
-  aiTickets: { limit: 0, left: 0, resetsAt: null },
+  aiTickets: { limit: 0, left: 0, monthly: 0, resetsAt: null },
 } satisfies Partial<Features>;
 
 let features: Features | null = null;

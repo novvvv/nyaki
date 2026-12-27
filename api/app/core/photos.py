@@ -23,6 +23,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from .config import get_settings
+from .plans import is_paid
 
 log = logging.getLogger(__name__)
 
@@ -145,11 +146,8 @@ def has_card_photos(user_id: str) -> bool:
 
 
 def has_paid_photos(user_id: str) -> bool:
-    """유료 계정인가 — 사진을 화면에는 무제한으로 보여 준다.
-
-    결제를 붙이면 여기만 바꾼다(PREMIUM_UIDS 대신 결제 상태).
-    """
-    return user_id in get_settings().premium_uid_list
+    """유료 계정(Pro · Max)인가 — 사진을 화면에는 무제한으로 보여 준다."""
+    return is_paid(user_id)
 
 
 def photo_limit(user_id: str) -> int:

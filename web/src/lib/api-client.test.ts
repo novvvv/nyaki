@@ -124,8 +124,6 @@ describe("fetchProgress", () => {
     vi.stubGlobal(
       "fetch",
       mockJson({
-        churu_balance: 5,
-        capelin_balance: 2,
         daily_new_limit: 10,
         daily_review_limit: 9999,
         learning_steps: [1, 10],
@@ -135,8 +133,6 @@ describe("fetchProgress", () => {
     );
 
     await expect(fetchProgress(TOKEN)).resolves.toEqual({
-      churuBalance: 5,
-      capelinBalance: 2,
       dailyNewLimit: 10,
       dailyReviewLimit: 9999,
       learningSteps: [1, 10],
@@ -149,8 +145,6 @@ describe("fetchProgress", () => {
 describe("updateSettings", () => {
   it("보낸 항목만 본문에 담는다 — 나머지는 서버가 그대로 둔다", async () => {
     const fetchMock = mockJson({
-      churu_balance: 0,
-      capelin_balance: 0,
       daily_new_limit: 25,
       daily_review_limit: 9999,
       learning_steps: [],
@@ -169,8 +163,6 @@ describe("updateSettings", () => {
 
   it("빈 문자열도 그대로 보낸다 — '단계 끄기'를 뜻한다", async () => {
     const fetchMock = mockJson({
-      churu_balance: 0,
-      capelin_balance: 0,
       daily_new_limit: 10,
       daily_review_limit: 9999,
       learning_steps: [],
@@ -320,17 +312,21 @@ describe("fetchFeatures", () => {
         card_photos: true,
         photo_limit: null,
         photos_used: 3,
+        plan: "pro",
         ai_chat: true,
         ai_tickets: 300,
         ai_tickets_left: 287,
+        ai_tickets_monthly: 100,
         ai_tickets_reset_at: "2027-01-26T03:00:00Z",
       }),
     );
     const features = await fetchFeatures(TOKEN);
+    expect(features.plan).toBe("pro");
     expect(features.aiChat).toBe(true);
     expect(features.aiTickets).toEqual({
       limit: 300,
       left: 287,
+      monthly: 100,
       resetsAt: "2027-01-26T03:00:00Z",
     });
   });
@@ -341,8 +337,14 @@ describe("fetchFeatures", () => {
       mockJson({ card_photos: false, photo_limit: 0, photos_used: 0 }),
     );
     const features = await fetchFeatures(TOKEN);
+    expect(features.plan).toBe("free");
     expect(features.aiChat).toBe(false);
-    expect(features.aiTickets).toEqual({ limit: 0, left: 0, resetsAt: null });
+    expect(features.aiTickets).toEqual({
+      limit: 0,
+      left: 0,
+      monthly: 0,
+      resetsAt: null,
+    });
   });
 });
 
@@ -388,7 +390,12 @@ describe("streamChat", () => {
     expect(texts.join("")).toBe("猫(ねこ)는 고양이다냥.");
     expect(end).toEqual({
       type: "done",
-      tickets: { limit: 300, left: 299, resetsAt: "2027-01-26T03:00:00Z" },
+      tickets: {
+        limit: 300,
+        left: 299,
+        monthly: 0,
+        resetsAt: "2027-01-26T03:00:00Z",
+      },
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/v1\/ai\/chat$/);

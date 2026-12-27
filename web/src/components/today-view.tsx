@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import type { DailyTicketsData } from "@/components/today-tickets";
 import { NyakiFace } from "@/components/nyaki-face";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,8 @@ export interface TodayViewProps {
   checkedIn: boolean;
   checkingIn: boolean;
   onCheckIn: () => void;
+  /** 오늘의 티켓 — 출석 · 오늘 할 일 · 남은 티켓. 받는 중이면 null(카드를 숨긴다) */
+  daily?: DailyTicketsData | null;
   books: TodayBook[];
   /** 단어장을 받는 중 */
   booksLoading: boolean;

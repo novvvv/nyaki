@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -9,16 +10,51 @@ class AttendanceInfo(BaseModel):
     checked_in_today: bool
     # 오늘까지 연속 출석 일수. 오늘 출석 전이면 어제까지로 센다.
     streak: int
-    # 다음 KST 자정(UTC). 화면은 이 시각까지 남은 시간만 보여주고, 지나면 다시 묻는다.
+    # 다음 오전 5시(KST)를 UTC로. 화면은 "N시에 다시 받을 수 있어요"로 보여 주고, 지나면 다시 묻는다.
     next_reset_at: datetime
+    # 출석하면 받는 티켓(무료 1 · Pro 5 · Max 10)
+    reward: int = 0
 
 
-# ProgressResponse DTO
-#   churu_balance : 츄르 잔액
-#   capelin_balance : 열빙어 잔액
+class QuestInfo(BaseModel):
+    """오늘 할 일 하나.
+
+    status — done: 했다 / open: 아직 / empty: 지금은 할 수 없다(복습할 카드가 0장).
+    left — 복습 끝내기에서 남은 카드 수.
+    """
+
+    status: Literal["done", "open", "empty"]
+    left: int = 0
+
+
+class QuestsInfo(BaseModel):
+    """오늘 할 일 세 가지. 다 하면 서버가 바로 reward장을 넣는다."""
+
+    pet: QuestInfo
+    add_word: QuestInfo
+    review: QuestInfo
+    reward: int
+    # 오늘 보상을 이미 받았나
+    rewarded: bool
+
+
+class TicketsInfo(BaseModel):
+    """AI 티켓 지갑(app/ai/tickets.py)."""
+
+    plan: str
+    left: int
+    # 보유 상한 — 받는 건 여기까지만 쌓인다
+    limit: int
+    # 매달 채우는 장수(무료 0)
+    monthly: int
+    # 다음에 매달 장수가 들어오는 때(무료 None)
+    resets_at: datetime | None = None
+    # 출석 · 오늘 할 일 보상 장수
+    attendance: int
+    quests: int
+
+
 class ProgressResponse(BaseModel):
-    churu_balance: int
-    capelin_balance: int
     # 하루 한도 — 안키의 "새 카드/일", "최대 복습량/일". 실제로 적용되는 값을
     # 내려준다(저장값이 null이면 기본값이 채워져 나간다).
     daily_new_limit: int
@@ -28,6 +64,8 @@ class ProgressResponse(BaseModel):
     relearning_steps: list[int]
     graduating_interval_days: int
     attendance: AttendanceInfo
+    quests: QuestsInfo
+    tickets: TicketsInfo
 
 
 class ProgressSettingsRequest(BaseModel):
@@ -45,10 +83,20 @@ class CheckInResponse(BaseModel):
     """출석 결과. 다시 불러도 같은 날이면 granted만 0이 된다."""
 
     checked_in: bool
-    # 이번 요청으로 준 츄르. 이미 출석했으면 0.
+    # 이번 요청으로 처음 출석했나. 처음인데 granted가 0이면 티켓이 가득 찬 것이다.
+    first: bool
+    # 이번 요청으로 준 티켓. 이미 출석했거나 가득 찼으면 0.
     granted: int
-    # 서버가 정한 출석 날짜(KST)
+    # 서버가 정한 출석 날짜(냐키의 하루)
     date: date
     streak: int
     next_reset_at: datetime
-    churu_balance: int
+    tickets: TicketsInfo
+
+
+class PetResponse(BaseModel):
+    """냐키 쓰다듬기 결과. granted는 이걸로 오늘 할 일을 다 해서 받은 티켓(대부분 0)."""
+
+    granted: int
+    quests: QuestsInfo
+    tickets: TicketsInfo

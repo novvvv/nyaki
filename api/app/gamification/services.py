@@ -265,7 +265,8 @@ def check_in(session: Session, user_id: str) -> CheckInResult:
 # 세 가지를 다 하면 티켓을 준다(무료 1 · Pro 5 · Max 10). 오전 5시에 다시 시작한다.
 #   - pet_cat     : 냐키 쓰다듬기(누르기만 하면 된다) — POST /v1/progress/pet
 #   - add_word    : 단어 · 빈칸 노트 하나 넣기 — 새로 넣을 때만(고치기는 아니다)
-#   - review_done : 복습 끝내기 — 채점한 뒤 지금 낼 카드가 0장이 되면
+#   - review_done : 복습하기 — 카드 한 장이라도 채점하면(외움 · 모름 상관없이)
+#                   2026-12-28에 '지금 낼 카드가 0장이 되면'에서 바꿨다 — 매일 하기에 너무 무거웠다.
 #
 # 한 번 한 일은 그날 되돌리지 않는다(복습을 끝낸 뒤 배우는 중인 카드가 다시 나와도).
 # 보상은 세 번째 일을 하는 순간 서버가 바로 넣는다 — 받기 단추가 없다.
@@ -347,17 +348,6 @@ def complete_quest_quietly(session: Session, user_id: str, quest_id: str) -> Non
     except Exception:
         session.rollback()
         logger.exception("quest %s: could not mark", quest_id)
-
-
-def finish_review_quietly(session: Session, user_id: str) -> None:
-    """채점을 반영한 뒤 부른다. 지금 낼 카드가 0장이면 '복습 끝내기'를 했다고 남긴다."""
-    try:
-        if any(count_due_cards(session, user_id).values()):
-            return
-    except Exception:
-        logger.exception("quest review_done: could not count due cards")
-        return
-    complete_quest_quietly(session, user_id, "review_done")
 
 
 def quests_info(session: Session, user_id: str) -> QuestsInfo:

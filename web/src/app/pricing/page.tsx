@@ -276,7 +276,7 @@ function TicketSection() {
               ))}
             </dl>
             <p className="mt-6 max-w-md text-[13px] leading-relaxed text-[var(--mk-faint)]">
-              누구나 출석하고 오늘 할 일(냐키 쓰다듬기 · 단어 추가 · 복습 끝내기)을
+              누구나 출석하고 오늘 할 일(냐키 쓰다듬기 · 단어 추가 · 복습하기)을
               하면 받아요. Pro와 Max는 결제한 날을 기준으로 매달 더 채워지고, 남은
               티켓은 모아 둘 수 있어요(무료 30 · Pro 300 · Max 600장까지).
             </p>

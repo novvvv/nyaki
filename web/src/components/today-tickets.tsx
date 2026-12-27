@@ -313,13 +313,11 @@ export function TodayTickets({
             <QuestRow
               minimal={minimal}
               quest={quests.review}
-              title="복습 끝내기"
+              title="복습하기"
               hint={
                 quests.review.status === "empty"
                   ? "복습할 카드가 없어요 · 단어를 하나 추가해 주세요"
-                  : quests.review.status === "open"
-                    ? `남은 카드 ${quests.review.left}장`
-                    : undefined
+                  : undefined
               }
               action={
                 quests.review.status === "open" ? (

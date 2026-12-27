@@ -1,9 +1,9 @@
-"""오늘 할 일 — 냐키 쓰다듬기 · 단어 추가하기 · 복습 끝내기. 다 하면 티켓.
+"""오늘 할 일 — 냐키 쓰다듬기 · 단어 추가하기 · 복습하기. 다 하면 티켓.
 
 여기서 지키는 것
 - 쓰다듬기는 누르기만 하면 된다. 다시 눌러도 안전하다
 - 단어 · 빈칸 노트를 새로 넣으면 '단어 추가하기'. 고치기는 아니다
-- 복습할 카드가 없으면 '복습 끝내기'는 할 수 없다(empty). 채점해서 0장이 되면 했다
+- 복습할 카드가 없으면 '복습하기'는 할 수 없다(empty). 한 장이라도 채점하면 했다(남은 카드가 있어도)
 - 세 번째 일을 하는 순간 서버가 바로 티켓을 넣는다(무료 1 · Pro 5). 하루에 한 번만
 - 오전 5시(KST)가 지나면 다시 처음부터
 """
@@ -90,6 +90,21 @@ def _finish_reviews(client: TestClient) -> None:
     raise AssertionError("카드가 줄지 않는다")
 
 
+def _grade_one(client: TestClient, grade: str = "good") -> None:
+    """지금 낼 카드 중 한 장만 채점한다."""
+    card = client.get("/v1/review/due?limit=1").json()["cards"][0]
+    grades = [
+        {
+            "id": f"g-{uuid.uuid4().hex[:8]}",
+            "word_id": card["word"]["id"],
+            "card_id": card["id"],
+            "grade": grade,
+            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        }
+    ]
+    assert client.post("/v1/review/grades", json={"grades": grades}).status_code == 200
+
+
 def test_pet_is_one_tap_and_safe_to_repeat(clock) -> None:
     client, _ = _client()
     first = client.post("/v1/progress/pet").json()
@@ -147,6 +162,20 @@ def test_finishing_review_last_also_rewards(clock, monkeypatch: pytest.MonkeyPat
     assert quests["rewarded"] is True
     assert quests["reward"] == 5
     assert _left(client) == before + 5
+
+
+def test_one_grade_is_enough_even_with_cards_left(clock) -> None:
+    """'모름' 한 장이어도 했다 — 남은 카드를 다 보지 않아도 된다."""
+    client, _ = _client()
+    _book(client)
+    _word(client, "w1")
+    _word(client, "w2")
+    assert _quests(client)["review"]["status"] == "open"
+
+    _grade_one(client, "again")
+
+    assert client.get("/v1/review/due?limit=50").json()["cards"]  # 아직 남은 카드가 있다
+    assert _quests(client)["review"]["status"] == "done"
 
 
 def test_editing_a_word_is_not_adding(clock) -> None:

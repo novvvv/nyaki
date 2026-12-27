@@ -149,7 +149,6 @@ const LINES = {
     checkInFullDone: "출석했어요 · 티켓이 가득 차서 이번엔 못 받았어요",
     questPetHint: "저를 한 번 눌러 주세요",
     questAddHint: "단어나 빈칸 노트 하나",
-    questReviewLeft: (left) => `남은 카드 ${left}장`,
     questReviewEmpty: "복습할 카드가 없어요 · 단어를 하나 추가해 주세요",
     questsDone: (reward) => `다 했어요 · ${reward}장 받았어요`,
     questsReward: (reward) => `오늘 할 일을 다 해서 티켓 ${reward}장을 받았어요!`,
@@ -253,7 +252,6 @@ const LINES = {
     checkInFullDone: "출석했다냥 · 티켓이 가득 차서 이번엔 못 받았다냥",
     questPetHint: "나를 한 번 쓰다듬어 달라냥",
     questAddHint: "단어나 빈칸 노트 하나면 된다냥",
-    questReviewLeft: (left) => `남은 카드 ${left}장이다냥`,
     questReviewEmpty: "복습할 카드가 없다냥 · 단어를 하나 넣어 달라냥",
     questsDone: (reward) => `다 했다냥 · ${reward}장 받았다냥`,
     questsReward: (reward) => `오늘 할 일을 다 해서 티켓 ${reward}장을 받았다냥!`,
@@ -596,10 +594,10 @@ function openChat() {
   else renderChat({ toBottom: true });
   void refreshAi();
 }
-// 단어장에 추가 폼 · 복습은 닫지 않는다 — 고양이를 눌러 다시 열면 적던 칸 · 보던 카드 그대로 나온다.
-// 설정 · 기록은 닫는다.
 
 // 닫을 때도 열 때(pop)처럼 — 살짝 내려가며 흐려진 뒤 숨긴다. 그동안 폼 · 설정도 그대로 같이 사라진다.
+// 단어장에 추가 폼 · 복습은 닫지 않는다 — 고양이를 눌러 다시 열면 적던 칸 · 보던 카드 그대로 나온다.
+// 설정 · 기록은 닫는다.
 function closeChat() {
   reopenChat = false;
   setMood("normal");
@@ -3229,8 +3227,8 @@ function closeReview() {
   resetCat();
   reviewSheet.hidden = true;
   reviewSheet.replaceChildren();
-  // 복습을 했으면 알림 간격을 지금부터 다시 센다. 채점은 main이 모아 보내서, 복습 끝내기로 받은
-  // 티켓은 조금 뒤에 다시 물어 머리말에 맞춘다.
+  // 복습을 했으면 알림 간격을 지금부터 다시 센다. 채점은 main이 모아 보내서, 오늘 할 일 '복습하기'로
+  // 받은 티켓은 조금 뒤에 다시 물어 머리말에 맞춘다.
   if (graded > 0) {
     window.nyaki.reviewFinished();
     setTimeout(() => void refreshAi(), 2000);
@@ -3728,7 +3726,7 @@ function reviewFromStats() {
 
 // ── 오늘의 티켓 ─────────────────────────────────────────
 // 기록 화면 맨 위. 출석하면 무료 1 · Pro 5 · Max 10장, 오늘 할 일 세 가지(냐키 쓰다듬기 · 단어 추가하기 ·
-// 복습 끝내기)를 다 하면 그만큼 더 — 서버가 바로 넣는다. 하루는 오전 5시에 바뀐다. 웹 대시보드 맨 위
+// 복습하기 — 한 장이라도 채점)를 다 하면 그만큼 더 — 서버가 바로 넣는다. 하루는 오전 5시에 바뀐다. 웹 대시보드 맨 위
 // 카드(web/src/components/today-tickets.tsx)와 같은 내용이다.
 
 /** 이번 실행에서 쓰다듬기를 보낸 냐키의 하루 — 같은 날 고양이를 또 눌러도 다시 보내지 않는다. */
@@ -3926,12 +3924,8 @@ function statsTickets(state, say) {
     ]),
     questRow(
       quests.review,
-      "복습 끝내기",
-      quests.review.status === "empty"
-        ? say.questReviewEmpty
-        : quests.review.status === "open"
-          ? say.questReviewLeft(quests.review.left)
-          : "",
+      "복습하기",
+      quests.review.status === "empty" ? say.questReviewEmpty : "",
       quests.review.status === "open" ? ["복습하기", reviewFromStats] : null,
     ),
   );
@@ -4303,13 +4297,13 @@ function render(state) {
       entries = inFlight();
       if (wordForm) wordForm.data = null;
       if (settings) void loadAccount();
-      // 채팅이 닫혀 있으면 폼은 그대로 두고, 다음에 열 때 기록과 함께 폼 자료(단어장)도 다시 받는다.
       // 복습 시트에서 로그인했으면 바로 카드를 불러온다.
       if (review?.status === "login") {
         review.status = "loading";
         renderReview();
         void loadReviewCards(review);
       }
+      // 채팅이 닫혀 있으면 폼은 그대로 두고, 다음에 열 때 기록과 함께 폼 자료(단어장)도 다시 받는다.
       if (chatShown()) void loadHistory();
       void refreshAi();
       break;

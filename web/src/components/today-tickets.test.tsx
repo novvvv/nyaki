@@ -113,7 +113,7 @@ describe("오늘의 티켓", () => {
     expect(props.onPet).toHaveBeenCalledTimes(1);
   });
 
-  it("할 일마다 갈 곳을 보여 주고, 남은 복습 카드 수를 쓴다", () => {
+  it("할 일마다 갈 곳을 보여 준다 — 복습은 한 장만 채점해도 돼서 남은 카드 수는 안 쓴다", () => {
     render(<TodayTickets data={data()} skin="nyaki" />);
 
     expect(screen.getByText("0/3 · 다 하면 1장")).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("오늘의 티켓", () => {
     expect(
       screen.getByRole("link", { name: "복습하기" }).getAttribute("href"),
     ).toBe("/review");
-    expect(screen.getByText("남은 카드 4장")).toBeInTheDocument();
+    expect(screen.queryByText(/남은 카드/)).toBeNull();
   });
 
   it("복습할 카드가 없으면 단추 없이 단어를 추가하라고 안내한다", () => {

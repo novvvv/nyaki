@@ -940,11 +940,11 @@ function toAttendance(value: ApiAttendance): Attendance {
 /** 오늘 할 일 하나. done: 했다 / open: 아직 / empty: 지금은 할 수 없다(복습할 카드 0장). */
 export interface Quest {
   status: "done" | "open" | "empty";
-  /** 복습 끝내기에서 남은 카드 수 */
+  /** 복습하기: 지금 낼 카드 수(화면은 안 쓴다 — 한 장만 채점해도 된다) */
   left: number;
 }
 
-/** 오늘 할 일 — 냐키 쓰다듬기 · 단어 추가하기 · 복습 끝내기. 다 하면 서버가 바로 reward장을 넣는다. */
+/** 오늘 할 일 — 냐키 쓰다듬기 · 단어 추가하기 · 복습하기(한 장이라도 채점). 다 하면 서버가 바로 reward장을 넣는다. */
 export interface Quests {
   pet: Quest;
   addWord: Quest;

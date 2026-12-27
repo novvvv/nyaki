@@ -20,7 +20,7 @@ class QuestInfo(BaseModel):
     """오늘 할 일 하나.
 
     status — done: 했다 / open: 아직 / empty: 지금은 할 수 없다(복습할 카드가 0장).
-    left — 복습 끝내기에서 남은 카드 수.
+    left — 복습하기: 지금 낼 카드 수(화면은 안 쓰지만 예전 맥 앱이 읽어서 남겨 둔다).
     """
 
     status: Literal["done", "open", "empty"]

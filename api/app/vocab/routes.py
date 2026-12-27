@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
-from ..gamification.services import complete_quest_quietly, finish_review_quietly
+from ..gamification.services import complete_quest_quietly
 from ..models import (
     ClozeNoteModel,
     FolderModel,
@@ -562,7 +562,7 @@ def post_review_grades(
     """
     applied, skipped, missing = apply_review_grades(session, user_id, payload.grades)
     session.commit()
-    # 이번 채점으로 지금 낼 카드가 0장이 됐으면 오늘 할 일 '복습 끝내기'를 했다고 남긴다.
+    # 한 장이라도 새로 채점했으면 오늘 할 일 '복습하기'를 했다고 남긴다.
     if applied:
-        finish_review_quietly(session, user_id)
+        complete_quest_quietly(session, user_id, "review_done")
     return ReviewGradesResponse(applied=applied, skipped=skipped, missing=missing)

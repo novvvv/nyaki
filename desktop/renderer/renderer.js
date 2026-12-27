@@ -73,6 +73,8 @@ const LINES = {
     accountWaiting: "브라우저에서 로그인을 마쳐 주세요.",
     accountOut: "로그인하면 고른 글자를 nyaki.kr 단어장에 바로 넣을 수 있어요.",
     historyHere: "채팅 기록은 이 맥에만 남아요. 최근 100줄까지예요.",
+    historyAccount: "채팅 기록은 냐키 계정에 남아서 휴대폰(nyaki.kr/app)에서도 보여요. 최근 200줄까지예요.",
+    askNotSaved: "답은 기록에 남기지 못했어요.",
     prefPhotoHelp: "켜 두면 고른 화면이 카드 사진 칸에 먼저 들어가 있어요.",
     prefExampleHelp: (on) =>
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 드려요. 단어 · 의미는 직접 써 주세요." : "읽은 글자는 단어, 번역은 의미에 넣어 드려요.",
@@ -176,6 +178,8 @@ const LINES = {
     accountWaiting: "브라우저에서 로그인을 마쳐 달라냥.",
     accountOut: "로그인하면 고른 글자를 nyaki.kr 단어장에 바로 넣을 수 있다냥.",
     historyHere: "채팅 기록은 이 맥에만 남는다냥. 최근 100줄까지다냥.",
+    historyAccount: "채팅 기록은 냐키 계정에 남는다냥. 휴대폰(nyaki.kr/app)에서도 보인다냥. 최근 200줄까지다냥.",
+    askNotSaved: "답은 기록에 못 남겼다냥.",
     prefPhotoHelp: "켜 두면 고른 화면이 카드 사진 칸에 먼저 들어가 있다냥.",
     prefExampleHelp: (on) =>
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 주겠다냥. 단어 · 의미는 직접 써 달라냥." : "읽은 글자는 단어, 번역은 의미에 넣어 주겠다냥.",
@@ -461,11 +465,12 @@ function copyAction(text) {
 // entries — 화면에 그릴 순서(오래된 것부터).
 //   { type: "read", id, createdAt, photo, status: "reading" | "done" | "failed",
 //     text, translation, source, fail?: { kind, message }, note?,
-//     local(이 맥에 남김), added(단어장에 넣은 것 — [{ bookTitle, term, photo, ... }]) }
+//     local(기록에 남김 — 로그인하면 서버, 아니면 이 맥), added(단어장에 넣은 것 — [{ bookTitle, term, photo, ... }]) }
 //   { type: "say", text, permission?, review?, createdAt } — 저장하지 않는 냐키 말(로그인 소식 등 · permission이면
 //     "설정 열기 · 냐키 다시 켜기", review면 복습 알림의 "지금 하기")
 //   { type: "ask", id, createdAt, question, quote(붙인 읽은 글 — 짧게) | null, content(서버에 보낸 질문),
-//     text(답), status: "waiting" | "streaming" | "done" | "failed" } — 냐키 AI 문답(이번 실행에서만)
+//     text(답), status: "waiting" | "streaming" | "done" | "failed", local?(서버 기록에 남김), note? } — 냐키 AI 문답
+//     (로그인했을 때만 서버 기록에 남는다 — 휴대폰에서 물은 것도 같이 보인다)
 
 /** @type {any[]} */
 let entries = [];
@@ -473,8 +478,10 @@ const chatState = {
   loggedIn: false,
   loaded: false,
   loading: false,
-  /** 이 맥 기록을 못 읽음 */
+  /** 기록을 못 읽음 */
   error: null,
+  /** 마지막으로 불러온 때 — 다시 열 때 오래됐으면 조용히 다시 불러온다(휴대폰에서 물은 것). */
+  loadedAt: 0,
 };
 /** 단어장에 추가 폼 — 열려 있으면 상태(openWordForm 참고), 아니면 null */
 let wordForm = null;
@@ -540,30 +547,38 @@ let closingTimer = null;
 /** 닫는 애니메이션 길이(style.css .chat.closing과 같다) */
 const CLOSE_MS = 160;
 
-async function loadHistory() {
-  chatState.loading = true;
-  renderChat();
+/** 기록을 불러온다. quiet면 "불러오는 중" 없이(다시 열 때 — 보던 채팅이 깜빡이지 않게). */
+async function loadHistory({ quiet = false } = {}) {
+  chatState.loading = !quiet;
+  if (!quiet) renderChat();
   const data = await window.nyaki.loadHistory().catch((error) => ({ items: [], error: String(error) }));
   chatState.loading = false;
   chatState.loaded = true;
+  chatState.loadedAt = Date.now();
   chatState.loggedIn = Boolean(data.loggedIn);
   chatState.error = data.error ?? null;
-  const loaded = (data.items ?? []).map((item) => ({ type: item.kind === "word" ? "word" : "read", status: "done", ...item }));
+  // 조용히 다시 불러오다 못 읽었으면 보던 채팅은 그대로 둔다.
+  if (quiet && data.error) {
+    renderChat();
+    return;
+  }
+  const typeOf = (kind) => (kind === "word" || kind === "ask" ? kind : "read");
+  const loaded = (data.items ?? []).map((item) => ({ type: typeOf(item.kind), status: "done", ...item }));
   const ids = new Set(loaded.map((entry) => entry.id));
-  // 방금 넣은 단어 알림(word)도 남긴다 — 이 맥에 다 적기 전에 다시 불러오면 빠질 수 있다.
+  // 방금 넣은 단어 알림(word)도 남긴다 — 기록에 다 적기 전에 다시 불러오면 빠질 수 있다.
   const keep = [...inFlight(), ...entries.filter((entry) => entry.type === "word")];
   entries = [...loaded, ...keep.filter((entry) => !ids.has(entry.id))].sort(byTime);
-  renderChat({ toBottom: true });
+  renderChat({ toBottom: !quiet || stickToBottom });
   // 로그인 · 로그아웃하고 돌아왔으면 폼 자료(단어장)를 다시 받는다.
   if (wordForm && !wordForm.loading && wordForm.data?.loggedIn !== chatState.loggedIn) void loadWordForm(wordForm);
   else renderWordForm();
 }
 
-/** 아직 이 맥에 남기기 전인 것(읽는 중 · 방금 읽음) — 기록을 다시 불러와도 남긴다. */
+/** 아직 기록에 남기기 전인 것(읽는 중 · 방금 읽음 · 남기지 않은 문답) — 기록을 다시 불러와도 남긴다. */
 function inFlight() {
   return entries.filter(
     (entry) =>
-      entry.type === "ask" ||
+      (entry.type === "ask" && !entry.local) ||
       (entry.type === "read" && (entry.status === "reading" || (entry.status === "done" && !entry.local))),
   );
 }
@@ -591,7 +606,13 @@ function openChat() {
   hideBubble();
   chat.hidden = false;
   if (!chatState.loaded && !chatState.loading) void loadHistory();
-  else renderChat({ toBottom: true });
+  else {
+    renderChat({ toBottom: true });
+    // 로그인했으면 휴대폰에서 물은 것도 보이게 — 1분 넘게 지났으면 조용히 다시 불러온다.
+    if (chatState.loggedIn && !chatState.loading && Date.now() - chatState.loadedAt > 60_000) {
+      void loadHistory({ quiet: true });
+    }
+  }
   void refreshAi();
 }
 
@@ -889,13 +910,14 @@ function askRows(entry) {
   answer.append(...answerNodes(entry.text));
   answer.dataset.ask = entry.id;
   if (entry.status === "done") pickable(answer, entry, "answer");
-  const remove = ["지우기", () => removeAsk(entry)];
+  const remove = ["지우기", (element) => void removeAsk(entry, element)];
   const under =
     entry.status === "done"
       ? [actionsRow([["복사", copyAction(plainAnswer(entry.text)), true], remove])]
       : entry.status === "failed"
         ? [actionsRow([remove])]
         : [];
+  if (entry.note) under.push(textBlock(entry.note, "msg-note"));
   return [me, nyakiRow([[[answer], entry.status === "failed" ? "answer muted" : "answer"]], under)];
 }
 
@@ -1301,6 +1323,7 @@ async function sendQuestion() {
     entry.status = "done";
     if (end.tickets) aiState = { ...aiState, tickets: end.tickets };
     setMood("happy");
+    void saveAsk(entry);
   } else {
     entry.status = "failed";
     entry.text = end.message || lines().askOffline;
@@ -1311,12 +1334,34 @@ async function sendQuestion() {
   if (!chat.hidden) renderChat({ toBottom: stickToBottom });
 }
 
-function removeAsk(entry) {
+/** 다 받은 문답을 기록에 남긴다 — 로그인했을 때만(서버). 못 남기면 답 아래에 작게 알린다. */
+async function saveAsk(entry) {
+  const result = await window.nyaki
+    .saveAsk({
+      id: entry.id,
+      createdAt: entry.createdAt,
+      question: entry.question,
+      quote: entry.quote,
+      prompt: entry.content,
+      text: entry.text,
+    })
+    .catch(() => ({ ok: false }));
+  // 그동안 지웠으면 그대로 둔다.
+  if (!entries.includes(entry)) return;
+  if (result.ok) entry.local = true;
+  else if (!result.skipped) entry.note = lines().askNotSaved;
+  else return;
+  if (!chat.hidden) renderChat();
+}
+
+async function removeAsk(entry, element) {
   if (askingId === entry.id) {
     window.nyaki.cancelAsk(entry.id);
     askingId = null;
     setMood("normal");
   }
+  // 기록에 남은 문답은 서버에서도 지운다.
+  if (entry.local) return deleteEntry(entry, element);
   entries = entries.filter((item) => item !== entry);
   renderChat();
 }
@@ -1929,7 +1974,14 @@ function renderSettings() {
   clearRow.className = "msg-actions";
   clearRow.append(clear);
   body.append(
-    settingsGroup("기록", sheetText(armed ? say.clearArmed : say.historyHere, `settings-text${armed ? " warn" : ""}`), clearRow),
+    settingsGroup(
+      "기록",
+      sheetText(
+        armed ? say.clearArmed : chatState.loggedIn ? say.historyAccount : say.historyHere,
+        `settings-text${armed ? " warn" : ""}`,
+      ),
+      clearRow,
+    ),
   );
 
   // 토글 · 고르기로 다시 그려도 보던 자리 그대로 — 새 본문으로 바꾸면 스크롤이 맨 위로 간다.

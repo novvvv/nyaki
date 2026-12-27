@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld("nyaki", {
     ipcRenderer.send("nyaki:open-translator", service, text, source),
   /** 냐키를 숨긴다 — 메뉴 막대의 고양이 아이콘이나 단축키로 다시 나온다. */
   hide: () => ipcRenderer.send("nyaki:hide"),
-  /** 채팅 기록 — { loggedIn, items, error? }. 오래된 것부터. */
+  /** 채팅 기록 — { loggedIn, items, error? }. 오래된 것부터. 로그인하면 서버 기록(AI 문답 kind ask 포함), 아니면 이 맥. */
   loadHistory: () => ipcRenderer.invoke("nyaki:history"),
   /** 단어장에 추가 화면 — { loggedIn, books: [{ id, title }], cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? }. */
   loadWordForm: () => ipcRenderer.invoke("nyaki:word-form"),
@@ -68,6 +68,9 @@ contextBridge.exposeInMainWorld("nyaki", {
   askNyaki: (requestId, messages) => ipcRenderer.invoke("nyaki:ai-ask", requestId, messages),
   /** 묻는 중인 질문을 그만둔다. */
   cancelAsk: (requestId) => ipcRenderer.send("nyaki:ai-cancel", requestId),
+  /** 다 받은 문답을 기록에 남긴다(로그인했을 때만 — 서버). ask: { id, createdAt, question, quote, prompt, text }.
+   *  돌려주는 것 — { ok } · { ok: false, skipped }(로그인 전). */
+  saveAsk: (ask) => ipcRenderer.invoke("nyaki:save-ask", ask),
   /** 단어장에 추가 폼의 'AI로 채우기'(티켓 한 장). input: { word, meaning, example, exampleMeaning }.
    *  돌려주는 것 — { type: "done", fields: { reading, meaning, explanation, example, exampleMeaning }, tickets }
    *  · { type: "error", message }. */

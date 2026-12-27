@@ -5,8 +5,9 @@
 // 흐름: 읽을 곳 고르기(모니터마다 어두운 선택 창 — renderer/select.*) → 고른 사각형만
 //       screencapture -R로 임시 PNG → 줄인 JPEG(채팅 사진) · native/bin/nyaki-ocr(Live Text —
 //       가로 · 세로쓰기, 못 쓰면 Apple Vision) → 글자 → 채팅. 임시 PNG는 바로 지운다.
-// 기록: 읽은 것은 이 맥에만 남긴다(history.js). 채팅의 "단어장에 추가"(웹 단어 추가 폼과 같은 칸)로
-//       만든 단어만 냐키 단어장(nyaki.kr과 같은 서버)에 넣는다(vocab.js).
+// 기록: 로그인하면 냐키 서버(chat-log.js — 휴대폰 nyaki.kr/app과 같은 기록), 아니면 이 맥에만
+//       (history.js) 남긴다. 처음 로그인한 계정에는 이 맥 기록을 한 번 옮긴다. 채팅의 "단어장에 추가"
+//       (웹 단어 추가 폼과 같은 칸)로 만든 단어는 냐키 단어장(nyaki.kr과 같은 서버)에 넣는다(vocab.js).
 //       맥 기본 고르기(screencapture -i)는 커서만 십자로 바뀌어서 아무것도 안 뜬 것처럼
 //       보였다 — 그래서 고르는 화면을 직접 그린다.
 // 번역: 읽은 글자를 먼저 말풍선에 띄우고, 이어서 native/bin/nyaki-translate(Apple 번역,
@@ -47,6 +48,7 @@ app.setPath("userData", path.join(app.getPath("appData"), "nyaki-desktop"));
 
 const { createAi } = require("./ai");
 const { LoginCancelled, createAuth } = require("./auth");
+const { createChatLog } = require("./chat-log");
 const { loadConfig } = require("./config");
 const { createHistory } = require("./history");
 const { createReview } = require("./review");
@@ -146,8 +148,9 @@ const CHARACTERS = [
 let character = "cat";
 /** 웹 냐키 계정 로그인(auth.js) — app이 준비된 뒤 만든다(키체인을 쓰므로). */
 let auth = null;
-/** 채팅 기록(history.js) — 이 맥에만. */
+/** 채팅 기록 — 이 맥에만(history.js, 로그인 전) · 냐키 서버(chat-log.js, 로그인하면). store()로 고른다. */
 let history = null;
+let chatLog = null;
 /** 냐키 단어장에 단어 넣기(vocab.js) */
 let vocab = null;
 /** 냐키 AI 채팅(티켓 한 장에 한 번) — ai.js */
@@ -478,12 +481,31 @@ async function startLogin() {
     const account = await done;
     send({ kind: "login-done", email: account.email || account.name });
     send({ kind: "history-changed" });
+    moveLocalHistory();
   } catch (error) {
     if (error instanceof LoginCancelled) send({ kind: "login-cancelled" });
     else send({ kind: "login-error", message: error.message });
   } finally {
     updateTrayMenu();
   }
+}
+
+/** 지금 쓰는 채팅 기록 — 로그인하면 서버, 아니면 이 맥. */
+function store() {
+  return auth?.account() ? chatLog : history;
+}
+
+/** 이 맥 기록을 이 계정으로 한 번 옮긴다(chat-log.js migrate). 옮긴 줄이 있으면 채팅을 다시 불러온다.
+ *  못 옮기면(연결 끊김 등) 다음에 켤 때 · 로그인할 때 이어서 옮긴다. */
+function moveLocalHistory() {
+  const account = auth?.account();
+  if (!account || !chatLog || !history) return;
+  void chatLog
+    .migrate(account.uid, history)
+    .then((moved) => {
+      if (moved > 0 && auth?.account()?.uid === account.uid) send({ kind: "history-changed" });
+    })
+    .catch((error) => console.warn("이 맥 기록을 서버로 옮기지 못했어요.", error?.message ?? error));
 }
 
 function logout() {
@@ -787,7 +809,7 @@ async function translate(id, text) {
     translation = { status: "error", message: error instanceof Error ? error.message : String(error) };
   }
   send({ kind: "translation", id, translation });
-  void history?.updateTranslation(id, translation);
+  void store()?.updateTranslation(id, translation)?.catch(() => {});
 }
 
 /** 찍은 PNG를 채팅 사진(JPEG)으로 — 긴 쪽을 PHOTO_MAX_SIDE로 줄인다. 못 읽으면 null. */
@@ -804,9 +826,9 @@ function photoFrom(file) {
   return jpeg.length > PHOTO_MAX_BYTES ? null : jpeg;
 }
 
-/** 맥에 남은 채팅 사진 → 카드 사진(JPEG, 긴 쪽 CARD_PHOTO_MAX_SIDE). 못 읽으면 null. */
-function cardPhotoFrom(file) {
-  let image = nativeImage.createFromPath(file);
+/** 채팅 사진(파일 경로 · JPEG 버퍼) → 카드 사진(JPEG, 긴 쪽 CARD_PHOTO_MAX_SIDE). 못 읽으면 null. */
+function cardPhotoFrom(source) {
+  let image = typeof source === "string" ? nativeImage.createFromPath(source) : nativeImage.createFromBuffer(source);
   if (image.isEmpty()) return null;
   const { width, height } = image.getSize();
   const scale = Math.min(1, CARD_PHOTO_MAX_SIDE / Math.max(width, height));
@@ -875,7 +897,7 @@ async function readScreen() {
       const canTranslate = fs.existsSync(TRANSLATE_BIN);
       send({ kind: "result", id, text, translation: canTranslate ? { status: "pending" } : null });
       // 저장 · 번역은 기다리지 않는다 — 그동안에도 다시 고를 수 있게.
-      void history
+      void store()
         ?.add({ id, createdAt, text, translation: null, source: null, image: photo })
         .then((saved) => send({ kind: "saved", id, ...saved }))
         .catch(() => send({ kind: "saved", id, note: speak("기록을 남기지 못했어요.", "기록을 못 남겼다냥.") }));
@@ -959,11 +981,13 @@ ipcMain.on("nyaki:open-translator", (_event, service, text, source) => {
 });
 
 // 채팅 기록 — 열 때 불러온다. 못 읽으면 error를 담아 빈 목록.
+// 로그인하면 서버 기록(휴대폰에서 물은 것 · 넣은 단어도), 아니면 이 맥 기록.
 ipcMain.handle("nyaki:history", async () => {
   const loggedIn = Boolean(auth?.account());
-  if (!history) return { loggedIn, items: [] };
+  const current = store();
+  if (!current) return { loggedIn, items: [] };
   try {
-    return { loggedIn, items: await history.list() };
+    return { loggedIn, items: await current.list() };
   } catch (error) {
     return { loggedIn, items: [], error: error.message };
   }
@@ -1012,6 +1036,28 @@ ipcMain.handle("nyaki:ai-ask", async (event, requestId, messages) => {
 
 ipcMain.on("nyaki:ai-cancel", (_event, requestId) => {
   asking.get(requestId)?.abort();
+});
+
+// 다 받은 AI 문답을 기록에 남긴다 — 로그인했을 때만(서버). { ok } · { ok: false, skipped }(로그인 전).
+ipcMain.handle("nyaki:save-ask", async (_event, ask) => {
+  if (!chatLog || !auth?.account()) return { ok: false, skipped: true };
+  const text = (value) => (typeof value === "string" ? value : "");
+  if (!ask || typeof ask.id !== "string" || !text(ask.question).trim() || !text(ask.text).trim()) {
+    return { ok: false };
+  }
+  try {
+    await chatLog.saveAsk({
+      id: ask.id,
+      createdAt: text(ask.createdAt) || new Date().toISOString(),
+      question: text(ask.question),
+      quote: text(ask.quote) || null,
+      prompt: text(ask.prompt) || text(ask.question),
+      text: text(ask.text),
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 });
 
 // 단어장에 추가 폼의 'AI로 채우기'(티켓 한 장) — { type: "done", fields, tickets } · { type: "error", message }.
@@ -1118,9 +1164,14 @@ ipcMain.handle("nyaki:capture-photo", async () => {
   }
 });
 
-/** 폼이 고른 사진 → JPEG. { kind: "capture" }(그 줄의 고른 화면) · { kind: "picked", token } · 없음. */
-function formPhoto(readId, photo) {
+/** 폼이 고른 사진 → JPEG. { kind: "capture" }(그 줄의 고른 화면 — 로그인하면 서버 기록의 사진) ·
+ *  { kind: "picked", token } · 없음. */
+async function formPhoto(readId, photo) {
   if (photo?.kind === "capture") {
+    if (auth?.account()) {
+      const jpeg = await chatLog?.photoBuffer(readId);
+      return jpeg ? cardPhotoFrom(jpeg) : null;
+    }
     const file = history?.photoFile(readId);
     return file ? cardPhotoFrom(file) : null;
   }
@@ -1151,7 +1202,7 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
     return { ok: false, error: speak("단어장을 골라 주세요.", "단어장을 골라 달라냥.") };
   }
   try {
-    const photo = formPhoto(readId, input.photo);
+    const photo = await formPhoto(readId, input.photo);
     if (input.photo && !photo) {
       return { ok: false, error: speak("사진을 찾지 못했어요. 다시 골라 주세요.", "사진을 못 찾았다냥. 다시 골라 달라냥.") };
     }
@@ -1172,11 +1223,11 @@ ipcMain.handle("nyaki:add-word", async (_event, readId, input) => {
     let added = null;
     let word = null;
     if (readId === null) {
-      // 단어는 이미 들어갔다 — 이 맥에 못 남겨도 넣은 것으로 알린다(이번 실행에서만 보인다).
+      // 단어는 이미 들어갔다 — 기록에 못 남겨도 넣은 것으로 알린다(이번 실행에서만 보인다).
       word = { id: crypto.randomUUID(), createdAt: record.at, added: [record] };
-      await history?.addWord({ id: word.id, createdAt: word.createdAt, added: record }).catch(() => {});
+      await store()?.addWord({ id: word.id, createdAt: word.createdAt, added: record }).catch(() => {});
     } else {
-      added = await history?.markAdded(readId, record);
+      added = await store()?.markAdded(readId, record).catch(() => null);
     }
     const note = result.photoError === undefined
       ? null
@@ -1293,7 +1344,7 @@ ipcMain.on("nyaki:cancel-login", () => {
 ipcMain.handle("nyaki:delete-read", async (_event, id) => {
   if (typeof id !== "string") return false;
   try {
-    await history?.remove(id);
+    await store()?.remove(id);
     return true;
   } catch {
     return false;
@@ -1302,7 +1353,7 @@ ipcMain.handle("nyaki:delete-read", async (_event, id) => {
 
 ipcMain.handle("nyaki:clear-history", async () => {
   try {
-    await history?.clear();
+    await store()?.clear();
     return true;
   } catch {
     return false;
@@ -1347,6 +1398,11 @@ if (!app.requestSingleInstanceLock()) {
       openExternal: (url) => shell.openExternal(url),
     });
     history = createHistory({ dir: path.join(app.getPath("userData"), "history") });
+    chatLog = createChatLog({
+      apiBase: config.apiBase,
+      auth,
+      movedFile: path.join(app.getPath("userData"), "history", "moved.json"),
+    });
     vocab = createVocab({ apiBase: config.apiBase, auth });
     ai = createAi({ apiBase: config.apiBase, auth });
     review = createReview({
@@ -1366,6 +1422,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     createTray();
     registerShortcut();
+    // 로그인한 채로 켰으면 아직 못 옮긴 이 맥 기록을 옮긴다.
+    moveLocalHistory();
 
     // 냐키가 있던 모니터를 빼면 주 화면 오른쪽 아래로 돌아온다.
     screen.on("display-removed", goHome);

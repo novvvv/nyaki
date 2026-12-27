@@ -4,10 +4,14 @@ import { ContactLink, LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = { title: "개인정보처리방침 · Nyaki" };
 
+/** 채팅 기록 서버 저장 · 복습 알림 · AI 위탁을 적은 판 — 바꾸면 7일 전부터 알린다(10항). */
+const PRIVACY_EFFECTIVE_DATE = "2027년 1월 4일";
+
 export default function PrivacyPage() {
   return (
     <LegalPage
       title="개인정보처리방침"
+      effectiveDate={PRIVACY_EFFECTIVE_DATE}
       intro={
         <p>
           냐키(Nyaki, 이하 &lsquo;서비스&rsquo;)는 단어 학습에 꼭 필요한 정보만
@@ -35,13 +39,19 @@ export default function PrivacyPage() {
             수 있습니다.
           </li>
           <li>
-            <strong className="font-medium text-ink">맥 냐키 앱</strong> — 맥
-            앱은 화면 글자 읽기와 번역을 그 맥 안에서 하고, 채팅 기록(고른 화면
-            · 읽은 글자 · 번역)도 그 맥에만 남깁니다. 이 기록은 서버로 보내지
-            않습니다. 로그인한 이용자가 &lsquo;단어장에 추가&rsquo;를 누르면
-            입력한 단어와, 고른 경우 화면 사진이 위의 학습 기록 · 카드 사진으로
-            저장됩니다. 예전 버전에서 &lsquo;저장&rsquo;으로 올린 기록은 본인
-            계정에만 남아 있고, 탈퇴하면 모두 삭제됩니다.
+            <strong className="font-medium text-ink">냐키 채팅 기록</strong> —
+            로그인하면 맥 냐키와 휴대폰 냐키의 채팅 기록(맥에서 고른 화면 사진 ·
+            읽은 글자 · 번역, 냐키에게 한 질문과 답, 단어를 넣었다는 알림)을
+            본인 계정에 저장해 두 기기에서 함께 봅니다. 최근 200줄까지만 남기고,
+            사진은 무료 계정 최근 10장 · 유료 계정 최근 100장까지 남깁니다.
+            로그인하지 않은 맥 냐키는 기록을 그 맥에만 남기며, 화면 글자 읽기와
+            번역은 그 맥 안에서 합니다.
+          </li>
+          <li>
+            <strong className="font-medium text-ink">복습 알림</strong> — 휴대폰
+            냐키에서 복습 알림을 켜면 알림을 받을 기기 주소(브라우저가 만든 푸시
+            주소와 암호 키), 알림 간격, 밤에는 쉬기 여부, 기기의 시간대를
+            저장합니다. 알림을 끄거나 로그아웃하면 지웁니다.
           </li>
           <li>
             <strong className="font-medium text-ink">자동으로 남는 정보</strong>{" "}
@@ -61,6 +71,7 @@ export default function PrivacyPage() {
         <ul>
           <li>로그인과 본인 확인</li>
           <li>단어장 저장, 여러 기기 간 동기화, 복습 일정 계산</li>
+          <li>냐키 AI 채팅 답변과 복습 알림 보내기</li>
           <li>서비스 오류 확인과 부정 이용 방지</li>
         </ul>
       </LegalSection>
@@ -70,9 +81,10 @@ export default function PrivacyPage() {
           정보는 회원 탈퇴 전까지 보관합니다. 마이페이지에서 탈퇴하면 서버에
           저장된 단어장과 학습 기록을 지체 없이 삭제합니다. 카드 사진은 단어 ·
           단어장을 지우거나 사진을 빼면 바로 삭제되고, 탈퇴하면 모두 삭제됩니다.
-          예전 버전의 맥 냐키 앱에서 올린 기록은 탈퇴하면 모두 삭제됩니다.
-          법령에 따라 보관해야 하는 정보가 생기면 그 기간 동안만 따로
-          보관합니다.
+          채팅 기록은 설정의 &lsquo;기록 모두 지우기&rsquo;로 언제든 지울 수
+          있고, 최근 200줄을 넘은 오래된 기록은 자동으로 지웁니다. 탈퇴하면 모두
+          삭제됩니다. 법령에 따라 보관해야 하는 정보가 생기면 그 기간 동안만
+          따로 보관합니다.
         </p>
       </LegalSection>
 
@@ -88,10 +100,17 @@ export default function PrivacyPage() {
         <ul>
           <li>Google LLC (Firebase Authentication) — 로그인 인증</li>
           <li>
-            Cloudflare, Inc. — 웹사이트 호스팅과 전송, 카드 사진 · 맥 냐키 앱
+            Cloudflare, Inc. — 웹사이트 호스팅과 전송, 카드 사진 · 채팅 기록
             사진 보관 (Cloudflare R2)
           </li>
           <li>Amazon Web Services, Inc. — 서버와 데이터베이스 운영</li>
+          <li>
+            Anthropic, PBC — 냐키 AI 채팅 답변 생성(질문과 함께 붙인 글을
+            보냅니다)
+          </li>
+          <li>
+            Google · Apple · Mozilla 등 브라우저 푸시 서비스 — 복습 알림 전달
+          </li>
         </ul>
         <p>
           이 업체들은 국외에 서버를 둘 수 있어, 위 정보가 서비스 이용 시점에

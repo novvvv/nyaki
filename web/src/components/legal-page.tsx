@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** 약관 · 방침이 시행된 날. 고치면 함께 바꾼다. */
+/** 약관 · 방침이 시행된 날. 한쪽만 고치면 그쪽 페이지가 effectiveDate로 따로 적는다. */
 export const LEGAL_EFFECTIVE_DATE = "2026년 11월 20일";
 
 /** 문의 창구. */
@@ -14,10 +14,12 @@ export const LEGAL_CONTACT = {
 export function LegalPage({
   title,
   intro,
+  effectiveDate = LEGAL_EFFECTIVE_DATE,
   children,
 }: {
   title: string;
   intro: ReactNode;
+  effectiveDate?: string;
   children: ReactNode;
 }) {
   return (
@@ -33,7 +35,7 @@ export function LegalPage({
       <h1 className="text-2xl font-semibold tracking-tight text-ink">
         {title}
       </h1>
-      <p className="mt-2 text-xs text-ink/40">시행일 {LEGAL_EFFECTIVE_DATE}</p>
+      <p className="mt-2 text-xs text-ink/40">시행일 {effectiveDate}</p>
       <div className="mt-6 text-sm leading-relaxed text-ink/70">{intro}</div>
       <div className="mt-10 space-y-9">{children}</div>
     </main>

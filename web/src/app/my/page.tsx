@@ -137,8 +137,8 @@ function DelayHintToggle() {
 }
 
 /**
- * AI 티켓을 쓸 때 큰 티켓이 찢어지는 움직임(components/ticket-burst.tsx)을 보일지.
- * 끄면 남은 장수 숫자만 굴러 준다. 이 브라우저에만 남고, 누르는 즉시 반영된다.
+ * 티켓 효과 — AI 티켓을 쓸 때 큰 티켓이 찢어지고, 출석 · 오늘 할 일로 받을 때 가운데에서 붙어
+ * 날아오는 움직임(components/ticket-burst.tsx)을 보일지. 끄면 남은 장수 숫자만 굴러 준다. 이 브라우저에만 남고, 누르는 즉시 반영된다.
  */
 function TicketBurstToggle() {
   const [on, setOn] = useState(loadTicketBurst);
@@ -1191,8 +1191,8 @@ export default function MyPage() {
             <SiteSkinPicker />
           </Field>
           <Field
-            title="티켓 찢기 효과"
-            hint="AI 티켓을 쓸 때 큰 티켓이 찢어져요. 끄면 남은 장수만 바뀌어요"
+            title="티켓 효과"
+            hint="티켓을 쓸 때는 찢어지고, 받을 때는 가운데에서 날아와요. 끄면 남은 장수만 바뀌어요"
             inline
           >
             <TicketBurstToggle />

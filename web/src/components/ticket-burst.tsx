@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
  * 절취선에서 찢어진다.
  * 오른쪽 조각은 돌며 떨어지고, 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다.
  * 맥 앱(desktop/renderer/renderer.js ticketBurst · rollNumber)과 같은 모양 · 같은 시간이다.
- * 움직임 줄이기를 켰거나 마이페이지에서 티켓 찢기 효과를 껐으면 티켓은 띄우지 않고 숫자만
+ * 티켓을 받을 때(출석 · 오늘 할 일)는 거꾸로 두 조각이 붙어 숫자로 날아간다(gainTicket).
+ * 움직임 줄이기를 켰거나 마이페이지에서 티켓 효과를 껐으면 티켓은 띄우지 않고 숫자만
  * 바뀐다(globals.css).
  */
 
@@ -25,7 +26,7 @@ const RIGHT =
 
 const BURST_KEY = "nyaki.ticketBurst";
 
-/** 티켓 찢기 효과를 보일지 — 처음엔 켜짐. 기기마다 다른 화면 설정이라 이 브라우저에만 남는다. */
+/** 티켓 효과(쓸 때 찢기 · 받을 때 날아오기)를 보일지 — 처음엔 켜짐. 기기마다 다른 화면 설정이라 이 브라우저에만 남는다. */
 export function loadTicketBurst(): boolean {
   try {
     return window.localStorage.getItem(BURST_KEY) !== "off";
@@ -101,6 +102,72 @@ export function burstTicket(
   document.body.append(burst);
   landsAt = performance.now() + LAND_MS;
   window.setTimeout(() => burst.remove(), 1400);
+}
+
+/** 받은 티켓이 숫자에 닿기까지 — 두 조각이 붙고(0.32초) "+N"이 찍힌 뒤 날아간다. */
+const GAIN_LAND_MS = 1200;
+
+/**
+ * 티켓 받기 — 찢기를 거꾸로. area(없으면 브라우저 화면) 가운데로 두 조각이 양쪽에서 날아와
+ * 절취선에서 딸깍 붙고, 오른쪽 조각에 "+N"이 찍힌 뒤 통째로 target(남은 장수 숫자)으로 날아간다.
+ * 맥 앱(desktop/renderer/renderer.js ticketGain)과 같은 모양 · 같은 시간이다.
+ * landsIn은 숫자에 닿기까지의 시간(띄우지 않았으면 0), remove는 띄운 티켓을 바로 치운다.
+ */
+export function gainTicket(
+  area: HTMLElement | null,
+  target: HTMLElement | null,
+  amount: number,
+): { landsIn: number; remove: () => void } {
+  const none = { landsIn: 0, remove: () => {} };
+  if (amount <= 0 || reducedMotion() || !loadTicketBurst()) return none;
+  const root = document.documentElement;
+  const box = area
+    ? area.getBoundingClientRect()
+    : new DOMRect(0, 0, root.clientWidth, root.clientHeight);
+  if (!box.width || !box.height) return none;
+  const left = Math.min(
+    Math.max(box.left + box.width / 2 - WIDTH / 2, 6),
+    window.innerWidth - WIDTH - 6,
+  );
+  const top = Math.min(
+    Math.max(box.top + box.height / 2 - HEIGHT / 2, 6),
+    window.innerHeight - HEIGHT - 6,
+  );
+  const gain = document.createElement("div");
+  gain.className = "tk-burst tk-gain";
+  gain.setAttribute("aria-hidden", "true");
+  gain.style.left = `${left}px`;
+  gain.style.top = `${top}px`;
+  const to = target?.getBoundingClientRect();
+  if (to?.width) {
+    // 티켓 가운데에서 숫자의 가운데로
+    gain.style.setProperty(
+      "--fly-x",
+      `${Math.round(to.left + to.width / 2 - (left + WIDTH / 2))}px`,
+    );
+    gain.style.setProperty(
+      "--fly-y",
+      `${Math.round(to.top + to.height / 2 - (top + HEIGHT / 2))}px`,
+    );
+  }
+  const plus = `+${Math.round(amount)}`;
+  gain.innerHTML =
+    `<div class="tkb-body">` +
+    `<svg class="tkb-left" viewBox="0 0 100 52"><path d="${LEFT}" />` +
+    `<path class="tkb-cut" d="M70 10V42" /><text class="tkb-big" x="36" y="29">AI</text>` +
+    `<text class="tkb-small" x="36" y="40">TICKET</text></svg>` +
+    `<svg class="tkb-right" viewBox="0 0 100 52"><path d="${RIGHT}" />` +
+    `<text class="tkb-num tkg-plus${plus.length > 2 ? " long" : ""}" x="84.5" y="31.5">${plus}</text></svg>` +
+    `<span class="tkg-spark"></span></div>`;
+  document.body.append(gain);
+  const timer = window.setTimeout(() => gain.remove(), GAIN_LAND_MS + 300);
+  return {
+    landsIn: GAIN_LAND_MS,
+    remove: () => {
+      window.clearTimeout(timer);
+      gain.remove();
+    },
+  };
 }
 
 /**

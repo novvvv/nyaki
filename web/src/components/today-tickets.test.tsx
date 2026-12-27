@@ -10,6 +10,7 @@ import type { Quests, Wallet } from "@/lib/api-client";
  * 지키는 것: 출석 단추 글자가 상태(받기 전 · 가득 참 · 받은 뒤)를 따르고,
  * 할 일 세 가지가 서버 상태대로 보이며(복습할 카드가 없으면 단추 없이 안내),
  * 고양이를 누르면 쓰다듬기를 알린다. 무료 플랜에만 Pro 안내가 흐리게 붙는다.
+ * 받은 티켓은 받기 전 숫자에서 굴러 올라 새 숫자가 된다.
  */
 
 const WALLET: Wallet = {
@@ -175,5 +176,18 @@ describe("오늘의 티켓", () => {
       />,
     );
     expect(screen.queryByText("Pro는 출석 · 오늘 할 일마다 5장")).toBeNull();
+  });
+
+  it("받은 티켓은 받기 전 숫자에서 굴러 올라 새 숫자가 된다", async () => {
+    // 출석으로 5장 — 지갑은 이미 12장이지만, 날아온 티켓이 닿기 전까지는 7장으로 보인다.
+    render(
+      <TodayTickets
+        data={data({ tickets: { ...WALLET, left: 12 }, gain: { amount: 5, key: 1 } })}
+        skin="nyaki"
+      />,
+    );
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(await screen.findByText("12")).toBeInTheDocument();
+    expect(screen.getByText("티켓 5장을 받았어요")).toBeInTheDocument();
   });
 });

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LyingNyaki, useNyakiReaction } from "@/components/lying-nyaki";
+import { gainTicket, RollingNumber } from "@/components/ticket-burst";
 import type { Attendance, Quest, Quests, Wallet } from "@/lib/api-client";
 import { resetLabel } from "@/lib/study-day";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ export interface DailyTicketsData {
   quests: Quests;
   tickets: Wallet;
   checkingIn: boolean;
-  /** 방금 받은 티켓 — 한 번 날아오는 움직임을 보여 준다. key가 바뀔 때마다 다시 튼다. */
+  /** 방금 받은 티켓 — 화면 가운데에서 한 번 날아오는 움직임을 보여 준다. key가 바뀔 때마다 다시 튼다. */
   gain: { amount: number; key: number } | null;
   /** 출석했는데 티켓이 가득 차서 못 받았다 */
   fullOnCheckIn: boolean;
@@ -96,7 +97,11 @@ function TicketIcon({ className }: { className?: string }) {
   );
 }
 
-/** 남은 티켓 숫자. 받으면 위로 굴러 바뀌고 "+N"이 떠오른다(동작 줄이기면 숫자만). */
+/**
+ * 남은 티켓 숫자. 받으면 화면 가운데에서 큰 티켓이 붙어 날아오고(ticket-burst.tsx gainTicket),
+ * 닿을 때까지는 받기 전 숫자를 두었다가 닿으면 굴러 오른다. 티켓 효과를 껐거나 동작 줄이기면
+ * 숫자만 굴러 오른다.
+ */
 function Balance({
   tickets,
   gain,
@@ -106,30 +111,39 @@ function Balance({
   gain: DailyTicketsData["gain"];
   minimal: boolean;
 }) {
+  const numberRef = useRef<HTMLSpanElement>(null);
+  // 숫자에 닿은 받기의 key — 그전까지는 받기 전 숫자를 보인다.
+  const [landed, setLanded] = useState(0);
+  const pending = gain !== null && gain.key !== landed;
+  useEffect(() => {
+    if (!gain) return;
+    const flight = gainTicket(null, numberRef.current, gain.amount);
+    const timer = window.setTimeout(
+      () => setLanded(gain.key),
+      flight.landsIn || 150,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      flight.remove();
+    };
+  }, [gain]);
+  const shown =
+    pending && gain ? Math.max(tickets.left - gain.amount, 0) : tickets.left;
+
   return (
-    <p className={cn("relative flex items-center gap-1.5 text-ink/60", minimal ? "text-xs" : "text-sm")}>
+    <p className={cn("flex items-center gap-1.5 text-ink/60", minimal ? "text-xs" : "text-sm")}>
       <TicketIcon className="h-3.5 w-5 text-ink/50" />
       <span className="sr-only">남은 티켓</span>
       <span
-        key={gain?.key ?? 0}
-        className={cn(
-          "font-semibold tabular-nums text-ink",
-          gain && "ticket-gain-number",
-          minimal ? "text-[13px]" : "text-base",
-        )}
+        ref={numberRef}
+        className={cn("font-semibold tabular-nums text-ink", minimal ? "text-[13px]" : "text-base")}
       >
-        {tickets.left}
+        <RollingNumber value={shown} />
       </span>
       <span className="tabular-nums">/ {tickets.limit}</span>
-      {gain ? (
-        <span
-          key={`plus-${gain.key}`}
-          aria-live="polite"
-          className="ticket-gain-plus pointer-events-none absolute -top-5 right-0 rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-cream"
-        >
-          +{gain.amount}
-        </span>
-      ) : null}
+      <span className="sr-only" aria-live="polite">
+        {gain && !pending ? `티켓 ${gain.amount}장을 받았어요` : ""}
+      </span>
     </p>
   );
 }

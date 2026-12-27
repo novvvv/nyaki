@@ -81,7 +81,7 @@ const LINES = {
       skin === "nyaki" ? "흰 말풍선에 회색 채팅이에요." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨예요.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 둬요. 활용된 꼴(食べた)도 찾아요.",
-    burstHelp: "티켓을 쓸 때 큰 티켓이 찢어져요. 끄면 남은 장수만 바뀌어요.",
+    burstHelp: "티켓을 쓸 때는 찢어지고, 받을 때는 가운데에서 날아와요. 끄면 남은 장수만 바뀌어요.",
     loginHelp: "맥에 로그인하면 냐키가 저절로 켜져요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -185,7 +185,7 @@ const LINES = {
       skin === "nyaki" ? "흰 말풍선에 회색 채팅이다냥." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨다냥.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 두겠다냥. 활용된 꼴(食べた)도 찾는다냥.",
-    burstHelp: "티켓을 쓸 때 큰 티켓을 찢어 보이겠다냥. 끄면 남은 장수만 바뀐다냥.",
+    burstHelp: "티켓을 쓸 때는 찢고, 받을 때는 가운데에서 날려 보내겠다냥. 끄면 남은 장수만 바뀐다냥.",
     loginHelp: "맥에 로그인하면 냐키도 저절로 켜지겠다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -483,7 +483,7 @@ let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
 /** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기 · 자동 실행,
- *  AI 강조 · 티켓 찢기, 복습 알림 · 랜덤 섞기, 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
+ *  AI 강조 · 티켓 효과, 복습 알림 · 랜덤 섞기, 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -1063,7 +1063,8 @@ function ticketIcon(className = "ticket-icon") {
 // ── 티켓 쓰기 움직임 ─────────────────────────────────────────
 // 냐키 창(채팅 · 단어장에 추가 폼) 가운데에 큰 티켓이 톡 튀어나와 흔들리다가 절취선에서 찢어진다. 오른쪽 조각은 돌며 떨어지고,
 // 왼쪽은 남은 장수 숫자로 빨려 들어가고, 닿을 때 숫자가 굴러 하나 준다(웹 ticket-burst.tsx와 같다).
-// 움직임 줄이기를 켰거나 설정의 티켓 찢기 효과를 껐으면 티켓은 띄우지 않고 숫자만 바뀐다.
+// 받을 때(출석 · 오늘 할 일)는 거꾸로 두 조각이 붙어 숫자로 날아간다(ticketGain).
+// 움직임 줄이기를 켰거나 설정의 티켓 효과를 껐으면 티켓은 띄우지 않고 숫자만 바뀐다.
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 /** 큰 티켓의 왼쪽 조각이 숫자에 닿는 때(performance.now) — 그때 숫자를 굴린다. */
@@ -1106,6 +1107,48 @@ function ticketBurst(area, target) {
   document.body.append(burst);
   burstLandsAt = performance.now() + BURST_LAND_MS;
   setTimeout(() => burst.remove(), 1400);
+}
+
+/** 받은 티켓이 숫자에 닿기까지 — 두 조각이 붙고(0.32초) "+N"이 찍힌 뒤 날아간다. */
+const GAIN_LAND_MS = 1200;
+
+/**
+ * 티켓 받기 — 찢기를 거꾸로. area(기록 화면 · 채팅) 가운데로 두 조각이 양쪽에서 날아와 절취선에서 딸깍 붙고,
+ * 오른쪽 조각에 "+N"이 찍힌 뒤 통째로 남은 장수 숫자로 날아간다(웹 ticket-burst.tsx gainTicket과 같다).
+ * 숫자를 다시 그리기 전에 부른다 — 그 뒤의 rollNumber는 티켓이 닿을 때까지 기다렸다가 굴린다.
+ * 숫자는 다 그린 뒤에 자리를 재므로 findTarget으로 받는다.
+ */
+function ticketGain(area, findTarget, amount) {
+  if (reduceMotion.matches || !prefs.ticketBurst || !area || amount <= 0) return;
+  const box = area.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  burstLandsAt = performance.now() + GAIN_LAND_MS;
+  queueMicrotask(() => {
+    const left = Math.min(Math.max(box.left + box.width / 2 - BURST_W / 2, 6), window.innerWidth - BURST_W - 6);
+    const top = Math.min(Math.max(box.top + box.height / 2 - BURST_H / 2, 6), window.innerHeight - BURST_H - 6);
+    const gain = document.createElement("div");
+    gain.className = "tk-burst tk-gain";
+    gain.setAttribute("aria-hidden", "true");
+    gain.style.left = `${left}px`;
+    gain.style.top = `${top}px`;
+    const to = findTarget()?.getBoundingClientRect();
+    if (to?.width) {
+      // 티켓 가운데에서 숫자의 가운데로
+      gain.style.setProperty("--fly-x", `${Math.round(to.left + to.width / 2 - (left + BURST_W / 2))}px`);
+      gain.style.setProperty("--fly-y", `${Math.round(to.top + to.height / 2 - (top + BURST_H / 2))}px`);
+    }
+    const plus = `+${Math.round(amount)}`;
+    gain.innerHTML =
+      `<div class="tkb-body">` +
+      `<svg class="tkb-left" viewBox="0 0 100 52"><path d="${BURST_LEFT}" />` +
+      `<path class="tkb-cut" d="M70 10V42" /><text class="tkb-big" x="36" y="29">AI</text>` +
+      `<text class="tkb-small" x="36" y="40">TICKET</text></svg>` +
+      `<svg class="tkb-right" viewBox="0 0 100 52"><path d="${BURST_RIGHT}" />` +
+      `<text class="tkb-num tkg-plus${plus.length > 2 ? " long" : ""}" x="84.5" y="31.5">${plus}</text></svg>` +
+      `<span class="tkg-spark"></span></div>`;
+    document.body.append(gain);
+    setTimeout(() => gain.remove(), GAIN_LAND_MS + 300);
+  });
 }
 
 /**
@@ -1867,9 +1910,9 @@ function renderSettings() {
   );
   body.append(settingsGroup("복습", ...reviewParts));
 
-  // AI — 티켓을 쓸 때 찢어지는 움직임, AI로 채우기가 예문 속 단어를 칠할지 · 어떤 모양으로
+  // AI — 티켓 효과(쓸 때 찢기 · 받을 때 날아오기), AI로 채우기가 예문 속 단어를 칠할지 · 어떤 모양으로
   const aiParts = [
-    settingsToggle("티켓 찢기 효과", say.burstHelp, "ticketBurst"),
+    settingsToggle("티켓 효과", say.burstHelp, "ticketBurst"),
     settingsToggle("예문 속 단어 강조", say.emphasisHelp, "aiEmphasis"),
   ];
   if (prefs.aiEmphasis) aiParts.push(settingsEmphasisStyle());
@@ -3662,11 +3705,14 @@ async function loadStats(state) {
     state.animate = !state.data;
     statsCache = { data: result, at: Date.now() };
     Object.assign(state, { status: "ready", data: result, at: statsCache.at, stale: false });
-    // 다른 화면(웹 · 복습 · 단어 추가)에서 오늘 할 일을 다 해 받은 티켓 — 이번 실행에서 한 번만 "+N".
+    // 다른 화면(웹 · 복습 · 단어 추가)에서 오늘 할 일을 다 해 받은 티켓 — 이번 실행에서 한 번만,
+    // 받기 전 숫자에서 굴러 오르게 하고 큰 티켓이 가운데에서 붙어 날아온다.
     const day = dayKey(dayAt(0));
     if (result.today?.quests?.rewarded && rewardShownDay !== day) {
       rewardShownDay = day;
-      showGain(result.today.quests.reward);
+      const reward = result.today.quests.reward;
+      if (result.today.tickets) state.shownLeft = String(Math.max(result.today.tickets.left - reward, 0));
+      ticketGain(statsSheet, statsBalanceNumber, reward);
     }
   }
   renderStats();
@@ -3686,7 +3732,7 @@ function reviewFromStats() {
 
 /** 이번 실행에서 쓰다듬기를 보낸 냐키의 하루 — 같은 날 고양이를 또 눌러도 다시 보내지 않는다. */
 let pettedDay = null;
-/** 오늘 할 일 보상을 보여 준 냐키의 하루 — 기록 화면을 열 때 "+N"을 한 번만. */
+/** 오늘 할 일 보상을 보여 준 냐키의 하루 — 기록 화면을 열 때 받기 움직임을 한 번만. */
 let rewardShownDay = null;
 
 /** 서버가 준 다음 리셋 시각을 "오늘 오전 5시" · "내일 오전 5시"로. */
@@ -3713,10 +3759,9 @@ function applyWallet(tickets) {
   }
 }
 
-/** 방금 받은 티켓 — 기록 화면이 열려 있으면 남은 수 옆에 "+N"을 한 번 띄운다. */
-function showGain(amount) {
-  if (!stats || amount <= 0) return;
-  stats.gain = { amount, key: (stats.gain?.key ?? 0) + 1 };
+/** 기록 화면의 남은 티켓 숫자 — 받은 티켓이 날아갈 곳(ticketGain). */
+function statsBalanceNumber() {
+  return statsSheet.querySelector(".stats-balance .ticket-left");
 }
 
 async function checkInFromStats(state) {
@@ -3733,10 +3778,11 @@ async function checkInFromStats(state) {
     state.ticketsError = result.error;
   } else {
     state.ticketsError = "";
+    // 큰 티켓이 가운데에서 붙어 숫자로 날아간다 — 숫자를 다시 그리기 전에.
+    ticketGain(statsSheet, statsBalanceNumber, result.granted);
     today.attendance = { ...today.attendance, ...result.attendance };
     state.fullOnCheckIn = result.first && result.granted === 0;
     applyWallet(result.tickets);
-    showGain(result.granted);
   }
   renderStats();
 }
@@ -3754,13 +3800,15 @@ async function petNyaki({ fromStats = false } = {}) {
     pettedDay = null;
     return;
   }
-  if (stats?.data?.today) stats.data.today.quests = result.quests;
-  applyWallet(result.tickets);
   if (result.granted > 0) {
     rewardShownDay = day;
-    showGain(result.granted);
-    say(lines().questsReward(result.granted), { autoHide: true });
+    // 기록 화면이 열려 있으면 그 숫자로, 아니면 채팅 머리말 숫자로 날아간다 — 숫자를 다시 그리기 전에.
+    if (stats) ticketGain(statsSheet, statsBalanceNumber, result.granted);
+    else if (!chat.hidden) ticketGain(chat, () => chatPlan.querySelector(".ticket-left"), result.granted);
   }
+  if (stats?.data?.today) stats.data.today.quests = result.quests;
+  applyWallet(result.tickets);
+  if (result.granted > 0) say(lines().questsReward(result.granted), { autoHide: true });
   if (stats) renderStats();
 }
 
@@ -3793,7 +3841,7 @@ function statsTickets(state, say) {
   section.className = "stats-section stats-tickets";
   section.setAttribute("aria-label", "오늘의 티켓");
 
-  // 머리 — 이름과 남은 티켓(받으면 숫자가 굴러 오르고 "+N"이 떠오른다).
+  // 머리 — 이름과 남은 티켓(받으면 큰 티켓이 날아와 닿을 때 숫자가 굴러 오른다).
   const head = document.createElement("div");
   head.className = "stats-head";
   head.append(sheetText("오늘의 티켓", "stats-label"));
@@ -3810,10 +3858,6 @@ function statsTickets(state, say) {
     rollNumber(number, String(tickets.left));
     state.shownLeft = String(tickets.left);
     balance.append(ticketIcon("pick-ticket"), number, textSpan(`/ ${tickets.limit}`, "stats-balance-limit"));
-    if (state.gain && state.gain.key !== state.gainShown) {
-      state.gainShown = state.gain.key;
-      balance.append(textSpan(`+${state.gain.amount}`, "stats-gain"));
-    }
     head.append(balance);
   }
   section.append(head);

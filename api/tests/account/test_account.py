@@ -21,6 +21,8 @@ from app.ai.tickets import record
 from app.core.auth import CurrentUser, get_current_user, get_current_user_id, require_admin_id
 from app.core.database import Base, SessionLocal, engine
 from app.main import app
+from app.models import PushSubscriptionModel
+from app.push.reminders import endpoint_id
 
 
 def _client(user: str, **kwargs) -> TestClient:
@@ -101,6 +103,17 @@ def _fill(client: TestClient) -> None:
     # 냐키 AI 채팅 티켓 — 모델을 부르지 않고 쓴 기록만 남긴다
     with SessionLocal() as session:
         record(session, uid, datetime.now(timezone.utc), counted=True, input_tokens=10, output_tokens=5)
+    # 휴대폰 복습 알림 받을 기기 — 켜기 API는 VAPID 키가 있어야 해서 줄을 바로 넣는다
+    with SessionLocal() as session:
+        endpoint = f"https://fcm.googleapis.com/fcm/send/{uid}"
+        now = datetime.now(timezone.utc)
+        session.add(
+            PushSubscriptionModel(
+                id=endpoint_id(endpoint), user_id=uid, endpoint=endpoint, p256dh="p", auth="a",
+                next_at=now, created_at=now, updated_at=now,
+            )
+        )
+        session.commit()
 
 
 def _counts(user: str) -> dict[str, int]:

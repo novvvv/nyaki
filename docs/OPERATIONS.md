@@ -127,11 +127,27 @@ R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
 R2_BUCKET=nyaki-photos             # 넷 중 하나라도 비면 사진 기능이 모두에게 꺼진다
+VAPID_PUBLIC_KEY=                  # 휴대폰 복습 알림. 둘 중 하나라도 비면 알림이 꺼진다(아래)
+VAPID_PRIVATE_KEY=
 ```
 
 - `.env`는 rsync에서 빠지므로 서버에 처음 한 번 손으로 만든다.
 - 고친 뒤에는 컨테이너를 다시 띄워야 반영된다(다음 배포 또는 `docker compose … up -d`).
 - `CORS_ORIGINS` 기본값은 `http://localhost:3000`이다. 운영에서 빠뜨리면 웹이 조용히 막힌다.
+
+### 휴대폰 복습 알림 (웹 푸시)
+
+휴대폰 냐키(`nyaki.kr/app`) 설정의 '복습 알림'이 쓴다. 서버가 1분마다 차례가 된 기기를 찾아,
+복습할 카드가 있으면 알린다(`app/push/reminders.py`).
+
+- 키는 서버에서 한 번 만든다. 비밀 키가 화면에 찍히지 않게 .env로 바로 보낸다.
+  ```sh
+  cd /opt/nyaki/api
+  docker compose -f docker-compose.yml -f docker-compose.production.yml exec -T api python -m app.push.keys >> .env
+  ```
+  그다음 컨테이너를 다시 띄운다.
+- 키를 바꾸면 이미 켠 기기의 알림은 끊긴다. 휴대폰에서 다시 켜야 한다.
+- 아이폰은 홈 화면에 설치한 냐키에서만 알림을 받는다(iOS 16.4 이상).
 
 ### R2 (카드 사진)
 
@@ -218,6 +234,7 @@ cd web && npm test                # vitest. 타입 검사는 npx tsc --noEmit
 | 배포 후 컨테이너가 안 뜸 | Actions 로그의 기동 로그 80줄 — 보통 마이그레이션 실패 |
 | Actions SSH 실패 | 시크릿에 키 전체를 넣었는지, 서버 `authorized_keys`, 방화벽 22 |
 | 사진 기능이 안 보임 | `PREMIUM_UIDS` · `MAX_UIDS`에 uid가 있는지, `R2_*` 넷이 다 찼는지 |
+| 복습 알림을 켤 수 없음 | `VAPID_*` 둘이 다 찼는지(`GET /v1/push/key`가 `enabled: true`인지) |
 | 웹에 옛 API 주소가 박힘 | 배포한 기기의 `web/.env.local` — `NEXT_PUBLIC_*`는 빌드 때 들어간다 |
 
 ---

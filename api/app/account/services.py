@@ -25,6 +25,7 @@ from ..models import (
     FolderModel,
     GuestbookEntryModel,
     PackImportModel,
+    PushSubscriptionModel,
     QuestStateModel,
     ReviewLogModel,
     SyncChangeModel,
@@ -53,6 +54,7 @@ USER_TABLES = (
     DesktopLoginCodeModel,
     ChatEntryModel,
     AiUsageModel,
+    PushSubscriptionModel,
 )
 
 

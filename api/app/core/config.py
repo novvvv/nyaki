@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     r2_bucket: str = ""
     # 냐키 AI 채팅(Claude Haiku). 키가 비면 AI 기능이 꺼진다. 키는 운영 서버 .env에만 둔다.
     anthropic_api_key: str = ""
+    # 휴대폰 복습 알림(웹 푸시, app/push). 둘 중 하나라도 비면 알림이 꺼진다.
+    # 만들기: 서버 컨테이너에서 `python -m app.push.keys >> .env`(화면에 키를 찍지 않게). 비밀 키는 .env에만.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    # 푸시 서비스(애플 · 구글 · 모질라)가 보낸 곳을 알아보는 연락처 — mailto: 또는 https 주소.
+    vapid_subject: str = "https://nyaki.kr"
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -41,6 +47,10 @@ class Settings(BaseSettings):
     @property
     def ai_configured(self) -> bool:
         return bool(self.anthropic_api_key.strip())
+
+    @property
+    def push_configured(self) -> bool:
+        return bool(self.vapid_public_key.strip() and self.vapid_private_key.strip())
 
     @property
     def r2_configured(self) -> bool:

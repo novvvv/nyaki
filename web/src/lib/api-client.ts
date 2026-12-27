@@ -1474,3 +1474,88 @@ export async function addChatAdded(
   );
   return toChatEntry(value);
 }
+
+// ---------- 휴대폰 복습 알림(웹 푸시) — /v1/push ----------
+
+export interface PushSettings {
+  enabled: boolean;
+  everyMinutes: number;
+  quiet: boolean;
+  nextAt: string | null;
+}
+
+interface ApiPushSettings {
+  enabled: boolean;
+  every_minutes: number;
+  quiet: boolean;
+  next_at: string | null;
+}
+
+function toPushSettings(value: ApiPushSettings): PushSettings {
+  return {
+    enabled: value.enabled,
+    everyMinutes: value.every_minutes,
+    quiet: value.quiet,
+    nextAt: value.next_at,
+  };
+}
+
+/** 알림을 켤 수 있는 서버인지와 구독에 쓸 공개 키. */
+export async function getPushKey(
+  token: string,
+): Promise<{ enabled: boolean; publicKey: string }> {
+  const body = await request<{ enabled: boolean; public_key: string }>(
+    "/v1/push/key",
+    token,
+  );
+  return { enabled: body.enabled, publicKey: body.public_key };
+}
+
+/** 이 기기(endpoint)가 지금 내 계정으로 알림을 받는지. */
+export async function getPushSubscription(
+  token: string,
+  endpoint: string,
+): Promise<PushSettings> {
+  const body = await request<ApiPushSettings>(
+    `/v1/push/subscription?endpoint=${encodeURIComponent(endpoint)}`,
+    token,
+  );
+  return toPushSettings(body);
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  everyMinutes: number;
+  quiet: boolean;
+}
+
+/** 켜기 · 간격 바꾸기. 같은 기기면 같은 줄을 고친다. */
+export async function savePushSubscription(
+  token: string,
+  input: PushSubscriptionInput,
+): Promise<PushSettings> {
+  const body = await request<ApiPushSettings>("/v1/push/subscription", token, {
+    method: "PUT",
+    body: JSON.stringify({
+      endpoint: input.endpoint,
+      keys: input.keys,
+      every_minutes: input.everyMinutes,
+      quiet: input.quiet,
+      tz_offset: -new Date().getTimezoneOffset(),
+    }),
+  });
+  return toPushSettings(body);
+}
+
+/** 끄기. 없는 기기여도 조용히 끝난다. */
+export async function deletePushSubscription(
+  token: string,
+  endpoint: string,
+): Promise<void> {
+  await request<void>(
+    `/v1/push/subscription?endpoint=${encodeURIComponent(endpoint)}`,
+    token,
+    { method: "DELETE" },
+  );
+}

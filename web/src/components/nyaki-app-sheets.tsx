@@ -4,6 +4,21 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import {
+  deletePushSubscription,
+  getPushKey,
+  getPushSubscription,
+  savePushSubscription,
+} from "@/lib/api-client";
+import {
+  currentSubscription,
+  everyLabel,
+  PushDenied,
+  pushBlocked,
+  pushSupport,
+  subscribePush,
+  subscriptionParts,
+} from "@/lib/push";
 import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
 
@@ -103,11 +118,265 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** 켜기 · 끄기 스위치 — 맥 설정의 스위치처럼. */
+function Switch({
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className="nyk-switch"
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <span aria-hidden />
+    </button>
+  );
+}
+
+const DEFAULT_EVERY = 180;
+const MIN_EVERY = 5;
+const MAX_EVERY = 1440;
+
+const REMIND = {
+  help: "복습할 단어가 있으면 정한 간격마다 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
+  everyHelp: "분 단위로 적어 달라냥(5분~1440분).",
+  quietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
+  install:
+    "아이폰은 홈 화면에 설치한 냐키에서만 알림을 받을 수 있다냥. 사파리 공유 → 홈 화면에 추가로 설치하고 거기서 켜 달라냥.",
+  unsupported: "이 브라우저는 알림을 받을 수 없다냥.",
+  notReady: "아직 알림을 보낼 준비가 안 됐다냥. 조금만 기다려 달라냥.",
+  loadFailed: "알림 설정을 못 불러왔다냥. 조금 있다가 다시 열어 달라냥.",
+  denied:
+    "알림이 막혀 있다냥. 휴대폰 설정에서 냐키(또는 브라우저) 알림을 허용해 달라냥.",
+  failed: "알림 설정을 못 바꿨다냥. 조금 있다가 다시 해 달라냥.",
+  range: "5분에서 1440분 사이로 적어 달라냥.",
+} as const;
+
+type ReminderView =
+  | { state: "loading" | "install" | "unsupported" | "notReady" | "loadFailed" }
+  | { state: "ready"; publicKey: string };
+
+function firstView(): ReminderView {
+  const support = pushSupport();
+  return support === "ok" ? { state: "loading" } : { state: support };
+}
+
+/** 이 기기의 알림을 서버와 브라우저 둘 다에서 끈다. */
+async function forgetDevice(getToken: () => Promise<string | null>) {
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+  const token = await getToken();
+  if (token) await deletePushSubscription(token, subscription.endpoint);
+  await subscription.unsubscribe();
+}
+
+/**
+ * 복습 알림(웹 푸시) — 맥 냐키 설정의 '복습 알림'과 같은 세 칸(켜기 · 간격 · 밤에는 쉬기).
+ * 알림은 서버가 보낸다(api/app/push) — 냐키를 닫아 둬도 온다. 이 기기에만 해당한다.
+ */
+function ReviewReminder() {
+  const { getToken } = useAuth();
+  const [view, setView] = useState<ReminderView>(firstView);
+  const [enabled, setEnabled] = useState(false);
+  const [every, setEvery] = useState(DEFAULT_EVERY);
+  const [draft, setDraft] = useState(String(DEFAULT_EVERY));
+  const [quiet, setQuiet] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pushSupport() !== "ok") return;
+    let alive = true;
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) throw new Error("로그인이 필요해요.");
+        const key = await getPushKey(token);
+        if (!key.enabled) {
+          if (alive) setView({ state: "notReady" });
+          return;
+        }
+        const existing = await currentSubscription();
+        const settings = existing
+          ? await getPushSubscription(token, existing.endpoint)
+          : null;
+        if (!alive) return;
+        if (settings?.enabled) {
+          setEnabled(true);
+          setEvery(settings.everyMinutes);
+          setDraft(String(settings.everyMinutes));
+          setQuiet(settings.quiet);
+        }
+        setView({ state: "ready", publicKey: key.publicKey });
+      } catch {
+        if (alive) setView({ state: "loadFailed" });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [getToken]);
+
+  async function save(
+    next: { every: number; quiet: boolean },
+    subscription: PushSubscription | null,
+  ) {
+    const token = await getToken();
+    if (!subscription || !token) throw new Error("알림을 다시 켜 주세요.");
+    const saved = await savePushSubscription(token, {
+      ...subscriptionParts(subscription),
+      everyMinutes: next.every,
+      quiet: next.quiet,
+    });
+    setEnabled(saved.enabled);
+    setEvery(saved.everyMinutes);
+    setDraft(String(saved.everyMinutes));
+    setQuiet(saved.quiet);
+  }
+
+  async function turnOn(publicKey: string) {
+    setBusy(true);
+    setNote(null);
+    try {
+      // 허락 창은 누른 그 순간에 — 이것부터 부른다
+      const subscription = await subscribePush(publicKey);
+      await save({ every, quiet }, subscription);
+    } catch (error) {
+      setNote(error instanceof PushDenied ? REMIND.denied : REMIND.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function turnOff() {
+    setBusy(true);
+    setNote(null);
+    try {
+      await forgetDevice(getToken);
+      setEnabled(false);
+    } catch {
+      setNote(REMIND.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function change(next: { every: number; quiet: boolean }) {
+    setNote(null);
+    setEvery(next.every);
+    setQuiet(next.quiet);
+    if (!enabled) return;
+    setBusy(true);
+    try {
+      await save(next, await currentSubscription());
+    } catch {
+      setNote(REMIND.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function commitDraft() {
+    const value = Math.round(Number(draft));
+    if (
+      !draft.trim() ||
+      !Number.isFinite(value) ||
+      value < MIN_EVERY ||
+      value > MAX_EVERY
+    ) {
+      setDraft(String(every));
+      setNote(REMIND.range);
+      return;
+    }
+    setDraft(String(value));
+    if (value !== every) void change({ every: value, quiet });
+  }
+
+  if (view.state !== "ready") {
+    const text = view.state === "loading" ? "불러오는 중…" : REMIND[view.state];
+    return <p className="nyk-setting-help">{text}</p>;
+  }
+
+  const blocked = !enabled && pushBlocked();
+  return (
+    <>
+      <div className="nyk-setting">
+        <span className="nyk-setting-label">복습 알림</span>
+        <Switch
+          label="복습 알림"
+          checked={enabled}
+          disabled={busy}
+          onChange={(on) => void (on ? turnOn(view.publicKey) : turnOff())}
+        />
+      </div>
+      <p className={blocked ? "nyk-setting-help warn" : "nyk-setting-help"}>
+        {blocked ? REMIND.denied : REMIND.help}
+      </p>
+      {enabled ? (
+        <>
+          <div className="nyk-setting">
+            <label className="nyk-setting-label" htmlFor="nyk-remind-every">
+              알림 간격
+            </label>
+            <span className="nyk-number">
+              <input
+                id="nyk-remind-every"
+                type="number"
+                inputMode="numeric"
+                min={MIN_EVERY}
+                max={MAX_EVERY}
+                value={draft}
+                disabled={busy}
+                onChange={(event) => setDraft(event.target.value)}
+                onBlur={commitDraft}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+              />
+              분
+            </span>
+          </div>
+          <p className="nyk-setting-help">
+            {REMIND.everyHelp} 지금은 {everyLabel(every)}마다다냥.
+          </p>
+          <div className="nyk-setting">
+            <span className="nyk-setting-label">밤에는 쉬기</span>
+            <Switch
+              label="밤에는 쉬기"
+              checked={quiet}
+              disabled={busy}
+              onChange={(on) => void change({ every, quiet: on })}
+            />
+          </div>
+          <p className="nyk-setting-help">{REMIND.quietHelp}</p>
+        </>
+      ) : null}
+      {note ? <p className="nyk-setting-help warn">{note}</p> : null}
+    </>
+  );
+}
+
+/** 로그아웃 전에 이 기기 알림을 끈다 — 기다리는 건 3초까지. */
+const FORGET_MS = 3000;
+
 /** 기록 모두 지우기는 한 번 더 눌러야 — 3초 안에. */
 const ARM_MS = 3000;
 
 /**
- * 설정 시트 — 화면(스킨 · 밝기, 이 기기에만 남는다), 기록(맥과 같이 보는 채팅 기록 지우기),
+ * 설정 시트 — 화면(스킨 · 밝기, 이 기기에만 남는다), 복습 알림(웹 푸시, 이 기기),
+ * 기록(맥과 같이 보는 채팅 기록 지우기),
  * 계정(로그아웃), 그 밖의 설정은 마이페이지로. 말투는 냐키 냥체.
  */
 export function SettingsSheet({
@@ -118,7 +387,7 @@ export function SettingsSheet({
   /** 기록을 모두 지운다 — 됐으면 true */
   onClear: () => Promise<boolean>;
 }) {
-  const { user, signOutUser } = useAuth();
+  const { user, signOutUser, getToken } = useAuth();
   const skin = useSiteSkin();
   // 처음 값으로 읽는다 — 이펙트에서 읽으면 시스템이 한 프레임 보인다(마이페이지와 같다).
   const [theme, setTheme] = useState<Theme>(loadTheme);
@@ -132,6 +401,15 @@ export function SettingsSheet({
     const timer = setTimeout(() => setArmedAt(0), ARM_MS);
     return () => clearTimeout(timer);
   }, [armedAt]);
+
+  async function logout() {
+    // 로그아웃한 기기에 그 계정의 복습 알림이 계속 오지 않게
+    await Promise.race([
+      forgetDevice(getToken).catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, FORGET_MS)),
+    ]);
+    await signOutUser();
+  }
 
   async function clear() {
     if (!armed) {
@@ -178,6 +456,10 @@ export function SettingsSheet({
           </p>
         </Group>
 
+        <Group title="복습 알림">
+          <ReviewReminder />
+        </Group>
+
         <Group title="기록">
           <p className={armed ? "nyk-setting-help warn" : "nyk-setting-help"}>
             {armed
@@ -206,7 +488,7 @@ export function SettingsSheet({
           <button
             type="button"
             className="nyk-setting-button"
-            onClick={() => void signOutUser()}
+            onClick={() => void logout()}
           >
             로그아웃
           </button>

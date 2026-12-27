@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,8 @@ from .core.auth import initialize_firebase
 from .core.config import get_settings
 from .gamification.routes import attendance_router
 from .gamification.routes import router as gamification_router
+from .push.reminders import reminder_loop
+from .push.routes import router as push_router
 from .vocab.photo_routes import router as photo_router
 from .vocab.routes import router
 
@@ -19,7 +22,13 @@ from .vocab.routes import router
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_firebase()
+    # 휴대폰 복습 알림 — VAPID 키가 .env에 있을 때만 1분마다 돈다(app/push/reminders.py)
+    reminders = asyncio.create_task(reminder_loop()) if get_settings().push_configured else None
     yield
+    if reminders is not None:
+        reminders.cancel()
+        with suppress(asyncio.CancelledError):
+            await reminders
 
 
 settings = get_settings()
@@ -44,6 +53,7 @@ app.include_router(account_router)
 app.include_router(desktop_login_router)
 app.include_router(chat_router)
 app.include_router(ai_router)
+app.include_router(push_router)
 
 
 @app.get("/health", tags=["health"])

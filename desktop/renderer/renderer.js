@@ -1830,8 +1830,11 @@ function renderSettings() {
     settingsGroup("기록", sheetText(armed ? say.clearArmed : say.historyHere, `settings-text${armed ? " warn" : ""}`), clearRow),
   );
 
+  // 토글 · 고르기로 다시 그려도 보던 자리 그대로 — 새 본문으로 바꾸면 스크롤이 맨 위로 간다.
+  const scrollTop = settingsSheet.querySelector(".sheet-body")?.scrollTop ?? 0;
   settingsSheet.replaceChildren(head, body);
   settingsSheet.hidden = false;
+  body.scrollTop = scrollTop;
 }
 
 async function clearAllHistory(state) {

@@ -214,3 +214,37 @@ describe("복습 알림", () => {
     expect(subscription.unsubscribe).toHaveBeenCalled();
   });
 });
+
+describe("복습 — 한 번에 볼 카드", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("원하는 수를 적으면 남기고, 1~100을 넘으면 끝으로 맞춘다", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const size = screen.getByRole("spinbutton", { name: "한 번에 볼 카드" });
+    expect(size).toHaveValue(10);
+
+    await user.clear(size);
+    await user.type(size, "37{Enter}");
+    expect(size).toHaveValue(37);
+    expect(
+      JSON.parse(window.localStorage.getItem("nyaki.app.review") ?? "{}").size,
+    ).toBe(37);
+
+    await user.clear(size);
+    await user.type(size, "500");
+    await user.tab();
+    expect(size).toHaveValue(100);
+  });
+
+  it("비우고 나가면 원래 수로 돌아간다", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const size = screen.getByRole("spinbutton", { name: "한 번에 볼 카드" });
+    await user.clear(size);
+    await user.tab();
+    expect(size).toHaveValue(10);
+  });
+});

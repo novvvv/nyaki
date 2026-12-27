@@ -112,6 +112,7 @@ def _attendance_info(session: Session, user_id: str) -> AttendanceInfo:
         checked_in_today=status.checked_in_today,
         streak=status.streak,
         next_reset_at=status.next_reset_at,
+        week=list(status.week),
         reward=wallet.PLAN_TICKETS[wallet.peek(session, user_id, _utc_now()).plan].attendance,
     )
 
@@ -190,6 +191,8 @@ class AttendanceStatus:
     checked_in_today: bool
     streak: int
     next_reset_at: datetime
+    # 이번 주(월요일 ~ 오늘, 냐키의 하루) 출석한 날 — 기록 화면의 '출석' 점 일곱 개
+    week: tuple[date, ...] = ()
 
 
 def attendance_status(session: Session, user_id: str) -> AttendanceStatus:
@@ -218,10 +221,12 @@ def attendance_status(session: Session, user_id: str) -> AttendanceStatus:
         streak += 1
         cursor -= timedelta(days=1)
 
+    monday = today - timedelta(days=today.weekday())
     return AttendanceStatus(
         checked_in_today=checked_in_today,
         streak=streak,
         next_reset_at=next_reset_at(),
+        week=tuple(sorted(day for day in dates if monday <= day <= today)),
     )
 
 

@@ -110,6 +110,21 @@ export function dayLabel(iso: string): string {
   return dayFormat.format(new Date(iso));
 }
 
+const timeFormat = new Intl.DateTimeFormat("ko", {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** 대화 맨 위 시각 — "오늘 오전 3:32", 오늘이 아니면 "12월 20일 (토) 오후 3:12"(맥 냐키와 같다). */
+export function introLabel(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  const day =
+    date.toDateString() === now.toDateString()
+      ? "오늘"
+      : dayFormat.format(date);
+  return `${day} ${timeFormat.format(date)}`;
+}
+
 /** 복사할 때 — 서식 기호를 뺀 글(굵게 기호 · 제목 # 없이, 목록은 · 점). 맥 plainAnswer와 같다. */
 export function plainAnswer(text: string): string {
   return text

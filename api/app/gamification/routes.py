@@ -111,5 +111,6 @@ def post_check_in(
         date=result.date,
         streak=status.streak,
         next_reset_at=status.next_reset_at,
+        week=list(status.week),
         tickets=result.tickets,
     )

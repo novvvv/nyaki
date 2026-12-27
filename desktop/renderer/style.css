@@ -924,27 +924,36 @@ body.chat-wide .chat {
   list-style: none;
 }
 
-/* 맨 위 큰 그림 — 냐키가 먼저 인사하는 자리(채팅과 함께 위로 올라간다) */
-.hero {
+/* 맨 위 — 동그란 큰 냐키 얼굴과 첫 대화 시각(웹 채팅처럼, 채팅과 함께 위로 올라간다) */
+.intro {
   display: flex;
-  padding: 10px 0 0 4px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0 6px;
 }
 
-.hero img {
+.intro-face {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #9aa6c0 24%, var(--paper));
+  box-shadow: 0 0 0 4px var(--paper);
+  overflow: hidden;
+}
+
+.intro-face .cat-face {
   display: block;
+  width: 100%;
+  height: 100%;
+  transform: translateY(6px) scale(1.08);
 }
 
-.hero-cat img {
-  height: 86px;
-}
-
-.hero-nyaki img {
-  width: 84px;
-  height: 104px;
-  object-fit: cover;
-  object-position: 50% 0;
-  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
-  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+.intro-time {
+  margin: 0;
+  color: color-mix(in srgb, var(--ink) 42%, transparent);
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .row {
@@ -1272,7 +1281,7 @@ body.chat-wide .chat {
 }
 
 .settings-sheet .sheet-body {
-  gap: 16px;
+  gap: 18px;
   padding: 6px 14px 14px;
 }
 
@@ -1283,17 +1292,18 @@ body.chat-wide .chat {
 }
 
 .settings-label {
-  margin: 0 0 0 6px;
+  margin: 0 0 0 4px;
   color: color-mix(in srgb, var(--ink) 50%, transparent);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
+/* 휴대폰 냐키 설정과 같은 흰 카드 — 줄 사이 선 없이 간격으로만 나눈다 */
 .settings-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 14px;
   border-radius: 16px;
   background: var(--paper);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
@@ -1321,16 +1331,42 @@ body.chat-wide .chat {
   margin-top: 2px;
 }
 
-/* 켜고 끄는 줄 — 이름 왼쪽, 스위치 오른쪽, 설명은 그 아래. 줄 사이는 가는 선. */
+/* 켜고 끄는 줄 — 이름 왼쪽, 스위치 오른쪽, 설명은 그 아래 */
 .settings-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.settings-item + .settings-item {
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--edge) 6%, transparent);
+/* 더 보기 — 웹 화면으로 가는 줄(브라우저로 연다), 휴대폰 설정처럼 줄 사이만 가는 선 */
+.settings-links {
+  display: flex;
+  flex-direction: column;
+  margin: -4px 0;
+}
+
+.settings-links button {
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-links button + button {
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.settings-links button::after {
+  content: " →";
+  color: var(--ink-soft);
+}
+
+.settings-links button:hover {
+  color: var(--ink-soft);
 }
 
 .settings-toggle {
@@ -2716,15 +2752,63 @@ body.chat-wide .composer-books span {
   outline-offset: 2px;
 }
 
-/* 뒤집을 때 — 살짝 접혔다 펴진다 */
-.review-card.turned {
-  animation: review-turn 220ms ease-out;
+/* 뒤집기 — 세로축으로 반 바퀴. 지금 면이 옆으로 돌아 얇아지면(flip-out) 다른 면이 반대쪽에서 돌아
+   나온다(flip-in). 가운데서 살짝 들리며 그림자가 짙어지고, 앞면으로 돌아갈 때(to-front)는 반대로 돈다.
+   길이는 renderer.js의 FLIP_OUT_MS · FLIP_IN_MS와 같다(휴대폰 냐키와 같은 움직임). */
+.review-card.flip-out,
+.review-card.flip-in {
+  pointer-events: none;
 }
 
-@keyframes review-turn {
+.review-card.flip-out {
+  animation: review-flip-out 160ms cubic-bezier(0.5, 0, 0.9, 0.4) forwards;
+}
+
+.review-card.flip-in {
+  animation: review-flip-in 200ms cubic-bezier(0.1, 0.6, 0.4, 1) both;
+}
+
+.review-card.flip-out.to-front {
+  animation-name: review-flip-out-back;
+}
+
+.review-card.flip-in.to-front {
+  animation-name: review-flip-in-back;
+}
+
+@keyframes review-flip-out {
+  to {
+    transform: perspective(900px) rotateY(90deg) scale(1.04);
+    box-shadow:
+      0 18px 28px -14px rgb(0 0 0 / 0.32),
+      0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+  }
+}
+
+@keyframes review-flip-out-back {
+  to {
+    transform: perspective(900px) rotateY(-90deg) scale(1.04);
+    box-shadow:
+      0 18px 28px -14px rgb(0 0 0 / 0.32),
+      0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+  }
+}
+
+@keyframes review-flip-in {
   from {
-    transform: perspective(600px) rotateY(-14deg) scale(0.98);
-    opacity: 0.6;
+    transform: perspective(900px) rotateY(-90deg) scale(1.04);
+    box-shadow:
+      0 18px 28px -14px rgb(0 0 0 / 0.32),
+      0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+  }
+}
+
+@keyframes review-flip-in-back {
+  from {
+    transform: perspective(900px) rotateY(90deg) scale(1.04);
+    box-shadow:
+      0 18px 28px -14px rgb(0 0 0 / 0.32),
+      0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
   }
 }
 
@@ -3220,7 +3304,7 @@ body.chat-wide .composer-books span {
   line-height: 1.5;
 }
 
-/* 이번 주 · 그래프 카드 */
+/* 오늘의 티켓 · 출석 · Todo · 그래프 카드 */
 .stats-section {
   display: flex;
   flex-shrink: 0;
@@ -3249,7 +3333,7 @@ body.chat-wide .composer-books span {
   font-weight: 600;
 }
 
-/* 월~일 점 일곱 개 — 복습한 날은 채우고, 오늘은 고리, 아직 안 온 날은 옅게 */
+/* 출석 — 월~일 점 일곱 개. 출석한 날은 채우고, 오늘은 고리, 아직 안 온 날은 옅게 */
 .stats-week {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -3290,7 +3374,7 @@ body.chat-wide .composer-books span {
   opacity: 0.45;
 }
 
-/* 오늘의 티켓 — 기록 화면 맨 위. 출석 · 오늘 할 일 세 가지 · 남은 AI 티켓 */
+/* 오늘의 티켓 — 기록 화면 맨 위. 남은 AI 티켓과 받는 법. 그 아래 출석 · Todo 묶음 */
 .stats-balance {
   position: relative;
   display: inline-flex;
@@ -4349,7 +4433,8 @@ body.chat-wide .review-photo {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .review-card.turned,
+  .review-card.flip-out,
+  .review-card.flip-in,
   .review-answer {
     animation: none;
   }
@@ -4527,6 +4612,7 @@ body.chat-wide .review-photo {
 }
 
 .books-title {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -4546,7 +4632,21 @@ body.chat-wide .review-photo {
   border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
-.book-list button {
+/* ⋯ 메뉴 · 고치기 칸 · 펼친 폴더는 바로 위 줄에 붙는다 — 선 없이 */
+.book-list li.book-extra {
+  border-top: 0;
+}
+
+/* 단어장 · 폴더 한 줄 — 누르는 곳(이름 · 숫자)과 오른쪽 ⋯ */
+.book-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.book-open {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   row-gap: 3px;
@@ -4561,7 +4661,7 @@ body.chat-wide .review-photo {
   cursor: pointer;
 }
 
-.book-list button:hover .book-title {
+.book-open:hover .book-title {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -4719,10 +4819,219 @@ body.chat-wide .review-photo {
   text-underline-offset: 3px;
 }
 
+.book-more {
+  display: grid;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.book-more:hover,
+.book-more[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+
+.book-more svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+/* 폴더 — 꺾쇠가 펼치면 아래로 돈다. 이름 옆은 안의 단어장 수. */
+.book-folder-open {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+}
+
+.book-chevron {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  color: var(--ink-soft);
+  transition: transform 180ms ease;
+}
+
+.book-chevron svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.book-folder.open .book-chevron {
+  transform: rotate(90deg);
+}
+
+/* 펼친 폴더 안 — 한 칸 들여 쓴 단어장 줄. 방금 펼쳤으면 아래로 미끄러져 나온다. */
+.book-sublist {
+  margin: 0 0 6px 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.book-sublist li + li {
+  border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+.book-sublist .book-title {
+  font-size: 13.5px;
+}
+
+.book-nest.slide .book-sublist {
+  animation: book-slide 220ms ease-out;
+  transform-origin: top;
+}
+
+@keyframes book-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scaleY(0.96);
+  }
+}
+
+.book-nest-empty {
+  padding: 8px 0 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+/* ⋯ 메뉴 — 줄 아래 작은 알약 셋(이름 바꾸기 · 폴더 옮기기 · 지우기) */
+.book-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 10px;
+}
+
+.book-menu button,
+.book-panel-actions button {
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 100%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-cute);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.book-menu button:hover,
+.book-panel-actions button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.book-menu button.danger {
+  color: #e5484d;
+}
+
+/* 만들기 · 고치기 칸 — 이름 칸, 폴더 고르기, 묻는 말, 취소 · 확인 */
+.book-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+  animation: book-slide 180ms ease-out;
+}
+
+.book-list .book-panel {
+  margin: 0 0 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: none;
+}
+
+.book-kinds,
+.book-folders {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  border-radius: 14px;
+}
+
+.book-folders button {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.book-name {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chat-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 10%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.book-name:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.book-panel-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.book-panel-note.warn {
+  color: #e5484d;
+}
+
+.book-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.book-panel-actions button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.book-panel-actions button.danger {
+  border-color: #e5484d;
+  background: #e5484d;
+  color: #fff;
+}
+
+.book-panel-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .books-sheet,
-  .review-picker {
+  .review-picker,
+  .book-panel,
+  .book-nest.slide .book-sublist {
     animation: none;
+  }
+
+  .book-chevron {
+    transition: none;
   }
 }
 

@@ -3,9 +3,9 @@
 import { useId } from "react";
 
 /**
- * 휴대폰 냐키(nyaki.kr/app)의 하얀 고양이 그림 — 맥 냐키(desktop/renderer/index.html의 #cat,
- * renderer.js catFaceSvg)와 같은 선 · 같은 색이다. 움직임 · 표정은 app/app/nyaki-app.css가
- * data-mood로 고른다.
+ * 휴대폰 냐키(nyaki.kr/app)의 하얀 고양이 그림 — 맥 냐키(desktop/renderer/index.html의 #cat)와
+ * 같은 선 · 같은 색이다. 움직임 · 표정은 app/app/nyaki-app.css가 data-mood로 고른다.
+ * 채팅의 동그란 얼굴은 웹 채팅과 같은 그림을 자른 NyakiFace(nyaki-face.tsx)다.
  */
 
 /** 표정 — 기다림 · 묻는 중(꼬리 빨리, 고개 까딱) · 기쁨(두 번 깡총) · 안 됨(귀를 눕힘) */
@@ -98,91 +98,5 @@ export function SittingCat({
         </g>
       </svg>
     </button>
-  );
-}
-
-/** 채팅 얼굴 — 엎드린 냐키의 머리(귀 · 눈 · 볼 · 입)를 동그라미에 맞게(맥 catFaceSvg). */
-export function CatFace() {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const edge = `cf-edge-${id}`;
-  const shade = `cf-shade-${id}`;
-  const paint = {
-    fill: `url(#${shade})`,
-    stroke: `url(#${shade})`,
-    strokeWidth: 2,
-    strokeLinejoin: "round" as const,
-  };
-  return (
-    <svg
-      className="nyk-face-svg"
-      viewBox="4 9 70 70"
-      aria-hidden
-      focusable="false"
-    >
-      <defs>
-        <filter id={edge} x="-10%" y="-10%" width="120%" height="125%">
-          <feMorphology
-            in="SourceAlpha"
-            operator="dilate"
-            radius="0.9"
-            result="grown"
-          />
-          <feFlood floodColor="#aeb4c2" />
-          <feComposite in2="grown" operator="in" />
-          <feMerge>
-            <feMergeNode />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-        <linearGradient
-          id={shade}
-          gradientUnits="userSpaceOnUse"
-          x1="0"
-          y1="14"
-          x2="0"
-          y2="74"
-        >
-          <stop offset="0" stopColor="#fdfeff" />
-          <stop offset="0.8" stopColor="#f9fafd" />
-          <stop offset="1" stopColor="#e9edf4" />
-        </linearGradient>
-      </defs>
-      <g filter={`url(#${edge})`}>
-        <path {...paint} d="M19 35 L22.9 20.1 Q24 16 27.3 18.6 L40 29 Z" />
-        <path {...paint} d="M44 29.5 L54.4 16.8 Q57 13.5 58 17.6 L63 38.5 Z" />
-        <path
-          {...paint}
-          d="M10 51 C10 36 22 26.5 38 26.5 C55 26.5 68 36 68 50 C68 64 56 72.5 38 72.5 C20 72.5 10 65 10 51 Z"
-        />
-      </g>
-      <ellipse
-        cx="13.6"
-        cy="57.6"
-        rx="3.1"
-        ry="1.8"
-        fill="#f4a3b8"
-        opacity="0.8"
-      />
-      <ellipse
-        cx="36.4"
-        cy="58.6"
-        rx="3.1"
-        ry="1.8"
-        fill="#f4a3b8"
-        opacity="0.8"
-      />
-      <ellipse cx="18.3" cy="52" rx="2.3" ry="2.6" fill="#2b2d3a" />
-      <ellipse cx="30.8" cy="53" rx="2.3" ry="2.6" fill="#2b2d3a" />
-      <circle cx="19.1" cy="51" r="0.85" fill="#fff" />
-      <circle cx="31.6" cy="52" r="0.85" fill="#fff" />
-      <path
-        fill="none"
-        stroke="#2b2d3a"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M21.1 57 Q22.8 59.4 24.5 57 Q26.2 59.4 27.9 57"
-      />
-    </svg>
   );
 }

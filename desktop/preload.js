@@ -50,8 +50,10 @@ contextBridge.exposeInMainWorld("nyaki", {
   reviewCards: (limit, exclude) => ipcRenderer.invoke("nyaki:review-cards", limit, exclude),
   reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
   reviewFinished: () => ipcRenderer.send("nyaki:review-finished"),
-  /** 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, itemCount, masteryRate, due }] } · { error } */
+  /** 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, folderId, createdAt, itemCount, masteryRate, due }], folders: [{ id, title, createdAt }] } · { error } */
   books: () => ipcRenderer.invoke("nyaki:books"),
+  /** 단어장 · 폴더 만들기 · 이름 바꾸기 · 옮기기 · 지우기 — { action, id?, title?, folderId?, createdAt? } → { ok, id } · { error } */
+  editLibrary: (change) => ipcRenderer.invoke("nyaki:edit-library", change),
   /** 단어장 하나의 단어 — { words: [{ id, term, pronunciation, meaning }] } · { error } */
   bookWords: (bookId) => ipcRenderer.invoke("nyaki:book-words", bookId),
   /** 오늘 할 일 보상 효과를 이 맥이 보여 줘도 되나(계정에 한 번만) — { show, amount, tickets } · { error } */

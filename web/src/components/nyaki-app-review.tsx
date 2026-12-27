@@ -77,13 +77,27 @@ const CAT_STREAK = 3;
 
 type Status = "loading" | "ready" | "done" | "empty" | "error" | "login";
 
+/** 뒤집는 방향 — 앞면에서 뒷면으로(to-back), 뒷면에서 앞면으로(to-front, 반대로 돈다) */
+type FlipSide = "to-back" | "to-front";
+
+// 카드 뒤집기 — 세로축으로 반 바퀴. 지금 면이 돌아 얇아지는 데(나가기) · 새 면이 돌아 나오는 데(들어오기).
+// nyaki-app.css의 nyk-review-flip-* 길이와 같다(맥 냐키와 같은 움직임).
+const FLIP_OUT_MS = 160;
+const FLIP_IN_MS = 200;
+
+const reducedMotion = () =>
+  typeof window !== "undefined" &&
+  Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
 interface Session {
   status: Status;
   cards: DueCard[];
   index: number;
   flipped: boolean;
-  /** 방금 뒤집었나 — 한 번만 움직인다 */
-  turned: boolean;
+  /** 뒤집는 중 — 지금 면이 옆으로 돌아 얇아지는 중(앞 → 뒤면 to-back, 뒤 → 앞이면 to-front) */
+  turning: FlipSide | null;
+  /** 방금 뒤집었나 — 새 면이 반대쪽에서 한 번만 돌아 나온다 */
+  turned: FlipSide | null;
   good: number;
   again: number;
   /** 이번에 채점한 카드와 점수 — 결과 목록과, 더 하기에서 같은 카드를 빼는 데 쓴다 */
@@ -98,7 +112,8 @@ const START: Session = {
   cards: [],
   index: 0,
   flipped: false,
-  turned: false,
+  turning: null,
+  turned: null,
   good: 0,
   again: 0,
   results: [],
@@ -186,6 +201,10 @@ export function ReviewSheet({
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const lastSend = useRef<Promise<void>>(Promise.resolve());
   const loadSeq = useRef(0);
+  // 뒤집는 동안(나가기 + 들어오기)에는 또 눌러도 무시한다.
+  const flipBusy = useRef(false);
+  const flipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(flipTimer.current), []);
   const cat = useReviewCat();
 
   const bookIds = wordBooks.map((book) => book.id);
@@ -228,7 +247,8 @@ export function ReviewSheet({
             cards,
             index: 0,
             flipped: false,
-            turned: false,
+            turning: null,
+            turned: null,
           };
           if (cards.length > 0) return { ...next, status: "ready" };
           if (prev.good + prev.again > 0) return { ...next, status: "done" };
@@ -306,10 +326,38 @@ export function ReviewSheet({
     cat.show(total > 0 && good / total >= 0.8 ? "stretch-star" : "stretch");
   }
 
+  /**
+   * 카드 뒤집기 — 지금 면이 세로축으로 돌아 얇아지면(나가기) 다른 면이 반대쪽에서 돌아 나온다(들어오기).
+   * 앞면으로 돌아갈 때는 반대로 돈다. 동작 줄이기면 움직임 없이 바로 바꾼다.
+   */
   function flip() {
-    if (session.status !== "ready") return;
-    if (!session.flipped) cat.show("peek");
-    setSession((prev) => ({ ...prev, flipped: !prev.flipped, turned: true }));
+    if (session.status !== "ready" || flipBusy.current) return;
+    const toBack = !session.flipped;
+    const side: FlipSide = toBack ? "to-back" : "to-front";
+    if (toBack) cat.show("peek");
+    if (reducedMotion()) {
+      setSession((prev) => ({
+        ...prev,
+        flipped: toBack,
+        turning: null,
+        turned: null,
+      }));
+      return;
+    }
+    flipBusy.current = true;
+    const index = session.index;
+    setSession((prev) => ({ ...prev, turning: side, turned: null }));
+    flipTimer.current = setTimeout(() => {
+      // 그사이 채점 · 그만하기 · 다시 받기로 카드가 바뀌었으면 그대로 둔다.
+      setSession((prev) =>
+        prev.status === "ready" && prev.index === index && prev.turning === side
+          ? { ...prev, flipped: toBack, turning: null, turned: side }
+          : prev,
+      );
+      flipTimer.current = setTimeout(() => {
+        flipBusy.current = false;
+      }, FLIP_IN_MS);
+    }, FLIP_OUT_MS);
   }
 
   function grade(value: ReviewGrade) {
@@ -330,6 +378,9 @@ export function ReviewSheet({
     const last = session.index + 1 >= session.cards.length;
     if (last) finish(good, again);
     else cat.forGrade(value);
+    // 뒤집는 중에 채점했으면 그 뒤집기는 버린다 — 다음 카드는 앞면으로 바로.
+    clearTimeout(flipTimer.current);
+    flipBusy.current = false;
     setSession((prev) => ({
       ...prev,
       good,
@@ -337,7 +388,8 @@ export function ReviewSheet({
       results: [...prev.results, [card, value]],
       index: prev.index + 1,
       flipped: false,
-      turned: false,
+      turning: null,
+      turned: null,
       status: last ? "done" : prev.status,
     }));
   }
@@ -458,6 +510,7 @@ export function ReviewSheet({
           key={`${card.id}:${session.index}`}
           card={card}
           flipped={session.flipped}
+          turning={session.turning}
           turned={session.turned}
           photoBg={prefs.photoBg}
           onFlip={flip}
@@ -667,13 +720,15 @@ function ClozeLine({ card, flipped }: { card: DueCard; flipped: boolean }) {
 function CardFace({
   card,
   flipped,
+  turning,
   turned,
   photoBg,
   onFlip,
 }: {
   card: DueCard;
   flipped: boolean;
-  turned: boolean;
+  turning: FlipSide | null;
+  turned: FlipSide | null;
   photoBg: boolean;
   onFlip: () => void;
 }) {
@@ -687,7 +742,8 @@ function CardFace({
   const front = (recall ? word?.meaning : word?.term) ?? "";
 
   const classes = ["nyk-review-card"];
-  if (turned) classes.push("turned");
+  if (turning) classes.push("flip-out", turning);
+  else if (turned) classes.push("flip-in", turned);
   if (background) classes.push("photo-bg");
 
   return (

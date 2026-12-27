@@ -15,16 +15,17 @@ import {
 import { AnswerText } from "@/components/answer-text";
 import { useAuth } from "@/components/auth-provider";
 import { BooksSheet } from "@/components/nyaki-app-books";
-import { CatFace, SittingCat, type CatMood } from "@/components/nyaki-app-cat";
+import { SittingCat, type CatMood } from "@/components/nyaki-app-cat";
+import { NyakiFace } from "@/components/nyaki-face";
 import { ReviewSheet, type ReviewClosed } from "@/components/nyaki-app-review";
 import { AppSheet, SettingsSheet } from "@/components/nyaki-app-sheets";
+import { StatsSheet } from "@/components/nyaki-app-stats";
 import {
   burstTicket,
   gainTicket,
   RollingNumber,
 } from "@/components/ticket-burst";
 import { TicketIcon } from "@/components/ticket-icon";
-import { WebHome } from "@/components/web-home";
 import { WordForm, type SheetSaved } from "@/components/word-form";
 import {
   addChatAdded,
@@ -44,6 +45,7 @@ import {
   ASK_DEFAULT,
   askHistory,
   dayLabel,
+  introLabel,
   MAX_QUESTION,
   mergeEntries,
   newAskId,
@@ -74,9 +76,10 @@ import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
  * 화면으로 돌아오면(다른 앱에 갔다 오면) 기록을 새로 받는다.
  *
  * 단어장에 추가 · 복습 · 단어장 · 기록 · 설정은 맥처럼 채팅을 덮는 시트로 연다(뒤로 가기 · ‹로 닫으면
- * 보던 채팅 그대로). 단어 추가는 웹 단어 추가 폼, 기록은 웹 대시보드를 그대로 넣고, 넣은 단어는 냐키
- * 알림 한 줄로 기록에 남긴다(맥과 같다). 복습은 맥 냐키 복습 시트를 옮긴 것(nyaki-app-review.tsx),
- * 단어장은 목록 + 단어 보기(nyaki-app-books.tsx)다. 휴대폰에서는 아래 탭 바 없이 이 화면 하나다 —
+ * 보던 채팅 그대로). 단어 추가는 웹 단어 추가 폼을 그대로 넣고, 넣은 단어는 냐키 알림 한 줄로 기록에
+ * 남긴다(맥과 같다). 복습은 맥 냐키 복습 시트를 옮긴 것(nyaki-app-review.tsx), 단어장은 폴더 → 단어장
+ * 목록 · 만들기 · 고치기 + 단어 보기(nyaki-app-books.tsx), 기록은 맥 기록 화면을 옮긴 것(nyaki-app-stats.tsx —
+ * 오늘의 티켓 · 출석 · Todo · 오늘 · 14일 그래프)이다. 휴대폰에서는 아래 탭 바 없이 이 화면 하나다 —
  * 다른 웹 화면은 설정의 '더 보기'에서 연다.
  *
  * 오늘 할 일을 채점 · 단어 저장으로 다 해 조용히 들어간 티켓은, 화면을 열 때 · 돌아올 때 · 복습을
@@ -102,6 +105,7 @@ const SHEET_TITLES: Record<Sheet["kind"], string> = {
 };
 
 const SAY = {
+  hello: "안녕, 냐키다냥.",
   greetingTitle: "뭘 물어볼까냥?",
   greeting:
     "일본어 단어나 문장을 물어보면 알려 주겠다냥.\n맥에서 읽은 글도 여기 같이 보인다냥.",
@@ -145,6 +149,8 @@ export function NyakiApp() {
 
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // 처음 기록을 받은 때 — 기록이 없을 때 대화 맨 위 시각(기록이 생기면 첫 대화 시각).
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [context, setContext] = useState<AskContext | null>(null);
   const [askingId, setAskingId] = useState<string | null>(null);
@@ -181,6 +187,7 @@ export function NyakiApp() {
         saved: true,
       }));
       setEntries((prev) => mergeEntries(server, prev));
+      setOpenedAt((prev) => prev ?? new Date().toISOString());
       setLoadError(null);
     } catch (error) {
       setLoadError(
@@ -554,8 +561,8 @@ export function NyakiApp() {
     }
   }
 
-  /** 단어 추가 폼 — 마지막에 넣은 단어장(없으면 첫 단어장)에서 시트로 연다. */
-  function openWordForm(entry: LogEntry | null) {
+  /** 단어 추가 폼 — 마지막에 넣은 단어장(없으면 첫 단어장)에서 시트로 연다. switching: 다른 시트(기록)에서 바꿔 끼운다. */
+  function openWordForm(entry: LogEntry | null, switching = false) {
     if (entry) {
       const text = entry.text.trim();
       // 짧은 한 줄은 단어로, 긴 글은 예문(번역은 예문 뜻)으로.
@@ -576,7 +583,7 @@ export function NyakiApp() {
       return;
     }
     wordFormKey.current += 1;
-    openSheet({
+    (switching ? switchSheet : openSheet)({
       kind: "word",
       key: wordFormKey.current,
       bookId: target.id,
@@ -628,6 +635,8 @@ export function NyakiApp() {
   }
 
   const canSend = aiChat && !outOfTickets && !askingId && draft.trim() !== "";
+  // 대화 맨 위 시각 — 첫 대화(남아 있는 가장 오래된 줄), 기록이 없으면 처음 연 때.
+  const introAt = entries[0]?.createdAt ?? openedAt;
 
   return (
     <div ref={rootRef} className="nyk">
@@ -698,19 +707,26 @@ export function NyakiApp() {
               list.scrollHeight - list.scrollTop - list.clientHeight < 24;
           }}
         >
-          {/* 맨 위 — 큰 냐키 그림과 인사(얼굴 없이, 바로 위에 그림이 있다) */}
-          <li className="nyk-hero" aria-hidden>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/nyaki/cat/normal.svg" alt="" draggable={false} />
+          {/* 맨 위 — 동그란 큰 냐키 얼굴과 첫 대화 시각, 그 아래 얼굴 · 이름이 붙은 인사(웹 채팅처럼).
+              시각이 첫 줄의 날짜를 말하니 같은 날이면 날짜 줄을 또 넣지 않는다. */}
+          <li className="nyk-intro">
+            <span className="nyk-intro-face" aria-hidden>
+              <NyakiFace className="size-full" />
+            </span>
+            {introAt ? (
+              <p className="nyk-intro-time">{introLabel(introAt)}</p>
+            ) : null}
           </li>
           <NyakiRow
-            face={false}
-            bubbles={[[SAY.greetingTitle], [SAY.greeting]]}
+            bubbles={[[SAY.hello], [SAY.greetingTitle], [SAY.greeting]]}
           />
           {entries.map((entry, index) => (
             <Fragment key={entry.id}>
-              {index === 0 ||
-              !sameDay(entries[index - 1].createdAt, entry.createdAt) ? (
+              {(
+                index === 0
+                  ? !introAt || !sameDay(introAt, entry.createdAt)
+                  : !sameDay(entries[index - 1].createdAt, entry.createdAt)
+              ) ? (
                 <li className="nyk-day">{dayLabel(entry.createdAt)}</li>
               ) : null}
               {entry.kind === "read" ? (
@@ -881,9 +897,14 @@ export function NyakiApp() {
             onAddWord={addWordTo}
           />
         ) : sheet?.kind === "stats" ? (
-          <AppSheet title={SHEET_TITLES.stats} site onClose={closeSheet}>
-            <WebHome />
-          </AppSheet>
+          <StatsSheet
+            onClose={closeSheet}
+            onReview={() => openReview(true)}
+            onAddWord={() => openWordForm(null, true)}
+            onTickets={(tickets) => {
+              if (uid) setLastTickets({ uid, value: tickets });
+            }}
+          />
         ) : sheet?.kind === "settings" ? (
           <SettingsSheet onClose={closeSheet} onClear={clearAll} />
         ) : null}
@@ -929,7 +950,7 @@ function NyakiRow({
   return (
     <li className="nyk-row bot with-face">
       <span className="nyk-face" aria-hidden>
-        <CatFace />
+        <NyakiFace className="size-full" />
       </span>
       <div className="nyk-stack">
         <p className="nyk-bot-name">냐키</p>

@@ -42,12 +42,6 @@ const MOODS = {
   angry: "../assets/nyaki/angry.webp",
 };
 
-/** 채팅 맨 위 큰 그림 — 냐키가 인사하는 자리 */
-const HEROES = {
-  nyaki: "../assets/nyaki/normal.webp",
-  cat: "../assets/cat/normal.svg",
-};
-
 /** 처음 안내 · 로그인 소식 말풍선이 저절로 닫히기까지 */
 const HINT_MS = 7000;
 
@@ -59,6 +53,7 @@ const HINT_MS = 7000;
 const LINES = {
   nyaki: {
     hint: (key) => `저를 누르면 채팅이 열려요.\n${key}를 누르면 바로 화면 글자를 읽어 드릴게요.`,
+    hello: "안녕하세요, 냥키예요.",
     greetingTitle: "무엇을 읽어 드릴까요?",
     greeting: "읽고 싶은 곳을 골라 주시면\n글자를 읽고 한국어로 옮겨 드릴게요.",
     chatLocked: "지금은 냥키가 대답할 수 없어요",
@@ -79,7 +74,6 @@ const LINES = {
     prefPhotoHelp: "켜 두면 고른 화면이 카드 사진 칸에 먼저 들어가 있어요.",
     prefExampleHelp: (on) =>
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 드려요. 단어 · 의미는 직접 써 주세요." : "읽은 글자는 단어, 번역은 의미에 넣어 드려요.",
-    webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있어요.",
     skinHelp: (skin) =>
       skin === "nyaki" ? "흰 말풍선에 회색 채팅이에요." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨예요.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
@@ -137,6 +131,12 @@ const LINES = {
     booksEmpty: "단어장이 아직 없어요.",
     booksLogin: "웹 냐키 계정으로 로그인하면\n여기서 단어장을 볼 수 있어요.",
     booksFailed: "단어장을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    booksTitleEmpty: "이름을 적어 주세요.",
+    booksEditFailed: "바꾸지 못했어요. 잠시 뒤 다시 해 주세요.",
+    booksDeleteBook: (title, count) => `‘${title}’ 단어장을 지울까요? 안의 단어 ${count}개도 함께 지워져요.`,
+    booksDeleteFolder: (title, count) =>
+      count > 0 ? `‘${title}’ 폴더를 지울까요? 안의 단어장 ${count}개와 단어도 모두 지워져요.` : `‘${title}’ 폴더를 지울까요?`,
+    booksMoveHelp: "옮길 곳을 골라 주세요.",
     wordsLoading: "단어를 불러오고 있어요…",
     wordsEmpty: "아직 단어가 없어요. 단어 추가로 넣어 주세요.",
     wordsNone: "찾는 단어가 없어요.",
@@ -147,7 +147,7 @@ const LINES = {
     reviewEveryHelp: "분 단위로 적어요(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보여요. 처음에 맥이 알림 허용을 물어요.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 알리지 않아요.",
-    reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있어요.",
+    reviewSizeHelp: "1장부터 100장까지 적을 수 있어요. 다 보면 더 하기로 이어서 볼 수 있어요.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 골라요. 끄면 오래 밀린 순서대로 나와요.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깔아요. 끄면 뒤집었을 때 뜻 아래에 작게 보여요.",
     reviewWeek: (days) => `이번 주 ${days}일째 공부했어요`,
@@ -163,7 +163,6 @@ const LINES = {
     questPetHint: "저를 한 번 눌러 주세요",
     questAddHint: "단어나 빈칸 노트 하나",
     questReviewEmpty: "복습할 카드가 없어요 · 단어를 하나 추가해 주세요",
-    questsDone: (reward) => `다 했어요 · ${reward}장 받았어요`,
     questsReward: (reward) => `오늘 할 일을 다 해서 티켓 ${reward}장을 받았어요!`,
     statsAllDone: "오늘 복습은 다 했어요!",
     statsNothingDue: "지금 복습할 단어가 없어요.",
@@ -174,6 +173,7 @@ const LINES = {
   },
   cat: {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
+    hello: "안녕, 냐키다냥.",
     greetingTitle: "뭘 읽어 줄까냥?",
     greeting: "읽고 싶은 곳을 골라 주면\n글자를 읽고 한국어로 옮겨 주겠다냥.",
     chatLocked: "지금은 냐키가 대답할 수 없다냥",
@@ -194,7 +194,6 @@ const LINES = {
     prefPhotoHelp: "켜 두면 고른 화면이 카드 사진 칸에 먼저 들어가 있다냥.",
     prefExampleHelp: (on) =>
       on ? "읽은 글자는 예문, 번역은 예문 뜻에 넣어 주겠다냥. 단어 · 의미는 직접 써 달라냥." : "읽은 글자는 단어, 번역은 의미에 넣어 주겠다냥.",
-    webHelp: "단어장 · 복습 · 통계는 웹에서 볼 수 있다냥.",
     skinHelp: (skin) =>
       skin === "nyaki" ? "흰 말풍선에 회색 채팅이다냥." : "nyaki.kr 미니멀처럼 종이색 바탕에 먹색 글씨다냥.",
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
@@ -252,6 +251,12 @@ const LINES = {
     booksEmpty: "단어장이 아직 없다냥.",
     booksLogin: "웹 냐키 계정으로 로그인하면\n여기서 단어장을 볼 수 있다냥.",
     booksFailed: "단어장을 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    booksTitleEmpty: "이름을 적어 달라냥.",
+    booksEditFailed: "못 바꿨다냥. 조금 뒤 다시 해 달라냥.",
+    booksDeleteBook: (title, count) => `‘${title}’ 단어장을 지울까냥? 안의 단어 ${count}개도 같이 지워진다냥.`,
+    booksDeleteFolder: (title, count) =>
+      count > 0 ? `‘${title}’ 폴더를 지울까냥? 안의 단어장 ${count}개와 단어도 모두 지워진다냥.` : `‘${title}’ 폴더를 지울까냥?`,
+    booksMoveHelp: "옮길 곳을 골라 달라냥.",
     wordsLoading: "단어를 가져오는 중이다냥…",
     wordsEmpty: "아직 단어가 없다냥. 단어 추가로 넣어 달라냥.",
     wordsNone: "찾는 단어가 없다냥.",
@@ -262,7 +267,7 @@ const LINES = {
     reviewEveryHelp: "분 단위로 적어 달라냥(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보인다냥. 처음에 맥이 알림 허용을 묻는다냥.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
-    reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있다냥.",
+    reviewSizeHelp: "1장부터 100장까지 적어 달라냥. 다 보면 더 하기로 이어서 볼 수 있다냥.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로 나온다냥.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깐다냥. 끄면 뒤집었을 때 뜻 아래에 작게 보인다냥.",
     reviewWeek: (days) => `이번 주 ${days}일째 공부했다냥`,
@@ -278,7 +283,6 @@ const LINES = {
     questPetHint: "나를 한 번 쓰다듬어 달라냥",
     questAddHint: "단어나 빈칸 노트 하나면 된다냥",
     questReviewEmpty: "복습할 카드가 없다냥 · 단어를 하나 넣어 달라냥",
-    questsDone: (reward) => `다 했다냥 · ${reward}장 받았다냥`,
     questsReward: (reward) => `오늘 할 일을 다 해서 티켓 ${reward}장을 받았다냥!`,
     statsAllDone: "오늘 복습은 다 했다냥!",
     statsNothingDue: "지금 복습할 단어가 없다냥.",
@@ -304,6 +308,8 @@ let currentMood = "normal";
 
 const languageNames = new Intl.DisplayNames(["ko"], { type: "language" });
 const dayFormat = new Intl.DateTimeFormat("ko", { month: "long", day: "numeric", weekday: "short" });
+/** 대화 맨 위 시각 — "오전 3:32" */
+const timeFormat = new Intl.DateTimeFormat("ko", { hour: "numeric", minute: "2-digit" });
 /** 티켓이 다시 차는 날 — "1월 26일"(한국 날짜) */
 const resetFormat = new Intl.DateTimeFormat("ko", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
@@ -1000,21 +1006,41 @@ function plainAnswer(text) {
     .join("\n");
 }
 
-/** 채팅 맨 위 — 큰 냐키 그림과 인사 말풍선(채팅 앱에서 캐릭터가 먼저 말을 거는 것처럼). 늘 맨 위에. */
-function introRows() {
+/** 기록이 없을 때 대화 맨 위 시각 — 처음 비어 보인 때(다시 그려도 그대로, 기록이 생기면 첫 대화 시각). */
+let emptySince = null;
+
+/** 대화 맨 위 시각 — 첫 대화(남아 있는 가장 오래된 줄) 시각, 기록이 없으면 처음 비어 보인 때. */
+function introDate() {
+  const first = entries.length ? new Date(entries[0].createdAt) : null;
+  if (first && !Number.isNaN(first.getTime())) {
+    emptySince = null;
+    return first;
+  }
+  emptySince ??= new Date();
+  return emptySince;
+}
+
+/**
+ * 채팅 맨 위 — 동그란 큰 냐키 얼굴과 첫 대화 시각, 그 아래 얼굴 · 이름이 붙은 인사 말풍선(웹 채팅처럼).
+ * 늘 맨 위에. 시각과 같은 날의 날짜 줄은 renderChat이 빼 준다.
+ */
+function introRows(date) {
   const say = lines();
-  const hero = document.createElement("li");
-  hero.className = `hero hero-${character}`;
-  hero.setAttribute("aria-hidden", "true");
-  const image = document.createElement("img");
-  image.src = HEROES[character];
-  image.alt = "";
-  image.draggable = false;
-  hero.append(image);
-  // 바로 위에 큰 그림이 있어서 얼굴은 빼고.
+  const intro = document.createElement("li");
+  intro.className = "intro";
+  const face = document.createElement("span");
+  face.className = "intro-face";
+  face.setAttribute("aria-hidden", "true");
+  face.innerHTML = catFaceSvg();
+  const today = date.toDateString() === new Date().toDateString();
+  intro.append(face, sheetText(`${today ? "오늘" : dayFormat.format(date)} ${timeFormat.format(date)}`, "intro-time"));
   return [
-    hero,
-    nyakiRow([[[textBlock(say.greetingTitle, "msg-text")]], [[textBlock(say.greeting, "msg-text")]]], [], { face: false }),
+    intro,
+    nyakiRow([
+      [[textBlock(say.hello, "msg-text")]],
+      [[textBlock(say.greetingTitle, "msg-text")]],
+      [[textBlock(say.greeting, "msg-text")]],
+    ]),
   ];
 }
 
@@ -1577,8 +1603,13 @@ function renderChat({ toBottom = false } = {}) {
   renderComposer();
   renderNotice();
   const rows = [];
-  if (!chatState.loading) rows.push(...introRows());
   let lastDay = null;
+  if (!chatState.loading) {
+    // 맨 위 시각이 첫 줄의 날짜를 이미 말한다 — 같은 날이면 날짜 줄을 또 넣지 않는다.
+    const date = introDate();
+    rows.push(...introRows(date));
+    lastDay = date.toDateString();
+  }
   for (const entry of entries) {
     const date = new Date(entry.createdAt);
     const day = Number.isNaN(date.getTime()) ? null : date.toDateString();
@@ -1906,29 +1937,8 @@ function renderSettings() {
   const body = document.createElement("div");
   body.className = "sheet-body";
 
-  // 계정
-  const account = state.account;
-  const accountParts = [];
-  if (!account) {
-    accountParts.push(sheetText(say.accountLoading, "settings-text"));
-  } else if (account.status === "in") {
-    accountParts.push(
-      sheetText(account.email || "웹 냐키 계정", "settings-email"),
-      sheetText(say.accountIn, "settings-text"),
-      actionsRow([["로그아웃", () => window.nyaki.logout()]]),
-    );
-  } else if (account.status === "waiting") {
-    accountParts.push(
-      sheetText(say.accountWaiting, "settings-text"),
-      actionsRow([["로그인 취소", () => window.nyaki.cancelLogin()]]),
-    );
-  } else {
-    accountParts.push(
-      sheetText(say.accountOut, "settings-text"),
-      actionsRow([["웹 냐키 계정으로 로그인", () => window.nyaki.login(), true]]),
-    );
-  }
-  body.append(settingsGroup("계정", ...accountParts));
+  // 휴대폰 냐키 설정과 같은 순서 — 화면 → (단어장에 추가) → 복습 → 복습 알림 → (AI) → 기록 → 계정 → 더 보기.
+  // 괄호는 맥에만 있는 묶음이다.
 
   // 화면 — 스킨, 미니멀이면 밝기도
   const look = [
@@ -1959,10 +1969,20 @@ function renderSettings() {
     ),
   );
 
-  // 복습 — 알림(켜고 끄기 · 간격 분 · 알리는 곳 · 밤에는 쉬기)과 한 번에 볼 카드 수
-  const reviewParts = [settingsToggle("복습 알림", say.reviewRemindHelp, "reviewRemind")];
+  // 복습 — 한 번에 볼 카드(1~100장) · 랜덤 섞기 · 사진을 카드 배경으로
+  body.append(
+    settingsGroup(
+      "복습",
+      settingsNumber("한 번에 볼 카드", say.reviewSizeHelp, "reviewSize", { min: 1, max: 100, unit: "장" }),
+      settingsToggle("랜덤 섞기", say.reviewShuffleHelp, "reviewShuffle"),
+      settingsToggle("사진을 카드 배경으로", say.reviewPhotoBgHelp, "reviewPhotoBg"),
+    ),
+  );
+
+  // 복습 알림 — 켜고 끄기, 켜면 간격(분) · 알리는 곳 · 밤에는 쉬기
+  const remindParts = [settingsToggle("복습 알림", say.reviewRemindHelp, "reviewRemind")];
   if (prefs.reviewRemind) {
-    reviewParts.push(
+    remindParts.push(
       settingsNumber("알림 간격", say.reviewEveryHelp, "reviewEvery", { min: 5, max: 1440, unit: "분" }),
       settingsChoice("알리는 곳", say.reviewAlertHelp, "reviewAlert", [
         ["bubble", "말풍선"],
@@ -1972,16 +1992,7 @@ function renderSettings() {
       settingsToggle("밤에는 쉬기", say.reviewQuietHelp, "reviewQuiet"),
     );
   }
-  reviewParts.push(
-    settingsChoice("한 번에 볼 카드", say.reviewSizeHelp, "reviewSize", [
-      [5, "5장"],
-      [10, "10장"],
-      [20, "20장"],
-    ]),
-    settingsToggle("랜덤 섞기", say.reviewShuffleHelp, "reviewShuffle"),
-    settingsToggle("사진을 카드 배경으로", say.reviewPhotoBgHelp, "reviewPhotoBg"),
-  );
-  body.append(settingsGroup("복습", ...reviewParts));
+  body.append(settingsGroup("복습 알림", ...remindParts));
 
   // AI — 티켓 효과(쓸 때 찢기 · 받을 때 날아오기), AI로 채우기가 예문 속 단어를 칠할지 · 어떤 모양으로
   const aiParts = [
@@ -1990,9 +2001,6 @@ function renderSettings() {
   ];
   if (prefs.aiEmphasis) aiParts.push(settingsEmphasisStyle());
   body.append(settingsGroup("AI", ...aiParts));
-
-  // 바로가기
-  body.append(settingsGroup("바로가기", sheetText(say.webHelp, "settings-text"), actionsRow([["nyaki.kr 열기", () => window.nyaki.openWeb(), true]])));
 
   // 기록
   const armed = Date.now() < state.clearArmedUntil;
@@ -2012,6 +2020,47 @@ function renderSettings() {
       clearRow,
     ),
   );
+
+  // 계정
+  const account = state.account;
+  const accountParts = [];
+  if (!account) {
+    accountParts.push(sheetText(say.accountLoading, "settings-text"));
+  } else if (account.status === "in") {
+    accountParts.push(
+      sheetText(account.email || "웹 냐키 계정", "settings-email"),
+      sheetText(say.accountIn, "settings-text"),
+      actionsRow([["로그아웃", () => window.nyaki.logout()]]),
+    );
+  } else if (account.status === "waiting") {
+    accountParts.push(
+      sheetText(say.accountWaiting, "settings-text"),
+      actionsRow([["로그인 취소", () => window.nyaki.cancelLogin()]]),
+    );
+  } else {
+    accountParts.push(
+      sheetText(say.accountOut, "settings-text"),
+      actionsRow([["웹 냐키 계정으로 로그인", () => window.nyaki.login(), true]]),
+    );
+  }
+  body.append(settingsGroup("계정", ...accountParts));
+
+  // 더 보기 — 웹 화면(브라우저로 연다). 휴대폰 설정의 '더 보기'와 같은 세 줄.
+  const links = document.createElement("nav");
+  links.className = "settings-links";
+  links.setAttribute("aria-label", "웹 화면");
+  for (const [label, open] of [
+    ["단어장", () => window.nyaki.openWeb("word-books")],
+    ["마이페이지 · 모든 설정", () => window.nyaki.openWeb("my")],
+    ["요금제", () => window.nyaki.openPricing()],
+  ]) {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.textContent = label;
+    link.addEventListener("click", open);
+    links.append(link);
+  }
+  body.append(settingsGroup("더 보기", links));
 
   // 토글 · 고르기로 다시 그려도 보던 자리 그대로 — 새 본문으로 바꾸면 스크롤이 맨 위로 간다.
   const scrollTop = settingsSheet.querySelector(".sheet-body")?.scrollTop ?? 0;
@@ -3123,8 +3172,9 @@ function fillMeaningFromTranslation(entry) {
 
 /**
  * 열려 있으면 { status: "loading" | "ready" | "done" | "empty" | "login" | "error", cards, index, flipped,
- * turned(방금 뒤집었는지 — 한 번만 움직인다), good, again, results(이번에 채점한 [카드, 점수] — 결과
- * 목록과, 더 하기에서 같은 카드를 빼는 데 쓴다), message }
+ * turned(방금 뒤집었으면 "to-back" | "to-front" — 새 면이 한 번만 돌아 나온다), flipping(뒤집는 중 —
+ * 또 눌러도 무시), flipSeq, good, again, results(이번에 채점한 [카드, 점수] — 결과 목록과, 더 하기에서
+ * 같은 카드를 빼는 데 쓴다), message }
  */
 // ── 엎드린 냐키 — 복습 카드 왼쪽 위에 걸터앉아 채점에 반응한다 ─────────────
 // 웹 테스트의 엎드린 냐키(web/src/components/lying-nyaki.tsx)와 같은 그림 · 움직임(style.css의 ln-*).
@@ -3289,6 +3339,8 @@ function startReview() {
     index: 0,
     flipped: false,
     turned: false,
+    flipping: false,
+    flipSeq: 0,
     good: 0,
     again: 0,
     results: [],
@@ -3311,6 +3363,10 @@ async function loadReviewCards(state) {
   if (Object.hasOwn(result, "books")) prefs = { ...prefs, reviewBooks: result.books };
   state.index = 0;
   state.flipped = false;
+  state.turned = false;
+  // 받기 전에 뒤집던 카드가 있었으면 그 뒤집기는 버린다 — 새 카드는 앞면으로.
+  state.flipping = false;
+  state.flipSeq += 1;
   if (result.error === "login") state.status = "login";
   else if (result.error) {
     state.status = "error";
@@ -3339,13 +3395,46 @@ function closeReview() {
   }
 }
 
+// 카드 뒤집기 — 세로축으로 반 바퀴. 지금 면이 돌아 얇아지는 데(나가기) · 새 면이 돌아 나오는 데(들어오기).
+// style.css의 review-flip-* 길이와 같다(휴대폰 냐키와 같은 움직임).
+const FLIP_OUT_MS = 160;
+const FLIP_IN_MS = 200;
+
+/**
+ * 카드 뒤집기 — 지금 면이 세로축으로 돌아 얇아지면(flip-out) 다른 면이 반대쪽에서 돌아 나온다(flip-in).
+ * 앞면으로 돌아갈 때는 반대로 돈다. 도는 동안 또 누르면 무시하고, 동작 줄이기면 움직임 없이 바로 바꾼다.
+ */
 function flipReview() {
   const state = review;
-  if (state?.status !== "ready") return;
-  state.flipped = !state.flipped;
-  state.turned = true;
-  if (state.flipped) setCat("peek");
-  renderReview();
+  if (state?.status !== "ready" || state.flipping) return;
+  const toBack = !state.flipped;
+  const side = toBack ? "to-back" : "to-front";
+  if (toBack) setCat("peek");
+  const card = reviewSheet.querySelector(".review-card");
+  if (!card || reduceMotion.matches) {
+    state.flipped = toBack;
+    state.turned = false;
+    renderReview();
+    return;
+  }
+  const seq = ++state.flipSeq;
+  const index = state.index;
+  // 그사이 채점 · 그만하기 · 닫기로 카드가 바뀌었으면 그 뒤집기는 버린다.
+  const same = () => review === state && state.flipSeq === seq && state.status === "ready" && state.index === index;
+  state.flipping = true;
+  card.classList.add("flip-out", side);
+  setTimeout(() => {
+    if (!same()) {
+      if (review === state && state.flipSeq === seq) state.flipping = false;
+      return;
+    }
+    state.flipped = toBack;
+    state.turned = side;
+    renderReview();
+    setTimeout(() => {
+      if (review === state && state.flipSeq === seq) state.flipping = false;
+    }, FLIP_IN_MS);
+  }, FLIP_OUT_MS);
 }
 
 /** 머리말 단어장 고르기에 보일 단어장 · 단어장마다 지금 복습할 수. 못 받으면 고르기에서 다시 받는다. */
@@ -3458,7 +3547,8 @@ async function loadReviewWeek(state) {
   if (!result || result.error) return;
   statsCache = { data: result, at: Date.now() };
   if (review !== state) return;
-  state.week = weekDays(countsByDay(result.reviewed)).filter((day) => day.on || day.today).length;
+  const reviewed = countsByDay(result.reviewed);
+  state.week = weekDays((key) => (reviewed.get(key) ?? 0) > 0).filter((day) => day.on || day.today).length;
   const text = reviewSheet.querySelector(".review-week-text");
   if (text) text.textContent = lines().reviewWeek(state.week);
 }
@@ -3487,6 +3577,9 @@ function gradeReview(value) {
   state.index += 1;
   state.flipped = false;
   state.turned = false;
+  // 뒤집는 중에 채점했으면 그 뒤집기는 버린다(flipReview가 카드가 바뀐 것을 보고 멈춘다).
+  state.flipping = false;
+  state.flipSeq += 1;
   if (state.index >= state.cards.length) finishReview(state);
   renderReview();
 }
@@ -3532,7 +3625,7 @@ function reviewCardButton(state, card) {
   const recall = card.kind === "recall";
   const face = document.createElement("button");
   face.type = "button";
-  face.className = `review-card${state.turned ? " turned" : ""}`;
+  face.className = state.turned ? `review-card flip-in ${state.turned}` : "review-card";
   face.setAttribute("aria-label", state.flipped ? "카드 앞면 보기" : "카드 뒤집기");
   face.addEventListener("click", flipReview);
   state.turned = false;
@@ -3833,7 +3926,7 @@ function openBooks() {
   closeSettings();
   closeStats();
   if (books) return;
-  books = { status: "loading", list: [], message: "", openId: null, words: null, query: "" };
+  books = { status: "loading", list: [], folders: [], message: "", openId: null, words: null, query: "", menu: null, panel: null };
   renderBooks();
   void loadBooks(books);
 }
@@ -3848,6 +3941,13 @@ function closeBooks() {
 /** ‹ · Esc — 단어장 하나를 보던 중이면 목록으로, 목록이면 닫는다. */
 function booksBack() {
   if (!books) return;
+  if (books.menu || books.panel) {
+    if (books.panel?.busy) return;
+    books.menu = null;
+    books.panel = null;
+    renderBooks();
+    return;
+  }
   if (books.openId === null) {
     closeBooks();
     return;
@@ -3868,8 +3968,98 @@ async function loadBooks(state) {
   } else {
     state.status = "ready";
     state.list = result.books ?? [];
+    state.folders = result.folders ?? [];
   }
   renderBooks();
+}
+
+// ── 단어장 고치기 — 폴더 펼치기, ⋯ 메뉴, 만들기 · 이름 바꾸기 · 폴더 옮기기 · 지우기 ─────────────
+// 웹 단어장 화면과 같은 API(main.js nyaki:edit-library). 바꾸면 목록을 서버에서 다시 받는다.
+
+/** 펼친 폴더 — 앱을 켜 둔 동안 기억한다(시트를 닫았다 열어도 그대로). 처음엔 모두 접혀 있다. */
+const openFolders = new Set();
+
+function toggleFolder(state, id) {
+  if (openFolders.has(id)) openFolders.delete(id);
+  else {
+    openFolders.add(id);
+    state.justOpened = id;
+  }
+  state.menu = null;
+  renderBooks();
+  state.justOpened = null;
+}
+
+/** ⋯ 메뉴를 열고 닫는다(한 번에 하나). 만들기 · 고치기 칸이 열려 있으면 닫는다. */
+function toggleBooksMenu(state, kind, id) {
+  if (state.panel?.busy) return;
+  const same = state.menu?.kind === kind && state.menu?.id === id;
+  state.menu = same ? null : { kind, id };
+  state.panel = null;
+  renderBooks();
+}
+
+/** 만들기 · 이름 바꾸기 · 옮기기 · 지우기 칸을 연다(이름 칸이 있으면 바로 적을 수 있게). */
+function openBooksPanel(state, panel) {
+  state.menu = null;
+  state.panel = { title: "", folderId: null, error: "", busy: false, ...panel };
+  renderBooks();
+  const input = booksSheet.querySelector(".book-panel input");
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+async function submitBooksPanel(state) {
+  const panel = state.panel;
+  if (!panel || panel.busy) return;
+  const say = lines();
+  let change;
+  if (panel.type === "new" || panel.type === "rename") {
+    const title = panel.title.trim();
+    if (!title) {
+      panel.error = say.booksTitleEmpty;
+      renderBooks();
+      booksSheet.querySelector(".book-panel input")?.focus();
+      return;
+    }
+    if (panel.kind === "folder") change = { action: "save-folder", id: panel.id, title, createdAt: panel.createdAt };
+    else {
+      change = { action: "save-book", id: panel.id, title, createdAt: panel.createdAt };
+      // 새 단어장만 폴더를 정한다 — 이름 바꾸기는 폴더를 건드리지 않는다.
+      if (panel.type === "new") change.folderId = panel.folderId;
+    }
+  } else if (panel.type === "move") {
+    change = { action: "move-book", id: panel.id, title: panel.title, folderId: panel.folderId, createdAt: panel.createdAt };
+  } else if (panel.type === "delete") {
+    change = { action: panel.kind === "folder" ? "delete-folder" : "delete-book", id: panel.id };
+  } else return;
+
+  panel.busy = true;
+  panel.error = "";
+  renderBooks();
+  const result = await window.nyaki.editLibrary(change).catch(() => ({ error: "failed" }));
+  if (books !== state || state.panel !== panel) return;
+  if (result.error === "login") {
+    state.panel = null;
+    state.status = "login";
+    renderBooks();
+    return;
+  }
+  if (result.error) {
+    panel.busy = false;
+    panel.error = result.error === "failed" ? say.booksEditFailed : result.error;
+    renderBooks();
+    return;
+  }
+  // 방금 넣은 · 옮긴 단어장이 보이게 그 폴더를 펼친다.
+  if ((panel.type === "new" && panel.kind === "book") || panel.type === "move") {
+    if (panel.folderId) openFolders.add(panel.folderId);
+  }
+  if (panel.type === "delete" && panel.kind === "folder") openFolders.delete(panel.id);
+  state.panel = null;
+  await loadBooks(state);
 }
 
 function openBook(state, id) {
@@ -3960,6 +4150,253 @@ function fillBookWords(state, holder) {
   holder.replaceChildren(list);
 }
 
+/** 머리 오른쪽 + — 새 단어장 · 폴더 칸을 연다(다시 누르면 닫는다). */
+function booksAddButton(state) {
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "chat-round book-add";
+  add.title = "새로 만들기";
+  add.setAttribute("aria-label", "새로 만들기");
+  add.setAttribute("aria-expanded", String(state.panel?.type === "new"));
+  add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>';
+  add.addEventListener("click", () => {
+    if (state.panel?.busy) return;
+    if (state.panel?.type === "new") {
+      state.panel = null;
+      renderBooks();
+    } else openBooksPanel(state, { type: "new", kind: "book" });
+  });
+  return add;
+}
+
+function moreButton(state, kind, id, title) {
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "book-more";
+  more.title = `${title} 고치기`;
+  more.setAttribute("aria-label", `${title} 고치기`);
+  more.setAttribute("aria-expanded", String(state.menu?.kind === kind && state.menu?.id === id));
+  more.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18" cy="12" r="1.6" /></svg>';
+  more.addEventListener("click", () => toggleBooksMenu(state, kind, id));
+  return more;
+}
+
+/** 줄 바로 아래 — ⋯ 메뉴(이름 바꾸기 · 폴더 옮기기 · 지우기)나 그 줄의 고치기 칸. */
+function rowExtras(state, kind, item) {
+  const extras = [];
+  const panel = state.panel;
+  if (panel && panel.type !== "new" && panel.kind === kind && panel.id === item.id) {
+    extras.push(booksPanel(state, "li"));
+  } else if (state.menu?.kind === kind && state.menu?.id === item.id) {
+    const menu = document.createElement("li");
+    menu.className = "book-extra book-menu";
+    const actions = [
+      ["이름 바꾸기", () => openBooksPanel(state, { type: "rename", kind, id: item.id, title: item.title, createdAt: item.createdAt })],
+    ];
+    if (kind === "book" && state.folders.length > 0) {
+      actions.push([
+        "폴더 옮기기",
+        () =>
+          openBooksPanel(state, {
+            type: "move",
+            kind,
+            id: item.id,
+            title: item.title,
+            folderId: item.folderId,
+            from: item.folderId,
+            createdAt: item.createdAt,
+          }),
+      ]);
+    }
+    actions.push(["지우기", () => openBooksPanel(state, { type: "delete", kind, id: item.id, title: item.title })]);
+    for (const [label, onClick] of actions) {
+      const action = button(label, onClick);
+      if (label === "지우기") action.className = "danger";
+      menu.append(action);
+    }
+    extras.push(menu);
+  }
+  return extras;
+}
+
+/** 단어장 한 줄 — 이름 · 단어 수, 아래 줄에 오늘 복습 수(남았으면 칠한다) · 외운 비율, 오른쪽 ⋯. */
+function bookRows(state, item) {
+  const row = document.createElement("li");
+  row.className = "book-row";
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "book-open";
+  open.addEventListener("click", () => openBook(state, item.id));
+  const line = document.createElement("span");
+  line.className = "book-line";
+  line.append(textSpan(`복습 ${item.due}`, item.due > 0 ? "due on" : "due"), textSpan(`외움 ${item.masteryRate}%`, ""));
+  open.append(textSpan(item.title, "book-title"), textSpan(`${item.itemCount}단어`, "book-count"), line);
+  row.append(open, moreButton(state, "book", item.id, item.title));
+  return [row, ...rowExtras(state, "book", item)];
+}
+
+/** 폴더 한 줄 — 누르면 안의 단어장이 아래로 미끄러져 펼쳐진다. 오른쪽 ⋯(이름 바꾸기 · 지우기). */
+function folderRows(state, folder, inside) {
+  const opened = openFolders.has(folder.id);
+  const row = document.createElement("li");
+  row.className = `book-row book-folder${opened ? " open" : ""}`;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "book-open book-folder-open";
+  toggle.setAttribute("aria-expanded", String(opened));
+  const chevron = document.createElement("span");
+  chevron.className = "book-chevron";
+  chevron.setAttribute("aria-hidden", "true");
+  chevron.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>';
+  toggle.append(chevron, textSpan(folder.title, "book-title"), textSpan(`${inside.length}개`, "book-count"));
+  toggle.addEventListener("click", () => toggleFolder(state, folder.id));
+  row.append(toggle, moreButton(state, "folder", folder.id, folder.title));
+  const rows = [row, ...rowExtras(state, "folder", folder)];
+  if (opened) {
+    const holder = document.createElement("li");
+    holder.className = `book-extra book-nest${state.justOpened === folder.id ? " slide" : ""}`;
+    const nested = document.createElement("ul");
+    nested.className = "book-sublist";
+    if (inside.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "book-nest-empty";
+      empty.textContent = "비어 있는 폴더";
+      nested.append(empty);
+    }
+    for (const item of inside) nested.append(...bookRows(state, item));
+    holder.append(nested);
+    rows.push(holder);
+  }
+  return rows;
+}
+
+/** 폴더(안의 단어장) 다음 폴더 밖 단어장 — 서버 순서대로. */
+function bookTree(state) {
+  const list = document.createElement("ul");
+  list.className = "book-list";
+  const known = new Set(state.folders.map((folder) => folder.id));
+  for (const folder of state.folders) {
+    list.append(...folderRows(state, folder, state.list.filter((item) => item.folderId === folder.id)));
+  }
+  for (const item of state.list.filter((book) => !book.folderId || !known.has(book.folderId))) {
+    list.append(...bookRows(state, item));
+  }
+  return list;
+}
+
+/** 폴더 고르기 — 폴더 밖 · 폴더들(칸 단추, 고른 칸만 먹색). 새 단어장 · 폴더 옮기기에서 쓴다. */
+function folderChoice(state, panel) {
+  const choice = document.createElement("div");
+  choice.className = "settings-choice book-folders";
+  choice.setAttribute("role", "group");
+  choice.setAttribute("aria-label", "폴더");
+  for (const [value, label] of [[null, "폴더 밖"], ...state.folders.map((folder) => [folder.id, folder.title])]) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.textContent = label;
+    option.setAttribute("aria-pressed", String(panel.folderId === value));
+    option.disabled = panel.busy;
+    option.addEventListener("click", () => {
+      panel.folderId = value;
+      renderBooks();
+    });
+    choice.append(option);
+  }
+  return choice;
+}
+
+/**
+ * 만들기 · 이름 바꾸기 · 옮기기 · 지우기 칸. 새로 만들기는 목록 맨 위(div), 나머지는 그 줄 바로 아래(li).
+ * 이름은 적는 동안 다시 그리지 않는다(커서를 잃지 않게) — Enter로 저장, Esc로 닫는다.
+ */
+function booksPanel(state, tag = "div") {
+  const say = lines();
+  const panel = state.panel;
+  const card = document.createElement(tag);
+  card.className = tag === "li" ? "book-extra book-panel" : "book-panel";
+  const isNew = panel.type === "new";
+  const named = isNew || panel.type === "rename";
+
+  if (isNew) {
+    // 단어장 | 폴더
+    const kinds = document.createElement("div");
+    kinds.className = "settings-choice book-kinds";
+    kinds.setAttribute("role", "group");
+    kinds.setAttribute("aria-label", "만들 것");
+    for (const [value, label] of [
+      ["book", "단어장"],
+      ["folder", "폴더"],
+    ]) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.textContent = label;
+      option.setAttribute("aria-pressed", String(panel.kind === value));
+      option.disabled = panel.busy;
+      option.addEventListener("click", () => {
+        panel.kind = value;
+        panel.error = "";
+        renderBooks();
+        booksSheet.querySelector(".book-panel input")?.focus();
+      });
+      kinds.append(option);
+    }
+    card.append(kinds);
+  }
+
+  if (named) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "book-name";
+    input.maxLength = 200;
+    input.value = panel.title;
+    input.placeholder = panel.kind === "folder" ? "폴더 이름" : "단어장 이름";
+    input.setAttribute("aria-label", input.placeholder);
+    input.disabled = panel.busy;
+    input.addEventListener("input", () => {
+      panel.title = input.value;
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        void submitBooksPanel(state);
+      }
+    });
+    card.append(input);
+  }
+
+  if ((isNew && panel.kind === "book" && state.folders.length > 0) || panel.type === "move") {
+    if (panel.type === "move") card.append(sheetText(say.booksMoveHelp, "book-panel-note"));
+    card.append(folderChoice(state, panel));
+  }
+
+  if (panel.type === "delete") {
+    const text =
+      panel.kind === "folder"
+        ? say.booksDeleteFolder(panel.title, state.list.filter((item) => item.folderId === panel.id).length)
+        : say.booksDeleteBook(panel.title, state.list.find((item) => item.id === panel.id)?.itemCount ?? 0);
+    card.append(sheetText(text, "book-panel-note"));
+  }
+  if (panel.error) card.append(sheetText(panel.error, "book-panel-note warn"));
+
+  const actions = document.createElement("div");
+  actions.className = "book-panel-actions";
+  const cancel = button("취소", () => {
+    if (panel.busy) return;
+    state.panel = null;
+    renderBooks();
+  });
+  const label = panel.busy
+    ? "하는 중…"
+    : { new: "만들기", rename: "저장", move: "옮기기", delete: "지우기" }[panel.type];
+  const go = button(label, () => void submitBooksPanel(state), panel.type !== "delete");
+  if (panel.type === "delete") go.className = "danger armed";
+  go.disabled = panel.busy || (panel.type === "move" && panel.folderId === panel.from);
+  actions.append(cancel, go);
+  card.append(actions);
+  return card;
+}
+
 function renderBooks() {
   const state = books;
   if (!state) return;
@@ -4044,28 +4481,16 @@ function renderBooks() {
       holder,
       webLink("웹 단어장에서 고치기 →", () => window.nyaki.openWeb("word-book", book.id)),
     );
-  } else if (state.list.length === 0) {
-    body.append(
-      sheetText(say.booksEmpty, "review-note"),
-      webLink("웹에서 단어장 만들기 →", () => window.nyaki.openWeb("word-books")),
-    );
   } else {
-    // 목록 — 이름 · 단어 수, 아래 줄에 오늘 복습 수(남았으면 칠한다) · 외운 비율
-    const list = document.createElement("ul");
-    list.className = "book-list";
-    for (const item of state.list) {
-      const row = document.createElement("li");
-      const open = document.createElement("button");
-      open.type = "button";
-      open.addEventListener("click", () => openBook(state, item.id));
-      const line = document.createElement("span");
-      line.className = "book-line";
-      line.append(textSpan(`복습 ${item.due}`, item.due > 0 ? "due on" : "due"), textSpan(`외움 ${item.masteryRate}%`, ""));
-      open.append(textSpan(item.title, "book-title"), textSpan(`${item.itemCount}단어`, "book-count"), line);
-      row.append(open);
-      list.append(row);
+    // 목록 — 폴더(누르면 안의 단어장이 아래로 펼쳐진다) 다음 폴더 밖 단어장. 줄마다 ⋯ 메뉴.
+    // 맨 위 +로 단어장 · 폴더를 만든다.
+    head.append(booksAddButton(state));
+    if (state.panel?.type === "new") body.append(booksPanel(state));
+    if (state.list.length === 0 && state.folders.length === 0) {
+      if (state.panel?.type !== "new") body.append(sheetText(say.booksEmpty, "review-note"));
+    } else {
+      body.append(bookTree(state));
     }
-    body.append(list);
   }
 
   booksSheet.replaceChildren(...parts);
@@ -4073,9 +4498,10 @@ function renderBooks() {
 }
 
 // ── 기록 ───────────────────────────────────────────────
-// 머리말 기록 단추(또는 메뉴 막대 "오늘 기록" · 복습 결과의 "기록 보기") → 채팅을 덮는 시트. 웹 대시보드의
-// 작은 판 — 오늘 숫자(복습 · 새 단어 · 남은 복습)와 지금 복습하기, 이번 주 점 일곱 개와 연속 일수, 14일
-// 그래프(복습 | 추가), 웹에서 자세히 보기. 지난번 받은 기록이 있으면 먼저 그리고 새로 받아 바꾼다.
+// 머리말 기록 단추(또는 메뉴 막대 "오늘 기록" · 복습 결과의 "기록 보기") → 채팅을 덮는 시트(휴대폰 냐키 기록과
+// 같다). 위에서부터 오늘의 티켓(남은 장수) · 출석(이번 주 출석한 날 점 일곱 개 · 연속 출석 · 출석 단추) ·
+// Todo(오늘 할 일 n/3) · 오늘 숫자(복습 · 새 단어 · 남은 복습)와 지금 복습하기 · 14일 그래프(복습 | 추가) ·
+// 웹에서 자세히 보기. 지난번 받은 기록이 있으면 먼저 그리고 새로 받아 바꾼다.
 // stats = { status: "loading" | "ready" | "login" | "error", data: { reviewed, added, due } | null,
 //           at(받은 때), stale(새로 못 받음), tab: "reviewed" | "added", message, animate(막대가 자란다) }
 
@@ -4106,25 +4532,13 @@ function countsByDay(rows) {
   return new Map((rows ?? []).map((row) => [row.date, row.count]));
 }
 
-/** 이번 주(월~일) 일곱 칸 — { label, on(복습한 날), today, future }. */
-function weekDays(reviewed) {
+/** 이번 주(월~일) 일곱 칸 — { label, on, today, future }. on(key)가 그날("YYYY-MM-DD")을 채울지 정한다. */
+function weekDays(on) {
   const back = (dayAt(0).getDay() + 6) % 7;
   return ["월", "화", "수", "목", "금", "토", "일"].map((label, index) => {
     const offset = index - back;
-    return { label, on: (reviewed.get(dayKey(dayAt(offset))) ?? 0) > 0, today: offset === 0, future: offset > 0 };
+    return { label, on: on(dayKey(dayAt(offset))), today: offset === 0, future: offset > 0 };
   });
-}
-
-/** 며칠 연속 복습했는지 — 오늘 아직 안 했으면 어제부터 센다(오늘이 끝나기 전에는 안 끊긴 것으로). */
-function studyStreak(reviewed) {
-  const did = (offset) => (reviewed.get(dayKey(dayAt(offset))) ?? 0) > 0;
-  let offset = did(0) ? 0 : -1;
-  let streak = 0;
-  while (did(offset) && streak < 400) {
-    streak += 1;
-    offset -= 1;
-  }
-  return streak;
 }
 
 function agoText(at) {
@@ -4377,24 +4791,63 @@ function statsTickets(state, say) {
   section.append(head);
   section.append(sheetText(say.ticketsIntro(attendance.reward, quests.reward), "stats-note"));
 
-  // 출석
+  if (tickets?.plan === "free") {
+    const pro = document.createElement("button");
+    pro.type = "button";
+    pro.className = "stats-pro";
+    pro.textContent = "Pro는 출석 · 오늘 할 일마다 5장";
+    pro.addEventListener("click", () => window.nyaki.openPricing());
+    section.append(pro);
+  }
+  return section;
+}
+
+/** 월~일 점 일곱 개 — 채운 점(on), 오늘은 고리, 아직 안 온 날은 옅게. */
+function weekDots(on) {
+  const days = document.createElement("div");
+  days.className = "stats-week";
+  for (const day of weekDays(on)) {
+    const cell = document.createElement("span");
+    cell.className = ["stats-day", day.on && "on", day.today && "today", day.future && "future"].filter(Boolean).join(" ");
+    const dot = document.createElement("i");
+    cell.append(dot, document.createTextNode(day.label));
+    days.append(cell);
+  }
+  return days;
+}
+
+/**
+ * 출석 — 이번 주 출석한 날(점 일곱 개, 서버가 냐키의 하루로 센다)과 연속 출석 일수, 그 아래 출석 단추.
+ * 연속은 오늘 출석 전이면 어제까지로 센다(서버와 같다).
+ */
+function statsAttendance(state, say) {
+  const { attendance, tickets } = state.data.today;
+  const section = document.createElement("section");
+  section.className = "stats-section stats-attendance";
+  section.setAttribute("aria-label", "출석");
+
+  const head = document.createElement("div");
+  head.className = "stats-head";
+  const streak = attendance.streak;
+  head.append(
+    sheetText("출석", "stats-label"),
+    textSpan(streak > 0 ? say.statsStreak(streak) : say.statsNoStreak, `stats-streak${streak > 0 ? " on" : ""}`),
+  );
+  const checked = new Set(attendance.week ?? []);
+
   const full = Boolean(tickets && tickets.left >= tickets.limit);
   const check = document.createElement("div");
   check.className = "stats-checkin";
-  const checkText = document.createElement("div");
-  checkText.append(
-    sheetText(attendance.streak > 0 ? `${attendance.streak}일 연속 출석` : "오늘 첫 출석", "stats-quest-title"),
-    sheetText(
-      state.ticketsError ||
-        (attendance.checkedInToday
-          ? state.fullOnCheckIn
-            ? say.checkInFullDone
-            : say.checkInAgain(resetWhen(attendance.nextResetAt))
-          : full
-            ? say.checkInFull
-            : say.checkInLine(attendance.reward)),
-      "stats-quest-hint",
-    ),
+  const hint = sheetText(
+    state.ticketsError ||
+      (attendance.checkedInToday
+        ? state.fullOnCheckIn
+          ? say.checkInFullDone
+          : say.checkInAgain(resetWhen(attendance.nextResetAt))
+        : full
+          ? say.checkInFull
+          : say.checkInLine(attendance.reward)),
+    "stats-quest-hint",
   );
   const checkButton = button(
     attendance.checkedInToday
@@ -4409,20 +4862,24 @@ function statsTickets(state, say) {
   );
   checkButton.classList.add("stats-checkin-go");
   checkButton.disabled = attendance.checkedInToday || Boolean(state.checkingIn);
-  check.append(checkText, checkButton);
-  section.append(check);
+  check.append(hint, checkButton);
 
-  // 오늘 할 일
+  section.append(head, weekDots((key) => checked.has(key)), check);
+  return section;
+}
+
+/** Todo — 오늘 할 일 세 가지(냐키 쓰다듬기 · 단어 추가하기 · 복습하기). 오른쪽엔 한 개수만. */
+function statsTodo(state, say) {
+  const { quests } = state.data.today;
+  const section = document.createElement("section");
+  section.className = "stats-section stats-todo";
+  section.setAttribute("aria-label", "Todo");
+
   const doneCount = [quests.pet, quests.addWord, quests.review].filter((quest) => quest.status === "done").length;
-  const questHead = document.createElement("div");
-  questHead.className = "stats-head";
-  questHead.append(
-    sheetText("오늘 할 일", "stats-quest-title"),
-    textSpan(
-      quests.rewarded ? say.questsDone(quests.reward) : `${doneCount}/3 · 다 하면 ${quests.reward}장`,
-      `stats-streak${quests.rewarded ? " on" : ""}`,
-    ),
-  );
+  const head = document.createElement("div");
+  head.className = "stats-head";
+  head.append(sheetText("Todo", "stats-label"), textSpan(`${doneCount}/3`, `stats-streak${doneCount === 3 ? " on" : ""}`));
+
   const list = document.createElement("ul");
   list.className = "stats-quests";
   list.append(
@@ -4444,16 +4901,7 @@ function statsTickets(state, say) {
       quests.review.status === "open" ? ["복습하기", reviewFromStats] : null,
     ),
   );
-  section.append(questHead, list);
-
-  if (tickets?.plan === "free") {
-    const pro = document.createElement("button");
-    pro.type = "button";
-    pro.className = "stats-pro";
-    pro.textContent = "Pro는 출석 · 오늘 할 일마다 5장";
-    pro.addEventListener("click", () => window.nyaki.openPricing());
-    section.append(pro);
-  }
+  section.append(head, list);
   return section;
 }
 
@@ -4499,31 +4947,6 @@ function statsToday(state, say) {
   cat.innerHTML = lyingCatSvg(null);
   stage.append(cat, card);
   return stage;
-}
-
-/** 이번 주 — 월~일 점 일곱 개(복습한 날은 채운 점, 오늘은 테두리, 아직 안 온 날은 옅게)와 연속 일수. */
-function statsWeek(state, say) {
-  const reviewed = countsByDay(state.data.reviewed);
-  const section = document.createElement("section");
-  section.className = "stats-section";
-  const head = document.createElement("div");
-  head.className = "stats-head";
-  const streak = studyStreak(reviewed);
-  head.append(
-    sheetText("이번 주", "stats-label"),
-    textSpan(streak > 0 ? say.statsStreak(streak) : say.statsNoStreak, `stats-streak${streak > 0 ? " on" : ""}`),
-  );
-  const days = document.createElement("div");
-  days.className = "stats-week";
-  for (const day of weekDays(reviewed)) {
-    const cell = document.createElement("span");
-    cell.className = ["stats-day", day.on && "on", day.today && "today", day.future && "future"].filter(Boolean).join(" ");
-    const dot = document.createElement("i");
-    cell.append(dot, document.createTextNode(day.label));
-    days.append(cell);
-  }
-  section.append(head, days);
-  return section;
 }
 
 /** 14일 그래프 — 복습 | 추가를 칸 단추로 바꾼다. 가장 많았던 날은 진하게 + MAX. */
@@ -4649,8 +5072,10 @@ function renderStats() {
       ],
     ]);
   } else {
-    if (state.data.today) body.append(statsTickets(state, say));
-    body.append(statsToday(state, say), statsWeek(state, say), statsChart(state, say));
+    if (state.data.today) {
+      body.append(statsTickets(state, say), statsAttendance(state, say), statsTodo(state, say));
+    }
+    body.append(statsToday(state, say), statsChart(state, say));
     const end = document.createElement("div");
     end.className = "stats-end";
     if (state.stale) end.append(sheetText(say.statsStale(agoText(state.at)), "stats-note"));

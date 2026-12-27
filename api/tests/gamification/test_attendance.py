@@ -228,3 +228,32 @@ def test_check_in_needs_login() -> None:
     app.dependency_overrides.pop(get_current_user_id, None)
 
     assert TestClient(app).post("/v1/attendance").status_code == 401
+
+
+def test_week_lists_this_weeks_check_ins(clock) -> None:
+    """기록 화면의 '출석' 점 — 이번 주(월요일부터 오늘까지) 출석한 날만, 지난주는 빠진다."""
+    client, _ = _client()
+    # 2026-10-08은 목요일. 지난주 일요일(10/4)과 이번 주 월 · 수에 출석한다.
+    for day in (4, 5, 7):
+        clock["kst"] = datetime(2026, 10, day, 12, 0, tzinfo=KST)
+        client.post("/v1/attendance")
+    clock["kst"] = datetime(2026, 10, 8, 12, 0, tzinfo=KST)
+
+    before = client.get("/v1/progress").json()["attendance"]
+    body = client.post("/v1/attendance").json()
+
+    assert before["week"] == ["2026-10-05", "2026-10-07"]
+    assert body["week"] == ["2026-10-05", "2026-10-07", "2026-10-08"]
+    assert body["streak"] == 2
+
+
+def test_week_starts_on_monday_at_5am(clock) -> None:
+    """월요일 새벽 4시는 아직 지난주 일요일이다 — 그 출석은 이번 주 점에 들어가지 않는다."""
+    client, _ = _client()
+    clock["kst"] = datetime(2026, 10, 12, 4, 0, tzinfo=KST)
+    client.post("/v1/attendance")
+    clock["kst"] = datetime(2026, 10, 12, 9, 0, tzinfo=KST)
+
+    week = client.get("/v1/progress").json()["attendance"]["week"]
+
+    assert week == []

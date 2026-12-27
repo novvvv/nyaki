@@ -927,6 +927,8 @@ export interface Attendance {
   nextResetAt: string;
   /** 출석하면 받는 티켓(무료 1 · Pro 5 · Max 10) */
   reward: number;
+  /** 이번 주(월요일 ~ 오늘, 냐키의 하루) 출석한 날 "YYYY-MM-DD". 예전 서버는 안 보낸다 — 빈 목록 */
+  week: string[];
 }
 
 type ApiAttendance = {
@@ -934,6 +936,7 @@ type ApiAttendance = {
   streak: number;
   next_reset_at: string;
   reward?: number;
+  week?: string[];
 };
 
 function toAttendance(value: ApiAttendance): Attendance {
@@ -942,6 +945,7 @@ function toAttendance(value: ApiAttendance): Attendance {
     streak: value.streak,
     nextResetAt: value.next_reset_at,
     reward: value.reward ?? 0,
+    week: value.week ?? [],
   };
 }
 
@@ -1063,6 +1067,7 @@ export async function checkIn(token: string): Promise<CheckInResult> {
     date: string;
     streak: number;
     next_reset_at: string;
+    week?: string[];
     tickets: ApiWallet;
   }>("/v1/attendance", token, { method: "POST" });
   const tickets = toWallet(body.tickets);
@@ -1076,6 +1081,7 @@ export async function checkIn(token: string): Promise<CheckInResult> {
       streak: body.streak,
       nextResetAt: body.next_reset_at,
       reward: tickets.attendance,
+      week: body.week ?? [],
     },
   };
 }

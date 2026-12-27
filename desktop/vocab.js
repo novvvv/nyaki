@@ -165,23 +165,83 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
    * 단어장 시트 · 복습 단어장 고르기 — [{ id, title, itemCount, masteryRate, due }](사용자가 정한 순서).
    * 집계 · 복습 수를 못 받으면 0으로 그린다(목록은 그대로 보인다).
    */
+  /**
+   * 단어장 시트 · 복습 단어장 고르기 — { books, folders }.
+   * books: [{ id, title, folderId, createdAt, itemCount, masteryRate, due }](서버 순서),
+   * folders: [{ id, title, createdAt }](서버 순서). 폴더는 한 단계뿐이다 — 폴더 안에 폴더는 없다.
+   */
   async function books() {
-    const [list, summaries, counts] = await Promise.all([
+    const [list, folderList, summaries, counts] = await Promise.all([
       api("GET", "/v1/word-books"),
+      api("GET", "/v1/folders").catch(() => []),
       api("GET", "/v1/word-books/summaries").catch(() => []),
       dueCounts().catch(() => ({ total: 0, byBook: {} })),
     ]);
     const byId = new Map((Array.isArray(summaries) ? summaries : []).map((row) => [row?.word_book_id, row]));
-    return (Array.isArray(list) ? list : []).map((book) => {
-      const summary = byId.get(book.id);
-      return {
-        id: book.id,
-        title: String(book.title ?? ""),
-        itemCount: Number(summary?.item_count) || 0,
-        masteryRate: Number(summary?.mastery_rate) || 0,
-        due: counts.byBook[book.id] ?? 0,
-      };
+    const folders = (Array.isArray(folderList) ? folderList : [])
+      .filter((folder) => folder?.id && !folder.is_deleted)
+      .map((folder) => ({ id: folder.id, title: String(folder.title ?? ""), createdAt: folder.created_at ?? null }));
+    const folderIds = new Set(folders.map((folder) => folder.id));
+    return {
+      folders,
+      books: (Array.isArray(list) ? list : []).map((book) => {
+        const summary = byId.get(book.id);
+        return {
+          id: book.id,
+          title: String(book.title ?? ""),
+          // 지워진 폴더에 걸린 단어장은 폴더 밖으로 보여 준다.
+          folderId: folderIds.has(book.folder_id) ? book.folder_id : null,
+          createdAt: book.created_at ?? null,
+          itemCount: Number(summary?.item_count) || 0,
+          masteryRate: Number(summary?.mastery_rate) || 0,
+          due: counts.byBook[book.id] ?? 0,
+        };
+      }),
+    };
+  }
+
+  /**
+   * 단어장을 만들거나 고친다(PUT /v1/word-books/{id}) — 웹 단어장 화면과 같다. id가 없으면 새로 만든다
+   * (서버가 맨 뒤 자리를 준다). 고칠 때는 보낸 칸만 덮어쓰므로(exclude_unset) 이름 · 폴더만 보내고,
+   * 생성 시각은 원래 값을 그대로 보낸다. folderId: 폴더 id, null이면 폴더 밖, undefined면 그대로.
+   */
+  async function saveBook({ id, title, folderId, createdAt }) {
+    const at = new Date().toISOString();
+    const bookId = id || `book-${crypto.randomUUID()}`;
+    const body = {
+      id: bookId,
+      title: String(title).trim(),
+      created_at: createdAt || at,
+      updated_at: at,
+      is_deleted: false,
+    };
+    if (folderId !== undefined) body.folder_id = folderId;
+    const saved = await api("PUT", `/v1/word-books/${encodeURIComponent(bookId)}`, body);
+    return { id: saved?.id ?? bookId };
+  }
+
+  /** 단어장을 지운다(안의 단어 · 카드도 서버가 함께 지운다). */
+  async function deleteBook(id) {
+    await api("DELETE", `/v1/word-books/${encodeURIComponent(id)}`);
+  }
+
+  /** 폴더를 만들거나 이름을 바꾼다(PUT /v1/folders/{id}). 순서는 안 보낸다 — 새 폴더는 맨 뒤, 고치면 그대로. */
+  async function saveFolder({ id, title, createdAt }) {
+    const at = new Date().toISOString();
+    const folderId = id || `folder-${crypto.randomUUID()}`;
+    const saved = await api("PUT", `/v1/folders/${encodeURIComponent(folderId)}`, {
+      id: folderId,
+      title: String(title).trim(),
+      created_at: createdAt || at,
+      updated_at: at,
+      is_deleted: false,
     });
+    return { id: saved?.id ?? folderId };
+  }
+
+  /** 폴더와 **그 안의 단어장까지** 지운다. 화면이 한 번 더 물은 뒤에 부른다. */
+  async function deleteFolder(id) {
+    await api("DELETE", `/v1/folders/${encodeURIComponent(id)}`);
   }
 
   /** 지금 있는 단어장 id — 복습할 단어장 고른 것 중 지워진 것을 거른다. */
@@ -268,6 +328,10 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     dueCounts,
     dueCards,
     books,
+    saveBook,
+    deleteBook,
+    saveFolder,
+    deleteFolder,
     bookIds,
     bookWords,
     sendGrades,
@@ -285,6 +349,8 @@ function toAttendance(value) {
     streak: Number(value?.streak) || 0,
     nextResetAt: typeof value?.next_reset_at === "string" ? value.next_reset_at : null,
     reward: Number(value?.reward) || 0,
+    // 이번 주(월요일 ~ 오늘, 냐키의 하루) 출석한 날 "YYYY-MM-DD" — 기록 화면 '출석'의 점 일곱 개
+    week: Array.isArray(value?.week) ? value.week.filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)) : [],
   };
 }
 

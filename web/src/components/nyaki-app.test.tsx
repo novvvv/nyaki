@@ -75,8 +75,16 @@ vi.mock("@/components/word-form", () => ({
   ),
 }));
 
-vi.mock("@/components/web-home", () => ({
-  WebHome: () => <p>대시보드 내용</p>,
+// 기록 시트 안(출석 · Todo · 그래프)은 nyaki-app-stats.test.tsx에서 시험한다 — 여기서는 열고 닫기만.
+vi.mock("@/components/nyaki-app-stats", () => ({
+  StatsSheet: ({ onClose }: { onClose: () => void }) => (
+    <section role="dialog" aria-label="기록">
+      <p>기록 내용</p>
+      <button type="button" onClick={onClose}>
+        채팅으로 돌아가기
+      </button>
+    </section>
+  ),
 }));
 
 // 티켓 찢기 · 받기 움직임은 그리지 않는다(브라우저의 동작 줄이기 확인이 테스트 환경에 없다).
@@ -193,6 +201,14 @@ describe("휴대폰 냐키", () => {
     // 답의 **굵게**는 기호 없이 굵은 글씨로
     expect(screen.getByText("와카라세테").tagName).toBe("B");
     expect(screen.getByLabelText("AI 티켓 7장 남음")).toBeInTheDocument();
+    // 얼굴은 웹 채팅과 같은 그림(하얀 고양이 전신)을 동그랗게 자른 것 — 첫 화면 큰 얼굴과 말풍선 옆
+    const faces = document.querySelectorAll(
+      ".nyk-intro-face img, .nyk-face img",
+    );
+    expect(faces.length).toBeGreaterThan(1);
+    faces.forEach((face) =>
+      expect(face.getAttribute("src")).toMatch(/\/nyaki\/cat\/normal\.svg$/),
+    );
   });
 
   it("물으면 앞 대화와 함께 보내고, 받은 답을 기록에 남긴다", async () => {
@@ -325,13 +341,13 @@ describe("휴대폰 냐키", () => {
     expect(addChatAdded).not.toHaveBeenCalled();
   });
 
-  it("기록 단추는 대시보드를 시트로 열고, ‹로 닫으면 채팅 그대로", async () => {
+  it("기록 단추는 기록 시트를 열고, ‹로 닫으면 채팅 그대로", async () => {
     const user = userEvent.setup();
     render(<NyakiApp />);
     await screen.findByText("生意気な妹を");
     await user.click(screen.getByRole("button", { name: "기록" }));
     const sheet = screen.getByRole("dialog", { name: "기록" });
-    expect(within(sheet).getByText("대시보드 내용")).toBeInTheDocument();
+    expect(within(sheet).getByText("기록 내용")).toBeInTheDocument();
 
     await user.click(
       within(sheet).getByRole("button", { name: "채팅으로 돌아가기" }),

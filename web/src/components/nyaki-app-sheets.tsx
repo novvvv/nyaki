@@ -11,10 +11,11 @@ import {
   savePushSubscription,
 } from "@/lib/api-client";
 import {
-  REVIEW_SIZES,
+  clampReviewSize,
+  REVIEW_SIZE_MAX,
+  REVIEW_SIZE_MIN,
   saveReviewPrefs,
   useReviewPrefs,
-  type ReviewSize,
 } from "@/lib/phone-review";
 import {
   currentSubscription,
@@ -31,17 +32,20 @@ import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
 /**
  * 휴대폰 냐키(/app)의 시트 — 맥 냐키처럼 채팅을 덮는 화면(단어장에 추가 · 기록 · 설정).
  * 머리말 왼쪽 ‹(또는 휴대폰 뒤로 가기 · Esc)로 닫으면 보던 채팅이 그대로 있다.
- * site면 안에 넣는 웹 화면(단어 추가 폼 · 대시보드)이 웹과 같아 보이게 사이트 바탕 · 글꼴을 쓴다.
+ * site면 안에 넣는 웹 화면(단어 추가 폼)이 웹과 같아 보이게 사이트 바탕 · 글꼴을 쓴다.
  */
 export function AppSheet({
   title,
   site = false,
   onClose,
+  action,
   children,
 }: {
   title: string;
   site?: boolean;
   onClose: () => void;
+  /** 머리말 오른쪽 단추(단어장의 + 새로 만들기 등). 없으면 비워 둔다. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -72,7 +76,7 @@ export function AppSheet({
           </svg>
         </button>
         <h2 className="nyk-sheet-title">{title}</h2>
-        <span aria-hidden />
+        {action ?? <span aria-hidden />}
       </header>
       <div className="nyk-sheet-body">{children}</div>
     </section>
@@ -151,28 +155,45 @@ function Switch({
   );
 }
 
-const SIZE_OPTIONS = REVIEW_SIZES.map((size) => ({
-  value: String(size) as `${ReviewSize}`,
-  label: `${size}장`,
-}));
-
 /** 복습 — 한 번에 볼 카드 · 랜덤 섞기 · 사진을 카드 배경으로(맥 냐키 설정과 같다, 이 기기에 남는다). */
 function ReviewOptions() {
   const prefs = useReviewPrefs();
+  // 적는 동안은 칸 글자만 — 칸을 벗어나거나 Enter를 누르면 1~100 안의 정수로 맞춰 남긴다.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  function commitSize() {
+    if (draft === null) return;
+    const size = clampReviewSize(draft) ?? prefs.size;
+    setDraft(null);
+    if (size !== prefs.size) saveReviewPrefs({ size });
+  }
+
   return (
     <>
       <div className="nyk-setting">
-        <span className="nyk-setting-label">한 번에 볼 카드</span>
-        <Choice
-          label="한 번에 볼 카드"
-          options={SIZE_OPTIONS}
-          value={String(prefs.size) as `${ReviewSize}`}
-          onChange={(value) =>
-            saveReviewPrefs({ size: Number(value) as ReviewSize })
-          }
-        />
+        <label className="nyk-setting-label" htmlFor="nyk-review-size">
+          한 번에 볼 카드
+        </label>
+        <span className="nyk-number">
+          <input
+            id="nyk-review-size"
+            type="number"
+            inputMode="numeric"
+            min={REVIEW_SIZE_MIN}
+            max={REVIEW_SIZE_MAX}
+            value={draft ?? String(prefs.size)}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commitSize}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+          장
+        </span>
       </div>
-      <p className="nyk-setting-help">다 보면 더 하기로 이어서 볼 수 있다냥.</p>
+      <p className="nyk-setting-help">
+        1장부터 100장까지 적어 달라냥. 다 보면 더 하기로 이어서 볼 수 있다냥.
+      </p>
       <div className="nyk-setting">
         <span className="nyk-setting-label">랜덤 섞기</span>
         <Switch

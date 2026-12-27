@@ -74,6 +74,7 @@ function progress(overrides: Partial<Progress> = {}): Progress {
       streak: 2,
       nextResetAt: NEXT_RESET,
       reward: 1,
+      week: [],
     },
     tickets: { ...WALLET, left: 10 },
     ...overrides,
@@ -98,6 +99,7 @@ describe("마이페이지 — 출석", () => {
         streak: 3,
         nextResetAt: NEXT_RESET,
         reward: 1,
+        week: [],
       },
     });
     render(<MyPage />);
@@ -124,6 +126,7 @@ describe("마이페이지 — 출석", () => {
           streak: 5,
           nextResetAt: NEXT_RESET,
           reward: 1,
+          week: [],
         },
       }),
     );
@@ -157,6 +160,7 @@ describe("마이페이지 — 출석", () => {
         streak: 3,
         nextResetAt: NEXT_RESET,
         reward: 1,
+        week: [],
       },
     });
 

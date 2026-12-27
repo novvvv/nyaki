@@ -209,7 +209,7 @@ function settingsFile() {
  * 버전(Electron)을 로그인 항목에 넣으면 안 되니 설정 화면에도 보이지 않는다.
  * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewEvery: 알림 간격(분, 5~1440).
  * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 밤 11시~아침 8시에는
- * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수. reviewShuffle: 랜덤 섞기 — 오늘 복습할
+ * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수(1~100장, 직접 적는다). reviewShuffle: 랜덤 섞기 — 오늘 복습할
  * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로). reviewBooks: 복습할 단어장(id 목록, null이면 전체)
  * — 복습 머리말의 단어장 고르기로 바꾼다. 복습 알림 숫자도 이 단어장 것만 센다.
  * chatWide: 크게 보기 — 채팅 머리말의 단추로 켜고 끈다. 창이 왼쪽으로 넓어지고 캐릭터 자리는 그대로.
@@ -240,10 +240,9 @@ const PREF_CHOICES = {
   skin: ["minimal", "nyaki"],
   theme: ["system", "light", "dark"],
   reviewAlert: ["bubble", "notify", "both"],
-  reviewSize: [5, 10, 20],
 };
 /** 적는 숫자 설정 — [가장 작은 값, 가장 큰 값](정수) */
-const PREF_NUMBERS = { reviewEvery: [5, 1440] };
+const PREF_NUMBERS = { reviewEvery: [5, 1440], reviewSize: [1, 100] };
 
 /** 복습할 단어장 — null(전체) 또는 단어장 id 목록(빈 목록은 '고른 단어장 없음'). */
 function validBooks(value) {
@@ -1286,7 +1285,8 @@ ipcMain.handle("nyaki:set-pref", (_event, key, value) => {
 // 한 장 채점 · 끝냄.
 ipcMain.handle("nyaki:review-cards", async (_event, limit, exclude) => {
   if (!review || !auth?.account()) return { error: "login" };
-  const size = PREF_CHOICES.reviewSize.includes(limit) ? limit : prefs.reviewSize;
+  const [min, max] = PREF_NUMBERS.reviewSize;
+  const size = Number.isInteger(limit) && limit >= min && limit <= max ? limit : prefs.reviewSize;
   const seen = Array.isArray(exclude) ? exclude.filter((id) => typeof id === "string").slice(0, 1000) : [];
   try {
     // books — 지금 복습할 단어장(지워진 단어장을 걸렀으면 바뀐 값). 화면이 머리말 글을 맞춘다.
@@ -1320,14 +1320,59 @@ ipcMain.handle("nyaki:stats", async () => {
 
 ipcMain.on("nyaki:review-finished", () => review?.reviewed());
 
-// 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, itemCount, masteryRate, due }] } · { error }.
+// 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, folderId, createdAt, itemCount, masteryRate, due }],
+// folders: [{ id, title, createdAt }] } · { error }.
 ipcMain.handle("nyaki:books", async () => {
   if (!vocab || !auth?.account()) return { error: "login" };
   try {
-    return { books: await vocab.books() };
+    return await vocab.books();
   } catch (error) {
     if (error?.status === 401) return { error: "login" };
     return { error: speak("단어장을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "단어장을 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
+  }
+});
+
+/** 화면이 보낸 id · 이름 · 시각 — 모양만 본다(서버가 한 번 더 본다). */
+const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 80;
+const validTitle = (value) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 200;
+const validAt = (value) => value == null || (typeof value === "string" && value.length <= 40);
+
+/**
+ * 단어장 시트에서 고치기 — 단어장 · 폴더 만들기 · 이름 바꾸기 · 폴더 옮기기 · 지우기(웹 단어장 화면과 같은 API).
+ * { ok: true, id } · { error }.
+ */
+ipcMain.handle("nyaki:edit-library", async (_event, change) => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  const { action, id, title, folderId, createdAt } = change ?? {};
+  try {
+    if (action === "save-book") {
+      if ((id != null && !validId(id)) || !validTitle(title) || !validAt(createdAt)) return { error: "failed" };
+      if (folderId !== undefined && folderId !== null && !validId(folderId)) return { error: "failed" };
+      return { ok: true, ...(await vocab.saveBook({ id, title, folderId, createdAt })) };
+    }
+    if (action === "move-book") {
+      if (!validId(id) || !validTitle(title) || !validAt(createdAt)) return { error: "failed" };
+      if (folderId !== null && !validId(folderId)) return { error: "failed" };
+      return { ok: true, ...(await vocab.saveBook({ id, title, folderId, createdAt })) };
+    }
+    if (action === "delete-book") {
+      if (!validId(id)) return { error: "failed" };
+      await vocab.deleteBook(id);
+      return { ok: true, id };
+    }
+    if (action === "save-folder") {
+      if ((id != null && !validId(id)) || !validTitle(title) || !validAt(createdAt)) return { error: "failed" };
+      return { ok: true, ...(await vocab.saveFolder({ id, title, createdAt })) };
+    }
+    if (action === "delete-folder") {
+      if (!validId(id)) return { error: "failed" };
+      await vocab.deleteFolder(id);
+      return { ok: true, id };
+    }
+    return { error: "failed" };
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: speak("바꾸지 못했어요. 잠시 뒤 다시 해 주세요.", "못 바꿨다냥. 잠시 뒤 다시 해 달라냥.") };
   }
 });
 
@@ -1384,6 +1429,7 @@ ipcMain.on("nyaki:open-web", (_event, page, id) => {
   let url = base;
   if (page === "dashboard") url = `${base}/dashboard`;
   else if (page === "word-books") url = `${base}/word-books`;
+  else if (page === "my") url = `${base}/my`;
   else if (page === "word-book" && typeof id === "string" && id && id.length <= 200) {
     url = `${base}/word-books/${encodeURIComponent(id)}`;
   }

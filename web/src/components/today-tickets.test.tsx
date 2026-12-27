@@ -48,6 +48,7 @@ function data(overrides: Partial<DailyTicketsData> = {}): DailyTicketsData {
       streak: 2,
       nextResetAt: nextFive(),
       reward: 1,
+      week: [],
     },
     quests: QUESTS,
     tickets: WALLET,
@@ -82,6 +83,7 @@ describe("오늘의 티켓", () => {
             streak: 3,
             nextResetAt: nextFive(),
             reward: 1,
+            week: [],
           },
         })}
         skin="minimal"

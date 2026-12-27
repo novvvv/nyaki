@@ -14,6 +14,8 @@ class AttendanceInfo(BaseModel):
     next_reset_at: datetime
     # 출석하면 받는 티켓(무료 1 · Pro 5 · Max 10)
     reward: int = 0
+    # 이번 주(월요일 ~ 오늘, 냐키의 하루) 출석한 날. 기록 화면이 점 일곱 개로 그린다.
+    week: list[date] = []
 
 
 class QuestInfo(BaseModel):
@@ -96,6 +98,8 @@ class CheckInResponse(BaseModel):
     date: date
     streak: int
     next_reset_at: datetime
+    # 이번 주 출석한 날(진행도의 attendance.week와 같다)
+    week: list[date] = []
     tickets: TicketsInfo
 
 

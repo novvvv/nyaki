@@ -6,22 +6,34 @@ import { useSyncExternalStore } from "react";
  * 휴대폰 냐키(/app) 복습 — 맥 냐키 복습(desktop/review.js)과 같은 규칙.
  *
  * - 랜덤 섞기(처음 켜짐): 오늘 복습할 카드를 최대 200장 받아 그중에서 무작위로 고른다. 끄면 오래 밀린 순서대로.
- * - 한 번에 볼 카드 수: 5 · 10 · 20장(처음 10장). 다 보면 '더 하기'로 이어서 본다.
+ * - 한 번에 볼 카드 수: 1~100장을 직접 적는다(처음 10장). 다 보면 '더 하기'로 이어서 본다.
  * - 사진을 카드 배경으로(처음 꺼짐): 사진이 있는 단어 카드는 사진을 카드 전체에 깐다.
  * - 단어장 고르기: 복습 머리말에서 고른다. null이면 모든 단어장. 고른 단어장 카드만 서버가 준다.
  *
  * 설정은 이 기기(브라우저)에만 남는다 — 맥 설정과 같이 기기마다 다른 화면 설정이다.
  */
 
-export const REVIEW_SIZES = [5, 10, 20] as const;
-export type ReviewSize = (typeof REVIEW_SIZES)[number];
+/** 한 번에 볼 카드 수 — 직접 적는다(맥 냐키 설정과 같은 범위). */
+export const REVIEW_SIZE_MIN = 1;
+export const REVIEW_SIZE_MAX = 100;
+
+/** 적은 값을 범위 안의 정수로 — 숫자가 아니면 null. */
+export function clampReviewSize(value: unknown): number | null {
+  const number =
+    typeof value === "string" ? Number(value.trim() || NaN) : value;
+  if (typeof number !== "number" || !Number.isFinite(number)) return null;
+  return Math.min(
+    REVIEW_SIZE_MAX,
+    Math.max(REVIEW_SIZE_MIN, Math.round(number)),
+  );
+}
 
 /** 랜덤 섞기 — 이만큼 받아 그 안에서 고른다(서버 /v1/review/due 한 번의 최대치). */
 export const SHUFFLE_POOL = 200;
 
 export interface PhoneReviewPrefs {
   shuffle: boolean;
-  size: ReviewSize;
+  size: number;
   photoBg: boolean;
   /** 고른 단어장. null이면 모든 단어장 */
   books: string[] | null;
@@ -45,9 +57,10 @@ function parse(raw: string | null): PhoneReviewPrefs {
         typeof value.shuffle === "boolean"
           ? value.shuffle
           : DEFAULT_PREFS.shuffle,
-      size: REVIEW_SIZES.includes(value.size as ReviewSize)
-        ? (value.size as ReviewSize)
-        : DEFAULT_PREFS.size,
+      size:
+        typeof value.size === "number"
+          ? (clampReviewSize(value.size) ?? DEFAULT_PREFS.size)
+          : DEFAULT_PREFS.size,
       photoBg:
         typeof value.photoBg === "boolean"
           ? value.photoBg

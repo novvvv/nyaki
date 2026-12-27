@@ -36,6 +36,11 @@ class QuestsInfo(BaseModel):
     reward: int
     # 오늘 보상을 이미 받았나
     rewarded: bool
+    # 오늘 실제로 넣은 장수(가득 차 있었으면 0) — 효과에는 이 숫자를 쓴다
+    reward_amount: int = 0
+    # 받았는데 아직 어느 기기도 효과를 보여 주지 않았다. 보여 주기 전에
+    # POST /v1/progress/reward-seen으로 먼저 잡는다 — 잡은 한 기기만 보여 준다.
+    reward_unseen: bool = False
 
 
 class TicketsInfo(BaseModel):
@@ -92,6 +97,17 @@ class CheckInResponse(BaseModel):
     streak: int
     next_reset_at: datetime
     tickets: TicketsInfo
+
+
+class RewardSeenResponse(BaseModel):
+    """오늘 할 일 보상 효과를 이 기기가 보여 줘도 되나."""
+
+    # True면 이 기기가 보여 준다. 다른 기기가 먼저 잡았거나 보여 줄 게 없으면 False
+    show: bool
+    # 보여 줄 장수(실제로 넣은 장수)
+    amount: int = 0
+    # 지금 지갑 — 효과가 끝나면 남은 장수를 이 숫자로 맞춘다
+    tickets: "TicketsInfo"
 
 
 class PetResponse(BaseModel):

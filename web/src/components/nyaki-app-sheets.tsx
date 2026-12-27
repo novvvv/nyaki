@@ -11,6 +11,12 @@ import {
   savePushSubscription,
 } from "@/lib/api-client";
 import {
+  REVIEW_SIZES,
+  saveReviewPrefs,
+  useReviewPrefs,
+  type ReviewSize,
+} from "@/lib/phone-review";
+import {
   currentSubscription,
   everyLabel,
   PushDenied,
@@ -142,6 +148,56 @@ function Switch({
     >
       <span aria-hidden />
     </button>
+  );
+}
+
+const SIZE_OPTIONS = REVIEW_SIZES.map((size) => ({
+  value: String(size) as `${ReviewSize}`,
+  label: `${size}장`,
+}));
+
+/** 복습 — 한 번에 볼 카드 · 랜덤 섞기 · 사진을 카드 배경으로(맥 냐키 설정과 같다, 이 기기에 남는다). */
+function ReviewOptions() {
+  const prefs = useReviewPrefs();
+  return (
+    <>
+      <div className="nyk-setting">
+        <span className="nyk-setting-label">한 번에 볼 카드</span>
+        <Choice
+          label="한 번에 볼 카드"
+          options={SIZE_OPTIONS}
+          value={String(prefs.size) as `${ReviewSize}`}
+          onChange={(value) =>
+            saveReviewPrefs({ size: Number(value) as ReviewSize })
+          }
+        />
+      </div>
+      <p className="nyk-setting-help">다 보면 더 하기로 이어서 볼 수 있다냥.</p>
+      <div className="nyk-setting">
+        <span className="nyk-setting-label">랜덤 섞기</span>
+        <Switch
+          label="랜덤 섞기"
+          checked={prefs.shuffle}
+          onChange={(shuffle) => saveReviewPrefs({ shuffle })}
+        />
+      </div>
+      <p className="nyk-setting-help">
+        오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로
+        나온다냥.
+      </p>
+      <div className="nyk-setting">
+        <span className="nyk-setting-label">사진을 카드 배경으로</span>
+        <Switch
+          label="사진을 카드 배경으로"
+          checked={prefs.photoBg}
+          onChange={(photoBg) => saveReviewPrefs({ photoBg })}
+        />
+      </div>
+      <p className="nyk-setting-help">
+        사진이 있는 카드는 사진을 카드 전체에 깐다냥. 끄면 뒤집었을 때 뜻 아래에
+        작게 보인다냥.
+      </p>
+    </>
   );
 }
 
@@ -375,7 +431,8 @@ const FORGET_MS = 3000;
 const ARM_MS = 3000;
 
 /**
- * 설정 시트 — 화면(스킨 · 밝기, 이 기기에만 남는다), 복습 알림(웹 푸시, 이 기기),
+ * 설정 시트 — 화면(스킨 · 밝기, 이 기기에만 남는다), 복습(카드 수 · 랜덤 섞기 · 사진 배경, 이 기기),
+ * 복습 알림(웹 푸시, 이 기기),
  * 기록(맥과 같이 보는 채팅 기록 지우기),
  * 계정(로그아웃), 그 밖의 설정은 마이페이지로. 말투는 냐키 냥체.
  */
@@ -454,6 +511,10 @@ export function SettingsSheet({
             이 기기에만 남는다냥. 시스템은 휴대폰의 라이트 · 다크 설정을
             따라간다냥.
           </p>
+        </Group>
+
+        <Group title="복습">
+          <ReviewOptions />
         </Group>
 
         <Group title="복습 알림">

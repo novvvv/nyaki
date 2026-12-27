@@ -10,7 +10,7 @@ import { useInstallState } from "@/lib/pwa";
 import { saveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-/** 주 메뉴 — 머리말과 폰의 아래 탭 바(mobile-tab-bar.tsx)가 같이 쓴다. */
+/** 주 메뉴 — 넓은 화면 머리말. 휴대폰은 냐키 채팅(/app)이 첫 화면이라 이 메뉴가 없다. */
 export const navItems = [
   { href: "/word-books", label: "단어장" },
   { href: "/review", label: "테스트" },
@@ -163,7 +163,8 @@ function Account({ pathname }: { pathname: string }) {
 /**
  * 머리말(로그인한 뒤의 화면) — 소개 페이지 머리말과 같은 모양. 왼쪽 로고, 이어서 메뉴,
  * 오른쪽 앱 다운로드 · 다크 전환 · 계정. 위에 붙어 있고 뒤가 살짝 비친다.
- * 폰 크기에서는 메뉴를 숨기고 아래 탭 바(MobileTabBar)가 대신한다 — 앱처럼.
+ * 휴대폰 크기에서는 감춘다 — 냐키 채팅(/app)이 첫 화면이고, 다른 화면은 위 바(AppTopBar)의
+ * ‹로 채팅에 돌아간다.
  */
 export function SiteHeader() {
   const pathname = usePathname();
@@ -171,7 +172,7 @@ export function SiteHeader() {
   const current = navItems.find((item) => isActive(pathname, item.href));
 
   return (
-    <header className="web-only sticky top-0 z-30 border-b border-ink/10 bg-cream/85 backdrop-blur-md">
+    <header className="web-only sticky top-0 z-30 border-b border-ink/10 bg-cream/85 backdrop-blur-md max-md:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-6">
         {/* 로그인했으면 대시보드로 — 소개 페이지(/)는 로그인 전 사람을 위한 곳이다. */}
         <AppLogo href={user ? "/dashboard" : "/"} />

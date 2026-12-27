@@ -3,12 +3,20 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
-from .schemas import CheckInResponse, PetResponse, ProgressResponse, ProgressSettingsRequest
+from .schemas import (
+    CheckInResponse,
+    PetResponse,
+    ProgressResponse,
+    ProgressSettingsRequest,
+    RewardSeenResponse,
+)
 from .services import (
     attendance_status,
     check_in,
+    claim_reward_effect,
     complete_quest,
     get_progress,
+    mark_reward_seen,
     quests_info,
     tickets_info,
     update_settings,
@@ -54,11 +62,30 @@ def post_pet(
     user_id: str = Depends(get_current_user_id),
 ) -> PetResponse:
     granted = complete_quest(session, user_id, "pet_cat")
+    if granted > 0:
+        # 누른 기기가 그 자리에서 효과를 보여 준다 — 다른 기기에서 다시 나오지 않게.
+        mark_reward_seen(session, user_id)
     session.commit()
     return PetResponse(
         granted=granted,
         quests=quests_info(session, user_id),
         tickets=tickets_info(session, user_id),
+    )
+
+
+# [API] 오늘 할 일 보상 효과 — 계정에 한 번만
+#   - method : POST /v1/progress/reward-seen
+#   - 채점 · 단어 저장으로 조용히 들어간 보상을 화면이 보여 주기 전에 부른다.
+#     처음 부른 기기 한 곳만 show=True를 받는다. 다시 불러도 안전하다.
+@router.post("/reward-seen", response_model=RewardSeenResponse)
+def post_reward_seen(
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_current_user_id),
+) -> RewardSeenResponse:
+    amount = claim_reward_effect(session, user_id)
+    session.commit()
+    return RewardSeenResponse(
+        show=amount > 0, amount=amount, tickets=tickets_info(session, user_id)
     )
 
 

@@ -826,10 +826,18 @@ export interface DueWords {
   cards: DueCard[];
 }
 
+/**
+ * 오늘 낼 카드. bookIds를 주면 그 단어장 카드만 서버가 고른다(휴대폰 냐키 복습의 단어장 고르기).
+ * 주지 않으면 모든 단어장이다.
+ */
 export async function fetchDueWords(
   token: string,
   limit: number,
+  bookIds?: readonly string[],
 ): Promise<DueWords> {
+  const books = (bookIds ?? [])
+    .map((id) => `&book_id=${encodeURIComponent(id)}`)
+    .join("");
   const body = await request<{
     cards: {
       id: string;
@@ -844,7 +852,7 @@ export async function fetchDueWords(
       } | null;
       preview: { again_seconds: number; good_seconds: number };
     }[];
-  }>(`/v1/review/due?limit=${limit}`, token);
+  }>(`/v1/review/due?limit=${limit}${books}`, token);
 
   return {
     cards: (body.cards ?? []).map((card) => ({
@@ -952,6 +960,13 @@ export interface Quests {
   reward: number;
   /** 오늘 보상을 이미 받았나 */
   rewarded: boolean;
+  /** 오늘 실제로 넣은 장수(가득 차 있었으면 0) — 효과에는 이 숫자를 쓴다 */
+  rewardAmount: number;
+  /**
+   * 받았는데 아직 어느 기기도 효과를 보여 주지 않았다. 보여 주기 전에 claimRewardEffect로
+   * 먼저 잡는다 — 잡은 한 기기만 보여 준다(웹 · 휴대폰 · 맥 어디서든 계정에 한 번).
+   */
+  rewardUnseen: boolean;
 }
 
 type ApiQuests = {
@@ -960,6 +975,8 @@ type ApiQuests = {
   review: Quest;
   reward: number;
   rewarded: boolean;
+  reward_amount?: number;
+  reward_unseen?: boolean;
 };
 
 function toQuests(value: ApiQuests): Quests {
@@ -969,6 +986,8 @@ function toQuests(value: ApiQuests): Quests {
     review: value.review,
     reward: value.reward,
     rewarded: value.rewarded,
+    rewardAmount: value.reward_amount ?? 0,
+    rewardUnseen: value.reward_unseen ?? false,
   };
 }
 
@@ -1078,6 +1097,31 @@ export async function petNyaki(token: string): Promise<PetResult> {
   return {
     granted: body.granted,
     quests: toQuests(body.quests),
+    tickets: toWallet(body.tickets),
+  };
+}
+
+export interface RewardClaim {
+  /** 이 기기가 효과를 보여 준다. 다른 기기가 먼저 잡았거나 보여 줄 게 없으면 false */
+  show: boolean;
+  /** 보여 줄 장수(실제로 넣은 장수) */
+  amount: number;
+  tickets: Wallet;
+}
+
+/**
+ * 오늘 할 일 보상 효과를 이 기기가 보여 줘도 되나(POST /v1/progress/reward-seen).
+ * 채점 · 단어 저장으로 조용히 들어간 보상을 계정에 한 번만 보여 주려고, 띄우기 전에 부른다.
+ */
+export async function claimRewardEffect(token: string): Promise<RewardClaim> {
+  const body = await request<{
+    show: boolean;
+    amount: number;
+    tickets: ApiWallet;
+  }>("/v1/progress/reward-seen", token, { method: "POST" });
+  return {
+    show: body.show,
+    amount: body.amount,
     tickets: toWallet(body.tickets),
   };
 }

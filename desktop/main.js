@@ -210,7 +210,8 @@ function settingsFile() {
  * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewEvery: 알림 간격(분, 5~1440).
  * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 밤 11시~아침 8시에는
  * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수. reviewShuffle: 랜덤 섞기 — 오늘 복습할
- * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로).
+ * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로). reviewBooks: 복습할 단어장(id 목록, null이면 전체)
+ * — 복습 머리말의 단어장 고르기로 바꾼다. 복습 알림 숫자도 이 단어장 것만 센다.
  * chatWide: 크게 보기 — 채팅 머리말의 단추로 켜고 끈다. 창이 왼쪽으로 넓어지고 캐릭터 자리는 그대로.
  */
 const prefs = {
@@ -231,6 +232,7 @@ const prefs = {
   reviewSize: 10,
   reviewShuffle: true,
   reviewPhotoBg: false,
+  reviewBooks: null,
   chatWide: false,
 };
 /** 고르는 설정의 값 — 여기도 PREF_NUMBERS에도 없는 설정은 켜고 끄는 것(true · false)이다. */
@@ -243,8 +245,19 @@ const PREF_CHOICES = {
 /** 적는 숫자 설정 — [가장 작은 값, 가장 큰 값](정수) */
 const PREF_NUMBERS = { reviewEvery: [5, 1440] };
 
+/** 복습할 단어장 — null(전체) 또는 단어장 id 목록(빈 목록은 '고른 단어장 없음'). */
+function validBooks(value) {
+  return (
+    value === null ||
+    (Array.isArray(value) &&
+      value.length <= 500 &&
+      value.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200))
+  );
+}
+
 function validPref(key, value) {
   if (!Object.hasOwn(prefs, key)) return false;
+  if (key === "reviewBooks") return validBooks(value);
   const choices = PREF_CHOICES[key];
   if (choices) return choices.includes(value);
   const range = PREF_NUMBERS[key];
@@ -1276,7 +1289,9 @@ ipcMain.handle("nyaki:review-cards", async (_event, limit, exclude) => {
   const size = PREF_CHOICES.reviewSize.includes(limit) ? limit : prefs.reviewSize;
   const seen = Array.isArray(exclude) ? exclude.filter((id) => typeof id === "string").slice(0, 1000) : [];
   try {
-    return { cards: await review.cards(size, seen) };
+    // books — 지금 복습할 단어장(지워진 단어장을 걸렀으면 바뀐 값). 화면이 머리말 글을 맞춘다.
+    const cards = await review.cards(size, seen);
+    return { cards, books: prefs.reviewBooks };
   } catch (error) {
     if (error?.status === 401) return { error: "login" };
     return { error: speak("카드를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "카드를 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
@@ -1293,7 +1308,7 @@ ipcMain.handle("nyaki:stats", async () => {
   try {
     const [counts, due, today] = await Promise.all([
       vocab.dailyStats(366, 14),
-      vocab.dueCount().catch(() => null),
+      (review ? review.dueCount() : vocab.dueCount()).catch(() => null),
       vocab.daily().catch(() => null),
     ]);
     return { ...counts, due, today };
@@ -1304,6 +1319,41 @@ ipcMain.handle("nyaki:stats", async () => {
 });
 
 ipcMain.on("nyaki:review-finished", () => review?.reviewed());
+
+// 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, itemCount, masteryRate, due }] } · { error }.
+ipcMain.handle("nyaki:books", async () => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  try {
+    return { books: await vocab.books() };
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: speak("단어장을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "단어장을 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
+  }
+});
+
+// 단어장 하나의 단어 — { words: [{ id, term, pronunciation, meaning }] } · { error }.
+ipcMain.handle("nyaki:book-words", async (_event, bookId) => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  if (typeof bookId !== "string" || !bookId || bookId.length > 200) return { error: "failed" };
+  try {
+    return { words: await vocab.bookWords(bookId) };
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: speak("단어를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "단어를 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
+  }
+});
+
+// 오늘 할 일 보상 효과 — 계정에 한 번만 보여 준다. 가장 먼저 물은 기기만 show(웹 · 휴대폰 · 맥 중).
+// { show, amount, tickets } · { error }.
+ipcMain.handle("nyaki:reward-seen", async () => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  try {
+    return await vocab.rewardSeen();
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: "failed" };
+  }
+});
 
 // 출석 — 하루 한 번(오전 5시에 바뀐다) 티켓을 받는다. { first, granted, attendance, tickets } · { error }.
 ipcMain.handle("nyaki:check-in", async () => {
@@ -1327,10 +1377,17 @@ ipcMain.handle("nyaki:pet", async () => {
   }
 });
 
-// 설정 화면의 바로가기 — nyaki.kr 첫 화면. 기록 화면의 "웹에서 자세히 보기"는 대시보드(page "dashboard").
-ipcMain.on("nyaki:open-web", (_event, page) => {
+// 설정 화면의 바로가기 — nyaki.kr 첫 화면. 기록 화면의 "웹에서 자세히 보기"는 대시보드(page "dashboard"),
+// 단어장 시트의 웹 고치기 · 만들기는 그 단어장(page "word-book", id) · 단어장 목록(page "word-books").
+ipcMain.on("nyaki:open-web", (_event, page, id) => {
   const base = config?.webBase ?? "https://nyaki.kr";
-  void shell.openExternal(page === "dashboard" ? `${base}/dashboard` : base);
+  let url = base;
+  if (page === "dashboard") url = `${base}/dashboard`;
+  else if (page === "word-books") url = `${base}/word-books`;
+  else if (page === "word-book" && typeof id === "string" && id && id.length <= 200) {
+    url = `${base}/word-books/${encodeURIComponent(id)}`;
+  }
+  void shell.openExternal(url);
 });
 
 ipcMain.on("nyaki:logout", () => {
@@ -1410,6 +1467,11 @@ if (!app.requestSingleInstanceLock()) {
       isLoggedIn: () => Boolean(auth?.account()),
       getPrefs: () => prefs,
       onDue: remindReview,
+      // 고른 단어장이 웹에서 지워졌으면 빼서 남긴다(다 지워졌으면 전체).
+      onBooksChanged: (books) => {
+        prefs.reviewBooks = books;
+        saveSettings();
+      },
       file: path.join(app.getPath("userData"), "review-outbox.json"),
     });
     review.start();

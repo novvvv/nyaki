@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { AnswerText } from "@/components/answer-text";
@@ -16,10 +16,8 @@ import {
   type ChatTurn,
 } from "@/lib/api-client";
 import { useFeatures } from "@/lib/features";
-import { isMarketingPath } from "@/lib/marketing-paths";
 import { useNyakiSkin } from "@/lib/nyaki-skin";
 import { exampleFor, PICK_MAX, sentenceAround } from "@/lib/pick-word";
-import { useSiteSkin } from "@/lib/site-skin";
 import { cn } from "@/lib/utils";
 import { useVocab } from "@/lib/vocab-store";
 import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
@@ -453,11 +451,6 @@ function LauncherFace({ voice }: { voice: Voice }) {
 }
 
 export function NyakiChat() {
-  // 폰 크기에서 아래 탭 바가 있는 화면이면 그 위로 띄운다. 소개 쪽과 미니멀 스킨(웹)은
-  // 탭 바가 없다 — 미니멀은 머리말 메뉴가 대신한다.
-  const skin = useSiteSkin();
-  const pathname = usePathname();
-  const tabBar = skin === "nyaki" && !isMarketingPath(pathname);
   const voice: Voice = useNyakiSkin() === "cat" ? "cat" : "person";
   const { name, locked, typing: typingLabel } = VOICES[voice];
   const { user, getToken } = useAuth();
@@ -768,10 +761,9 @@ export function NyakiChat() {
           },
         ];
 
-  const lift = tabBar ? "bottom-20 md:bottom-6" : "bottom-6";
-
+  // 휴대폰에서는 감춘다 — 냐키 채팅(/app)이 그 자리다.
   return (
-    <div className="nyaki-chat web-only font-sans">
+    <div className="nyaki-chat web-only font-sans max-md:hidden">
       {phase !== "closed" ? (
         <div
           ref={panelRef}
@@ -787,8 +779,7 @@ export function NyakiChat() {
           }}
           style={PANEL_SHADOW}
           className={cn(
-            "nyaki-chat-panel fixed right-4 z-40 flex h-[min(38rem,calc(100dvh-9rem))] w-[min(23.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[28px] bg-[#efede7] text-[14px] leading-relaxed text-ink outline-none sm:right-6 dark:bg-[#1f1f1d]",
-            tabBar ? "bottom-36 md:bottom-24" : "bottom-24",
+            "nyaki-chat-panel fixed bottom-24 right-4 z-40 flex h-[min(38rem,calc(100dvh-9rem))] w-[min(23.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[28px] bg-[#efede7] text-[14px] leading-relaxed text-ink outline-none sm:right-6 dark:bg-[#1f1f1d]",
           )}
         >
           {/* 머리말 — 왼쪽 동그란 닫기, 가운데 이름과 플랜, 오른쪽 처음부터. */}
@@ -1107,11 +1098,10 @@ export function NyakiChat() {
         aria-controls={open ? panelId : undefined}
         style={LAUNCHER_SHADOW}
         className={cn(
-          "fixed right-4 z-40 flex size-14 items-center justify-center overflow-hidden rounded-full transition-transform duration-200 hover:-translate-y-0.5 active:scale-95 sm:right-6",
+          "fixed bottom-6 right-4 z-40 flex size-14 items-center justify-center overflow-hidden rounded-full transition-transform duration-200 hover:-translate-y-0.5 active:scale-95 sm:right-6",
           voice === "person"
             ? "bg-white ring-1 ring-black/10 dark:ring-white/15"
             : "bg-[#1d1c1a] ring-1 ring-black/5 dark:bg-[#2a2927] dark:ring-white/15",
-          lift,
         )}
       >
         <LauncherFace voice={voice} />

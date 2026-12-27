@@ -125,13 +125,14 @@ function ThemeToggle() {
 /**
  * 미니멀 머리말 — 가운데 큰 NYAKI, 그 아래 작은 글씨로 메뉴 · 계정 · 다크 전환 한 줄.
  * 선 없이 여백으로 본문과 나눈다. 위에 붙지 않는다(노트 표지처럼 맨 위에만 있다).
+ * 휴대폰 크기에서는 감춘다 — 위 바(AppTopBar)가 대신한다.
  */
 export function MinimalMasthead() {
   const pathname = usePathname();
   const { user } = useAuth();
   const current = NAV.find((item) => isActive(pathname, item.href));
   return (
-    <header className="web-only bg-cream">
+    <header className="web-only bg-cream max-md:hidden">
       {/* 공부 노트의 표지 — 가운데 이름, 그 아래 메뉴 한 줄. */}
       <div className="mx-auto max-w-5xl px-6">
         <div className="flex flex-col items-center gap-5 pb-2 pt-12">

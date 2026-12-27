@@ -11,6 +11,7 @@ import type {
 } from "@/components/today-view";
 import {
   checkIn,
+  claimRewardEffect,
   fetchDailyReviewed,
   fetchDueCounts,
   fetchProgress,
@@ -21,7 +22,7 @@ import {
   type Quests,
   type Wallet,
 } from "@/lib/api-client";
-import { studyDateKey, studyNow } from "@/lib/study-day";
+import { studyNow } from "@/lib/study-day";
 import { useVocab } from "@/lib/vocab-store";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -56,25 +57,6 @@ function buildWeek(today: Date, reviewed: DailyReviewed[]): WeekDay[] {
       isFuture: key > todayKey,
     };
   });
-}
-
-/** 오늘 할 일 보상을 본 날 — 다른 화면(단어 추가 · 복습)에서 받았으면 대시보드에서 한 번 보여 준다. */
-const REWARD_SEEN_KEY = "nyaki.questRewardSeen";
-
-function rewardSeenToday(): boolean {
-  try {
-    return window.localStorage.getItem(REWARD_SEEN_KEY) === studyDateKey();
-  } catch {
-    return true;
-  }
-}
-
-function markRewardSeen() {
-  try {
-    window.localStorage.setItem(REWARD_SEEN_KEY, studyDateKey());
-  } catch {
-    // 기억 못 하면 다음에 한 번 더 보일 뿐이다.
-  }
 }
 
 /**
@@ -129,11 +111,17 @@ export function useToday(bookLimit: number): TodayViewProps {
         setQuests(progress.quests ?? null);
         setTickets(progress.tickets ?? null);
         setFullOnCheckIn(false);
-        // 단어 추가 · 복습 화면에서 할 일을 다 해 받은 티켓 — 여기서 한 번 보여 준다.
-        if (progress.quests?.rewarded && !rewardSeenToday()) {
-          markRewardSeen();
-          gainKey.current += 1;
-          setGain({ amount: progress.quests.reward, key: gainKey.current });
+        // 단어 추가 · 복습으로 할 일을 다 해 조용히 들어간 티켓 — 아직 어느 기기도 보여 주지
+        // 않았으면 서버에 먼저 잡고 보여 준다. 계정에 한 번뿐이라 다른 기기 · 다시 열어도 안 나온다.
+        if (progress.quests?.rewardUnseen) {
+          try {
+            const claim = await claimRewardEffect(token);
+            if (cancelled) return;
+            setTickets(claim.tickets);
+            if (claim.show) showGain(claim.amount);
+          } catch {
+            // 못 잡으면 보여 주지 않는다 — 다음에 열 때 다시 묻는다.
+          }
         }
       }
     })();
@@ -208,10 +196,8 @@ export function useToday(bookLimit: number): TodayViewProps {
       const result = await petNyaki(token);
       setQuests(result.quests);
       setTickets(result.tickets);
-      if (result.granted > 0) {
-        markRewardSeen();
-        showGain(result.granted);
-      }
+      // 쓰다듬어서 그 자리에서 받은 보상 — 서버가 '보여 줬음'을 남겨 다른 기기에서는 다시 안 나온다.
+      showGain(result.granted);
     } catch {
       // 다시 누르면 된다.
     } finally {

@@ -23,6 +23,13 @@ export const SHEEPISH_REACTIONS = ["sweat", "puzzled"] as const;
 export type Reaction =
   (typeof HAPPY_REACTIONS)[number] | (typeof SHEEPISH_REACTIONS)[number];
 
+/**
+ * 맥 냐키 · 휴대폰 냐키(/app) 복습에서 더한 반응 — 뒤집을 때 기웃(peek), 외움 3번 연속이면
+ * 축하(streak), 다 봤을 때 기지개(stretch, 80% 넘게 맞히면 반짝까지 stretch-star).
+ * 움직임은 globals.css의 ln-* 규칙(맥 style.css와 같다).
+ */
+export type ExtraReaction = "peek" | "streak" | "stretch" | "stretch-star";
+
 /** 반응 한 번의 길이 — CSS 애니메이션(1.4s)과 같다. */
 export const REACTION_MS = 1400;
 
@@ -40,7 +47,7 @@ export function pickReaction(
 
 export interface NyakiPlay {
   /** 지금 보이는 반응. 끝나면 null로 돌아가 다시 엎드린다. */
-  reaction: Reaction | null;
+  reaction: Reaction | ExtraReaction | null;
   /** 몇 번째 반응인지 — 바뀔 때마다 그림을 새로 그려 애니메이션을 처음부터 튼다. */
   n: number;
 }
@@ -183,6 +190,14 @@ export function LyingNyaki({
                 <path
                   className="ln-mouth"
                   d="M20.3 57 Q22 59.4 23.7 57 Q25.4 59.4 27.1 57"
+                />
+                {/* 하품 — 기지개(stretch)에서만 잠깐 보인다 */}
+                <ellipse
+                  className="ln-yawn"
+                  cx="23.7"
+                  cy="59.2"
+                  rx="2"
+                  ry="2.5"
                 />
                 <path
                   className="ln-sweat"

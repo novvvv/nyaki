@@ -272,9 +272,15 @@ def check_in(session: Session, user_id: str) -> CheckInResult:
 # 보상은 세 번째 일을 하는 순간 서버가 바로 넣는다 — 받기 단추가 없다.
 # 같은 날 두 번 주지 않는 건 quest_states의 daily_reward 줄이 한다(조건부 UPDATE ·
 # INSERT 기본키 — 동시에 끝나도 한 요청만 이긴다).
+#
+# 받는 효과는 계정에 한 번만 띄운다. 채점 · 단어 저장으로 조용히 들어간 보상은 그 뒤
+# 화면을 여는 기기 한 곳이 POST /v1/progress/reward-seen으로 "내가 보여 줄게"를
+# 먼저 잡는다 — reward_seen 줄이 같은 방식(조건부 UPDATE · INSERT)으로 한 요청만
+# 이기게 한다. 쓰다듬기로 그 자리에서 받은 보상은 그 기기가 바로 보여 주므로 함께 잡는다.
 
 QUESTS = ("pet_cat", "add_word", "review_done")
 REWARD = "daily_reward"
+REWARD_SEEN = "reward_seen"
 
 
 def _done_today(session: Session, user_id: str, today: date) -> set[str]:
@@ -297,7 +303,8 @@ def _mark(session: Session, user_id: str, quest_id: str, today: date, now: datet
             QuestStateModel.quest_id == quest_id,
             QuestStateModel.last_completed_date != today,
         )
-        .values(last_completed_date=today, updated_at=now)
+        # amount는 그날 것만 뜻이 있다 — 날이 바뀌면 비운다(보상 줄은 넣은 뒤 다시 채운다).
+        .values(last_completed_date=today, amount=None, updated_at=now)
         .execution_options(synchronize_session=False)
     )
     if moved.rowcount:
@@ -333,8 +340,48 @@ def complete_quest(session: Session, user_id: str, quest_id: str) -> int:
     if not _mark(session, user_id, REWARD, today, now):
         return 0
     granted, _ = wallet.grant(session, user_id, "quests", now)
+    session.execute(
+        update(QuestStateModel)
+        .where(QuestStateModel.user_id == user_id, QuestStateModel.quest_id == REWARD)
+        .values(amount=granted)
+        .execution_options(synchronize_session=False)
+    )
     session.flush()
     return granted
+
+
+def _reward_amount(session: Session, user_id: str, today: date) -> int:
+    """오늘 할 일 보상으로 오늘 실제로 넣은 장수. 아직 안 받았거나 모르면 0."""
+    amount = session.scalar(
+        select(QuestStateModel.amount).where(
+            QuestStateModel.user_id == user_id,
+            QuestStateModel.quest_id == REWARD,
+            QuestStateModel.last_completed_date == today,
+        )
+    )
+    return amount or 0
+
+
+def mark_reward_seen(session: Session, user_id: str) -> None:
+    """이 기기가 받는 효과를 이미 보여 줬다 — 쓰다듬기로 그 자리에서 받았을 때."""
+    _mark(session, user_id, REWARD_SEEN, _today(), _utc_now())
+
+
+def claim_reward_effect(session: Session, user_id: str) -> int:
+    """오늘 할 일 보상 효과를 이 기기가 보여 줘도 되나. 되면 보여 줄 장수, 아니면 0.
+
+    오늘 보상을 받았고(실제로 1장 이상), 아직 어느 기기도 보여 주지 않았을 때만
+    처음 부른 한 요청에 장수를 준다. 다시 불러도 · 다른 기기가 불러도 0이다.
+    """
+    today = _today()
+    if REWARD not in _done_today(session, user_id, today):
+        return 0
+    amount = _reward_amount(session, user_id, today)
+    if amount <= 0:
+        return 0
+    if not _mark(session, user_id, REWARD_SEEN, today, _utc_now()):
+        return 0
+    return amount
 
 
 def complete_quest_quietly(session: Session, user_id: str, quest_id: str) -> None:
@@ -359,10 +406,14 @@ def quests_info(session: Session, user_id: str) -> QuestsInfo:
         due = sum(count_due_cards(session, user_id).values())
         review = QuestInfo(status="open", left=due) if due else QuestInfo(status="empty")
     plan = wallet.peek(session, user_id, _utc_now()).plan
+    rewarded = REWARD in done
+    amount = _reward_amount(session, user_id, today) if rewarded else 0
     return QuestsInfo(
         pet=QuestInfo(status="done" if "pet_cat" in done else "open"),
         add_word=QuestInfo(status="done" if "add_word" in done else "open"),
         review=review,
         reward=wallet.PLAN_TICKETS[plan].quests,
-        rewarded=REWARD in done,
+        rewarded=rewarded,
+        reward_amount=amount,
+        reward_unseen=amount > 0 and REWARD_SEEN not in done,
     )

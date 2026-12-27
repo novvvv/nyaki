@@ -23,14 +23,14 @@ import {
   SoonBadge,
   START_HREF,
 } from "@/components/marketing";
-import { useAppMode } from "@/lib/app-mode";
+import { isPhoneScreen } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { FREE_PHOTOS, PLANS } from "@/lib/pricing-plans";
 import { cn } from "@/lib/utils";
 
 /**
  * 냐키 소개(nyaki.kr 첫 화면) — 로그인하지 않은 사람에게 보여 준다. 로그인한 사람은
- * 대시보드(/dashboard)로, 앱(홈 화면에 설치)에서는 휴대폰 냐키(/app)로 바로 보낸다. 로그인
+ * 대시보드(/dashboard)로, 휴대폰(앱 · 좁은 화면)에서는 휴대폰 냐키(/app)로 바로 보낸다. 로그인
  * 상태를 확인하는 동안에는 고양이만 보인다.
  *
  * 쓰는 법의 화면 그림은 예시 데이터로 찍은 실제 화면이고(public/screens), 맥 앱 · AI ·
@@ -39,11 +39,10 @@ import { cn } from "@/lib/utils";
  */
 export default function HomePage() {
   const { ready, user } = useAuth();
-  const appMode = useAppMode();
   const router = useRouter();
   useEffect(() => {
-    if (user) router.replace(appMode ? "/app" : "/dashboard");
-  }, [appMode, user, router]);
+    if (user) router.replace(isPhoneScreen() ? "/app" : "/dashboard");
+  }, [user, router]);
   if (!ready || user) return <CatOnly />;
 
   const start = { href: START_HREF, label: "무료로 시작하기" };

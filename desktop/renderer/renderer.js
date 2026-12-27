@@ -30,6 +30,7 @@ const settingsSheet = document.getElementById("settings-sheet");
 const saveSheet = document.getElementById("save-sheet");
 const reviewSheet = document.getElementById("review-sheet");
 const statsSheet = document.getElementById("stats-sheet");
+const booksSheet = document.getElementById("books-sheet");
 const figure = document.getElementById("nyaki");
 const cat = document.getElementById("cat");
 
@@ -131,6 +132,16 @@ const LINES = {
     reviewLogin: "웹 냐키 계정으로 로그인하면\n여기서 복습할 수 있어요.",
     reviewEmpty: "지금 복습할 단어가 없어요.\n다음에 알려 드릴게요.",
     reviewFailed: "카드를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    reviewNoBooks: "고른 단어장이 없어요.\n위에서 복습할 단어장을 골라 주세요.",
+    booksLoading: "단어장을 불러오고 있어요…",
+    booksEmpty: "단어장이 아직 없어요.",
+    booksLogin: "웹 냐키 계정으로 로그인하면\n여기서 단어장을 볼 수 있어요.",
+    booksFailed: "단어장을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    wordsLoading: "단어를 불러오고 있어요…",
+    wordsEmpty: "아직 단어가 없어요. 단어 추가로 넣어 주세요.",
+    wordsNone: "찾는 단어가 없어요.",
+    wordsFailed: "단어를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    pickerDone: "다 골랐어요",
     reviewDoneTitle: "다 봤어요!",
     reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 드려요. 웹 테스트와 같은 단어예요.",
     reviewEveryHelp: "분 단위로 적어요(5분~1440분).",
@@ -236,6 +247,16 @@ const LINES = {
     reviewLogin: "웹 냐키 계정으로 로그인하면\n여기서 복습할 수 있다냥.",
     reviewEmpty: "지금 복습할 단어가 없다냥.\n다음에 알려 주겠다냥.",
     reviewFailed: "카드를 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    reviewNoBooks: "고른 단어장이 없다냥.\n위에서 복습할 단어장을 골라 달라냥.",
+    booksLoading: "단어장을 가져오는 중이다냥…",
+    booksEmpty: "단어장이 아직 없다냥.",
+    booksLogin: "웹 냐키 계정으로 로그인하면\n여기서 단어장을 볼 수 있다냥.",
+    booksFailed: "단어장을 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    wordsLoading: "단어를 가져오는 중이다냥…",
+    wordsEmpty: "아직 단어가 없다냥. 단어 추가로 넣어 달라냥.",
+    wordsNone: "찾는 단어가 없다냥.",
+    wordsFailed: "단어를 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    pickerDone: "다 골랐다냥",
     reviewDoneTitle: "다 봤다냥!",
     reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
     reviewEveryHelp: "분 단위로 적어 달라냥(5분~1440분).",
@@ -487,8 +508,11 @@ const chatState = {
 let wordForm = null;
 /** 고르는 동안 잠깐 치운 채팅을 다시 열지 */
 let reopenChat = false;
+/** 오늘 할 일 보상 효과를 마지막으로 물어본 때 — 채팅을 열 때마다 묻지 않게(30초에 한 번, claimReward). */
+let rewardAskedAt = 0;
+let claimingReward = false;
 /** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기 · 자동 실행,
- *  AI 강조 · 티켓 효과, 복습 알림 · 랜덤 섞기, 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
+ *  AI 강조 · 티켓 효과, 복습 알림 · 랜덤 섞기 · 복습할 단어장(reviewBooks, null이면 전체), 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -507,6 +531,7 @@ let prefs = {
   reviewSize: 10,
   reviewShuffle: true,
   reviewPhotoBg: false,
+  reviewBooks: null,
   chatWide: false,
   packaged: false,
 };
@@ -614,11 +639,13 @@ function openChat() {
     }
   }
   void refreshAi();
+  // 다른 곳(웹 · 휴대폰 · 복습 채점)에서 오늘 할 일을 다 해 조용히 받은 티켓 — 아직 아무 데서도 안 보여 줬으면 여기서.
+  if (Date.now() - rewardAskedAt > 30_000) void claimReward();
 }
 
 // 닫을 때도 열 때(pop)처럼 — 살짝 내려가며 흐려진 뒤 숨긴다. 그동안 폼 · 설정도 그대로 같이 사라진다.
 // 단어장에 추가 폼 · 복습은 닫지 않는다 — 고양이를 눌러 다시 열면 적던 칸 · 보던 카드 그대로 나온다.
-// 설정 · 기록은 닫는다.
+// 설정 · 기록 · 단어장은 닫는다.
 function closeChat() {
   reopenChat = false;
   setMood("normal");
@@ -629,6 +656,7 @@ function closeChat() {
     chat.classList.remove("closing");
     closeSettings();
     closeStats();
+    closeBooks();
     chat.hidden = true;
   }, CLOSE_MS);
 }
@@ -1589,6 +1617,7 @@ document.getElementById("chat-close").addEventListener("click", closeChat);
 document.getElementById("chat-read").addEventListener("click", () => window.nyaki.readScreen());
 document.getElementById("chat-word").addEventListener("click", () => openWordForm(null));
 document.getElementById("chat-review").addEventListener("click", startReview);
+document.getElementById("chat-books").addEventListener("click", openBooks);
 document.getElementById("chat-settings").addEventListener("click", openSettings);
 document.getElementById("chat-stats").addEventListener("click", openStats);
 document.getElementById("chat-wide").addEventListener("click", () => void toggleWide());
@@ -2386,7 +2415,7 @@ function translatedMeaning(entry) {
  * 원문 · 번역을 단어 · 의미(또는 예문 · 예문 뜻)에, 고른 화면을 사진에(끄면 사진 없이).
  * picked가 있으면(말풍선에서 끌어 고른 단어) 그 단어 · 예문 · 예문 뜻으로 채우고, ai면 바로 AI로 채운다.
  */
-function openWordForm(entry, picked = null) {
+function openWordForm(entry, picked = null, bookId = null) {
   hidePick();
   const asExample = Boolean(entry) && prefs.captureAsExample;
   const original = entry ? joinLines(entry.text) : "";
@@ -2429,7 +2458,8 @@ function openWordForm(entry, picked = null) {
     loading: true,
     /** { loggedIn, books, cardPhotos, photoLimit, photosUsed, lastBookId, limits, error? } */
     data: null,
-    bookId: null,
+    /** 단어장 시트의 "단어 추가"면 그 단어장(불러온 목록에 있으면 그대로 쓴다) */
+    bookId,
     fields,
     tags: "",
     isBookmarked: false,
@@ -3043,6 +3073,8 @@ async function submitWordForm() {
     ];
     entry.note = result.note ?? null;
   }
+  // 단어 추가하기로 오늘 할 일을 다 했으면 서버가 티켓을 넣었다 — 효과는 계정에 한 번만.
+  if (result.ok) void claimReward();
   if (wordForm !== state) {
     if (result.ok) renderChat({ toBottom: state.id === null });
     return;
@@ -3246,17 +3278,37 @@ function startReview() {
   if (!chatShown()) openChat();
   closeSettings();
   closeStats();
+  closeBooks();
   if (review) return;
   resetCat();
-  review = { status: "loading", cards: [], index: 0, flipped: false, turned: false, good: 0, again: 0, results: [], message: "" };
+  // picking: 머리말의 단어장 고르기를 펼쳤는지. books: 고르기에 보일 단어장(받기 전 null). seq: 카드를 받을
+  // 때마다 하나씩 — 단어장을 빨리 바꿔도 마지막에 고른 것으로 받은 카드만 쓴다.
+  review = {
+    status: "loading",
+    cards: [],
+    index: 0,
+    flipped: false,
+    turned: false,
+    good: 0,
+    again: 0,
+    results: [],
+    message: "",
+    picking: false,
+    books: null,
+    seq: 0,
+  };
   renderReview();
   void loadReviewCards(review);
+  void loadReviewBooks(review);
 }
 
 async function loadReviewCards(state) {
   const seen = state.results.map(([card]) => card.id);
+  const seq = ++state.seq;
   const result = await window.nyaki.reviewCards(prefs.reviewSize, seen).catch(() => ({ error: lines().reviewFailed }));
-  if (review !== state) return;
+  if (review !== state || state.seq !== seq) return;
+  // 지워진 단어장을 main이 걸렀으면 바뀐 값이 온다 — 머리말 글을 맞춘다.
+  if (Object.hasOwn(result, "books")) prefs = { ...prefs, reviewBooks: result.books };
   state.index = 0;
   state.flipped = false;
   if (result.error === "login") state.status = "login";
@@ -3280,10 +3332,10 @@ function closeReview() {
   reviewSheet.hidden = true;
   reviewSheet.replaceChildren();
   // 복습을 했으면 알림 간격을 지금부터 다시 센다. 채점은 main이 모아 보내서, 오늘 할 일 '복습하기'로
-  // 받은 티켓은 조금 뒤에 다시 물어 머리말에 맞춘다.
+  // 받은 티켓은 조금 뒤에 물어 — 아직 아무 데서도 안 보여 줬으면 효과를 띄우고 — 머리말에 맞춘다.
   if (graded > 0) {
     window.nyaki.reviewFinished();
-    setTimeout(() => void refreshAi(), 2000);
+    setTimeout(() => void claimReward().finally(() => void refreshAi()), 2000);
   }
 }
 
@@ -3294,6 +3346,102 @@ function flipReview() {
   state.turned = true;
   if (state.flipped) setCat("peek");
   renderReview();
+}
+
+/** 머리말 단어장 고르기에 보일 단어장 · 단어장마다 지금 복습할 수. 못 받으면 고르기에서 다시 받는다. */
+async function loadReviewBooks(state) {
+  const result = await window.nyaki.books().catch(() => null);
+  if (review !== state || !result?.books) return;
+  state.books = result.books;
+  // 카드를 보는 중에 다시 그리면 뒤집기 움직임이 다시 돈다 — 머리말 글만 바꾼다(고르기를 펼쳤으면 다 그린다).
+  if (state.picking) renderReview();
+  else {
+    const label = reviewSheet.querySelector(".review-books span");
+    if (label) label.textContent = reviewBooksLabel(state);
+  }
+}
+
+/** 머리말 단추 글 — 전체 · 'N2 단어' · 'N2 단어 외 2' · '고른 단어장 없음'(휴대폰 냐키와 같다). */
+function reviewBooksLabel(state) {
+  const chosen = prefs.reviewBooks ?? null;
+  if (chosen === null) return "전체";
+  if (chosen.length === 0) return "고른 단어장 없음";
+  const books = state.books ?? [];
+  if (books.length > 0 && chosen.length >= books.length) return "전체";
+  const first = books.find((book) => book.id === chosen[0])?.title;
+  if (!first) return `단어장 ${chosen.length}개`;
+  return chosen.length === 1 ? first : `${first} 외 ${chosen.length - 1}`;
+}
+
+/** 복습할 단어장을 바꾼다 — 남기고 이미 본 카드는 빼고 다시 받는다(고르기는 펼친 채로). */
+async function chooseReviewBooks(next) {
+  const state = review;
+  if (!state) return;
+  prefs = { ...prefs, reviewBooks: next };
+  state.status = "loading";
+  renderReview();
+  const saved = await window.nyaki.setPref("reviewBooks", next).catch(() => null);
+  if (saved) prefs = { ...prefs, ...saved };
+  if (review !== state) return;
+  void loadReviewCards(state);
+}
+
+/** 머리말 아래에 펼치는 단어장 고르기 — 전체 · 해제, 단어장마다 체크와 지금 복습할 수. */
+function reviewPicker(state) {
+  const say = lines();
+  const panel = document.createElement("div");
+  panel.className = "review-picker";
+  const head = document.createElement("div");
+  head.className = "review-picker-head";
+  const all = document.createElement("button");
+  all.type = "button";
+  all.textContent = "전체";
+  all.addEventListener("click", () => void chooseReviewBooks(null));
+  const none = document.createElement("button");
+  none.type = "button";
+  none.textContent = "해제";
+  none.addEventListener("click", () => void chooseReviewBooks([]));
+  const dot = textSpan("·", "review-picker-dot");
+  dot.setAttribute("aria-hidden", "true");
+  head.append(textSpan("단어장 고르기", "review-picker-name"), all, dot, none);
+  panel.append(head);
+
+  const books = state.books;
+  if (books === null) {
+    panel.append(sheetText(say.booksLoading, "review-note"));
+  } else if (books.length === 0) {
+    panel.append(sheetText(say.booksEmpty, "review-note"));
+  } else {
+    const ids = books.map((book) => book.id);
+    const chosen = prefs.reviewBooks ?? null;
+    const list = document.createElement("ul");
+    for (const book of books) {
+      const item = document.createElement("li");
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = chosen === null || chosen.includes(book.id);
+      box.addEventListener("change", () => {
+        const current = (prefs.reviewBooks ?? ids).filter((id) => ids.includes(id));
+        const next = current.includes(book.id) ? current.filter((id) => id !== book.id) : [...current, book.id];
+        void chooseReviewBooks(next.length >= ids.length ? null : next);
+      });
+      label.append(box, textSpan(book.title, "review-picker-title"), textSpan(String(book.due), "review-picker-count"));
+      item.append(label);
+      list.append(item);
+    }
+    panel.append(list);
+  }
+  const done = document.createElement("button");
+  done.type = "button";
+  done.className = "review-picker-done";
+  done.textContent = say.pickerDone;
+  done.addEventListener("click", () => {
+    state.picking = false;
+    renderReview();
+  });
+  panel.append(done);
+  return panel;
 }
 
 /** 다 봤을 때(또는 그만하기) — 결과 화면으로. 고양이는 기지개, 80% 넘게 맞혔으면 반짝까지. */
@@ -3542,6 +3690,21 @@ function renderReview() {
   back.addEventListener("click", closeReview);
   const title = sheetText("복습", "sheet-title");
   title.id = "review-title";
+  // 제목 옆 — 복습할 단어장 고르기(누르면 머리말 아래에 펼친다)
+  const pick = document.createElement("button");
+  pick.type = "button";
+  pick.className = "review-books";
+  pick.title = "복습할 단어장 고르기";
+  pick.setAttribute("aria-haspopup", "true");
+  pick.setAttribute("aria-expanded", String(state.picking));
+  pick.innerHTML = '<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>';
+  pick.querySelector("span").textContent = reviewBooksLabel(state);
+  pick.addEventListener("click", () => {
+    state.picking = !state.picking;
+    renderReview();
+    // 고르기를 펼쳤는데 단어장을 못 받았으면 다시 받는다.
+    if (state.picking && state.books === null) void loadReviewBooks(state);
+  });
   // 오른쪽 — (카드를 보는 중이면) 몇 번째 · 그만하기, 그리고 크게 보기(채팅 머리말 단추와 같은 설정)
   const tools = document.createElement("div");
   tools.className = "review-head-tools";
@@ -3550,7 +3713,7 @@ function renderReview() {
   wide.className = "chat-round review-wide";
   setWideLook(wide, Boolean(prefs.chatWide));
   wide.addEventListener("click", () => void toggleWide());
-  head.append(back, title, tools);
+  head.append(back, title, pick, tools);
   const parts = [head];
 
   if (state.status === "ready") {
@@ -3571,6 +3734,7 @@ function renderReview() {
     parts.push(progress);
   }
   tools.append(wide);
+  if (state.picking) parts.push(reviewPicker(state));
 
   const body = document.createElement("div");
   body.className = "sheet-body";
@@ -3604,7 +3768,8 @@ function renderReview() {
       ["다시 하기", reload, true],
     ]);
   } else if (state.status === "empty") {
-    body.append(sheetText(say.reviewEmpty, "review-note"));
+    const none = Array.isArray(prefs.reviewBooks) && prefs.reviewBooks.length === 0;
+    body.append(sheetText(none ? say.reviewNoBooks : say.reviewEmpty, "review-note"));
     foot([["닫기", closeReview, true]]);
   } else if (state.status === "done") {
     const stage = document.createElement("div");
@@ -3641,7 +3806,7 @@ function renderReview() {
 
 // 복습 시트가 열려 있을 때 — Space · Enter 뒤집기, 1 모름, 2 외움(글을 적는 칸에서는 그대로).
 document.addEventListener("keydown", (event) => {
-  if (!review || reviewSheet.hidden || !settingsSheet.hidden) return;
+  if (!review || review.picking || reviewSheet.hidden || !settingsSheet.hidden) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]")) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === " " || event.key === "Enter") {
@@ -3653,6 +3818,259 @@ document.addEventListener("keydown", (event) => {
     gradeReview("good");
   }
 });
+
+// ── 단어장 ─────────────────────────────────────────────
+// 입력칸 [단어장] → 채팅을 덮는 시트. 단어장 목록(단어 수 · 오늘 복습 수 · 외운 비율)을 누르면 그 단어장의
+// 단어(단어 · 읽기 · 뜻, 찾기)와 이 단어장 복습하기 · 단어 추가. 고치기 · 지우기는 웹에서(휴대폰 냐키와 같다).
+// books = { status: "loading" | "ready" | "login" | "error", list, message, openId(보는 단어장),
+//           words: { status, list, message } | null, query(찾기) }
+
+let books = null;
+
+function openBooks() {
+  hideBubble();
+  if (!chatShown()) openChat();
+  closeSettings();
+  closeStats();
+  if (books) return;
+  books = { status: "loading", list: [], message: "", openId: null, words: null, query: "" };
+  renderBooks();
+  void loadBooks(books);
+}
+
+function closeBooks() {
+  if (!books) return;
+  books = null;
+  booksSheet.hidden = true;
+  booksSheet.replaceChildren();
+}
+
+/** ‹ · Esc — 단어장 하나를 보던 중이면 목록으로, 목록이면 닫는다. */
+function booksBack() {
+  if (!books) return;
+  if (books.openId === null) {
+    closeBooks();
+    return;
+  }
+  books.openId = null;
+  books.words = null;
+  books.query = "";
+  renderBooks();
+}
+
+async function loadBooks(state) {
+  const result = await window.nyaki.books().catch(() => ({ error: lines().booksFailed }));
+  if (books !== state) return;
+  if (result.error === "login") state.status = "login";
+  else if (result.error) {
+    state.status = "error";
+    state.message = result.error;
+  } else {
+    state.status = "ready";
+    state.list = result.books ?? [];
+  }
+  renderBooks();
+}
+
+function openBook(state, id) {
+  state.openId = id;
+  state.query = "";
+  state.words = { status: "loading", list: [], message: "" };
+  renderBooks();
+  void loadBookWords(state, id);
+}
+
+async function loadBookWords(state, id) {
+  const result = await window.nyaki.bookWords(id).catch(() => ({ error: lines().wordsFailed }));
+  if (books !== state || state.openId !== id) return;
+  if (result.error === "login") state.status = "login";
+  else if (result.error) state.words = { status: "error", list: [], message: result.error === "failed" ? lines().wordsFailed : result.error };
+  else state.words = { status: "ready", list: result.words ?? [], message: "" };
+  renderBooks();
+}
+
+/** 이 단어장 복습하기 — 복습할 단어장을 이 단어장 하나로 정하고 복습을 연다. */
+async function reviewBook(id) {
+  closeBooks();
+  prefs = { ...prefs, reviewBooks: [id] };
+  const saved = await window.nyaki.setPref("reviewBooks", [id]).catch(() => null);
+  if (saved) prefs = { ...prefs, ...saved };
+  if (review && review.status !== "ready") closeReview();
+  startReview();
+}
+
+/** 이 단어장에 단어 추가 — 단어장에 추가 폼을 이 단어장으로 연다(적던 폼이 있으면 단어장만 바꾼다). */
+function addWordTo(id) {
+  closeBooks();
+  if (wordForm) {
+    wordForm.bookId = id;
+    renderWordForm();
+  } else {
+    openWordForm(null, null, id);
+  }
+}
+
+/** 서식 기호를 뺀 글 — 찾기에서 비교한다. */
+function plainText(text) {
+  return String(text ?? "").replace(/\*\*|==|\+\+/g, "");
+}
+
+function bookWordRow(word) {
+  const item = document.createElement("li");
+  const term = document.createElement("span");
+  term.className = "book-term";
+  term.append(...inlineNodes(word.term));
+  if (word.pronunciation) {
+    const reading = document.createElement("small");
+    reading.append(...inlineNodes(word.pronunciation));
+    term.append(reading);
+  }
+  const meaning = document.createElement("span");
+  meaning.className = "book-meaning";
+  meaning.append(...inlineNodes(word.meaning));
+  item.append(term, meaning);
+  return item;
+}
+
+/** 단어 목록만 다시 그린다 — 찾기 칸에 적는 동안 칸이 다시 그려져 커서를 잃지 않게. */
+function fillBookWords(state, holder) {
+  const say = lines();
+  const words = state.words;
+  if (!words || words.status === "loading") {
+    holder.replaceChildren(sheetText(say.wordsLoading, "review-note"));
+    return;
+  }
+  if (words.status === "error") {
+    holder.replaceChildren(sheetText(words.message, "review-note"));
+    return;
+  }
+  const needle = state.query.trim().toLowerCase();
+  const shown = needle
+    ? words.list.filter((word) =>
+        [word.term, word.pronunciation, word.meaning].some((text) => plainText(text).toLowerCase().includes(needle)),
+      )
+    : words.list;
+  if (shown.length === 0) {
+    holder.replaceChildren(sheetText(words.list.length === 0 ? say.wordsEmpty : say.wordsNone, "review-note"));
+    return;
+  }
+  const list = document.createElement("ul");
+  list.className = "book-words";
+  list.append(...shown.map(bookWordRow));
+  holder.replaceChildren(list);
+}
+
+function renderBooks() {
+  const state = books;
+  if (!state) return;
+  const say = lines();
+  const book = state.openId ? state.list.find((item) => item.id === state.openId) : null;
+
+  const head = document.createElement("header");
+  head.className = "sheet-head";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "chat-icon";
+  back.title = book ? "단어장 목록" : "닫기";
+  back.setAttribute("aria-label", back.title);
+  back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>';
+  back.addEventListener("click", booksBack);
+  const title = sheetText(book ? book.title : "단어장", "sheet-title books-title");
+  title.id = "books-title";
+  head.append(back, title);
+
+  const body = document.createElement("div");
+  body.className = "sheet-body";
+  const parts = [head, body];
+  const webLink = (label, onClick) => {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "book-web";
+    link.textContent = label;
+    link.addEventListener("click", onClick);
+    return link;
+  };
+
+  if (state.status === "loading") {
+    body.append(sheetText(say.booksLoading, "review-note"));
+  } else if (state.status === "login") {
+    body.append(sheetText(say.booksLogin, "review-note"));
+    const foot = document.createElement("footer");
+    foot.className = "review-foot";
+    foot.append(button("닫기", closeBooks), button("로그인", () => window.nyaki.login(), true));
+    parts.push(foot);
+  } else if (state.status === "error") {
+    body.append(sheetText(state.message, "review-note"));
+    const foot = document.createElement("footer");
+    foot.className = "review-foot";
+    foot.append(
+      button("닫기", closeBooks),
+      button(
+        "다시 하기",
+        () => {
+          state.status = "loading";
+          renderBooks();
+          void loadBooks(state);
+        },
+        true,
+      ),
+    );
+    parts.push(foot);
+  } else if (book) {
+    // 단어장 하나 — 복습하기 · 단어 추가, 몇 개 · 외운 비율, 찾기, 단어 목록, 웹에서 고치기
+    const actions = document.createElement("div");
+    actions.className = "book-actions";
+    const reviewIt = button(`이 단어장 복습하기 · ${book.due}`, () => void reviewBook(book.id), true);
+    reviewIt.disabled = book.due === 0;
+    actions.append(reviewIt, button("단어 추가", () => addWordTo(book.id)));
+    const meta = sheetText(`${book.itemCount}개 · 외운 비율 ${book.masteryRate}%`, "book-meta");
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "book-search";
+    search.placeholder = "단어 · 읽기 · 뜻으로 찾기";
+    search.setAttribute("aria-label", "단어 찾기");
+    search.value = state.query;
+    const holder = document.createElement("div");
+    holder.className = "book-words-holder";
+    search.addEventListener("input", () => {
+      state.query = search.value;
+      fillBookWords(state, holder);
+    });
+    fillBookWords(state, holder);
+    body.append(
+      actions,
+      meta,
+      search,
+      holder,
+      webLink("웹 단어장에서 고치기 →", () => window.nyaki.openWeb("word-book", book.id)),
+    );
+  } else if (state.list.length === 0) {
+    body.append(
+      sheetText(say.booksEmpty, "review-note"),
+      webLink("웹에서 단어장 만들기 →", () => window.nyaki.openWeb("word-books")),
+    );
+  } else {
+    // 목록 — 이름 · 단어 수, 아래 줄에 오늘 복습 수(남았으면 칠한다) · 외운 비율
+    const list = document.createElement("ul");
+    list.className = "book-list";
+    for (const item of state.list) {
+      const row = document.createElement("li");
+      const open = document.createElement("button");
+      open.type = "button";
+      open.addEventListener("click", () => openBook(state, item.id));
+      const line = document.createElement("span");
+      line.className = "book-line";
+      line.append(textSpan(`복습 ${item.due}`, item.due > 0 ? "due on" : "due"), textSpan(`외움 ${item.masteryRate}%`, ""));
+      open.append(textSpan(item.title, "book-title"), textSpan(`${item.itemCount}단어`, "book-count"), line);
+      row.append(open);
+      list.append(row);
+    }
+    body.append(list);
+  }
+
+  booksSheet.replaceChildren(...parts);
+  booksSheet.hidden = false;
+}
 
 // ── 기록 ───────────────────────────────────────────────
 // 머리말 기록 단추(또는 메뉴 막대 "오늘 기록" · 복습 결과의 "기록 보기") → 채팅을 덮는 시트. 웹 대시보드의
@@ -3718,6 +4136,7 @@ function openStats() {
   hideBubble();
   if (!chatShown()) openChat();
   closeSettings();
+  closeBooks();
   if (stats) return;
   stats = {
     status: statsCache ? "ready" : "loading",
@@ -3756,17 +4175,18 @@ async function loadStats(state) {
     state.animate = !state.data;
     statsCache = { data: result, at: Date.now() };
     Object.assign(state, { status: "ready", data: result, at: statsCache.at, stale: false });
-    // 다른 화면(웹 · 복습 · 단어 추가)에서 오늘 할 일을 다 해 받은 티켓 — 이번 실행에서 한 번만,
-    // 받기 전 숫자에서 굴러 오르게 하고 큰 티켓이 가운데에서 붙어 날아온다.
-    const day = dayKey(dayAt(0));
-    if (result.today?.quests?.rewarded && rewardShownDay !== day) {
-      rewardShownDay = day;
-      const reward = result.today.quests.reward;
-      if (result.today.tickets) state.shownLeft = String(Math.max(result.today.tickets.left - reward, 0));
-      ticketGain(statsSheet, statsBalanceNumber, reward);
-    }
+  }
+  // 다른 화면(웹 · 휴대폰 · 복습 · 단어 추가)에서 오늘 할 일을 다 해 조용히 받은 티켓 — 아직 아무 데서도
+  // 안 보여 줬으면 여기서 한 번(계정에 한 번 — 서버가 센다). 물어보는 동안 숫자는 받기 전 값으로 붙잡아
+  // 둬서, 보여 주게 되면 큰 티켓이 닿을 때 굴러 오른다.
+  const quests = result.today?.quests;
+  const tickets = result.today?.tickets;
+  const claim = Boolean(quests?.rewardUnseen) && canClaimReward();
+  if (claim && quests.rewardAmount > 0 && tickets) {
+    state.holdLeft = String(Math.max(tickets.left - quests.rewardAmount, 0));
   }
   renderStats();
+  if (claim) void claimReward();
 }
 
 /** 지금 복습하기 — 다 본 복습이 밑에 있으면 새로 시작하고, 보던 중이면 이어서. */
@@ -3783,8 +4203,49 @@ function reviewFromStats() {
 
 /** 이번 실행에서 쓰다듬기를 보낸 냐키의 하루 — 같은 날 고양이를 또 눌러도 다시 보내지 않는다. */
 let pettedDay = null;
-/** 오늘 할 일 보상을 보여 준 냐키의 하루 — 기록 화면을 열 때 받기 움직임을 한 번만. */
-let rewardShownDay = null;
+
+/**
+ * 오늘 할 일 보상 효과 — 복습 채점 · 단어 추가로 서버가 조용히 넣은 보상은 계정에 한 번만 보여 준다.
+ * 서버에 "보여 줄게"를 물어 가장 먼저 물은 기기(웹 · 휴대폰 · 맥) 하나만 show를 받는다. 받은 장수만큼
+ * 큰 티켓이 가운데에서 붙어 숫자로 날아간다(가득 차서 0장이면 없다). 보일 곳(기록 화면 · 채팅)이 없으면
+ * 묻지 않는다 — 안 보이는 데서 써 버리지 않게.
+ */
+function canClaimReward() {
+  return !claimingReward && chatState.loggedIn && !chat.hidden;
+}
+
+async function claimReward() {
+  if (!canClaimReward()) return;
+  claimingReward = true;
+  rewardAskedAt = Date.now();
+  const result = await window.nyaki.rewardSeen().catch(() => null);
+  claimingReward = false;
+  const ok = Boolean(result && !result.error);
+  if (ok && result.show && result.amount > 0) {
+    // 기록 화면이 열려 있으면 그 숫자로, 아니면 채팅 머리말 숫자로 — 숫자를 다시 그리기 전에.
+    if (stats) {
+      // 기록을 열 때 받기 전 숫자로 붙잡아 뒀으면 거기서, 아니면 받기 전 숫자로 돌려 놓고 굴린다.
+      const left = stats.data?.today?.tickets?.left;
+      if (stats.holdLeft === undefined && typeof left === "number") {
+        stats.shownLeft = String(Math.max(left - result.amount, 0));
+      }
+      ticketGain(statsSheet, statsBalanceNumber, result.amount);
+    } else if (!chat.hidden) {
+      ticketGain(chat, () => chatPlan.querySelector(".ticket-left"), result.amount);
+    }
+    setMood("happy");
+    say(lines().questsReward(result.amount), { autoHide: true });
+  } else if (stats && stats.holdLeft !== undefined) {
+    // 다른 기기가 이미 보여 줬다(또는 못 물었다) — 붙잡아 둔 숫자는 굴리지 않고 바로 맞춘다.
+    stats.shownLeft = undefined;
+  }
+  if (stats) {
+    stats.holdLeft = undefined;
+    if (stats.data?.today?.quests) stats.data.today.quests = { ...stats.data.today.quests, rewardUnseen: false };
+  }
+  if (ok) applyWallet(result.tickets);
+  if (stats) renderStats();
+}
 
 /** 서버가 준 다음 리셋 시각을 "오늘 오전 5시" · "내일 오전 5시"로. */
 function resetWhen(nextResetAt) {
@@ -3852,7 +4313,7 @@ async function petNyaki({ fromStats = false } = {}) {
     return;
   }
   if (result.granted > 0) {
-    rewardShownDay = day;
+    // 누른 이 맥에서 보여 준다(서버도 쓰다듬어 받은 보상은 다른 기기에서 다시 보여 주지 않는다).
     // 기록 화면이 열려 있으면 그 숫자로, 아니면 채팅 머리말 숫자로 날아간다 — 숫자를 다시 그리기 전에.
     if (stats) ticketGain(statsSheet, statsBalanceNumber, result.granted);
     else if (!chat.hidden) ticketGain(chat, () => chatPlan.querySelector(".ticket-left"), result.granted);
@@ -3906,8 +4367,10 @@ function statsTickets(state, say) {
       number.dataset.value = shown;
       number.textContent = shown;
     }
-    rollNumber(number, String(tickets.left));
-    state.shownLeft = String(tickets.left);
+    // holdLeft — 오늘 할 일 보상 효과를 물어보는 동안 받기 전 숫자로 붙잡아 둔다(claimReward가 푼다).
+    const target = state.holdLeft ?? String(tickets.left);
+    rollNumber(number, target);
+    state.shownLeft = target;
     balance.append(ticketIcon("pick-ticket"), number, textSpan(`/ ${tickets.limit}`, "stats-balance-limit"));
     head.append(balance);
   }
@@ -4235,6 +4698,7 @@ function render(state) {
       hideBubble();
       closeWordForm();
       closeSettings();
+      closeBooks();
       reopenChat = reopenChat || chatShown();
       hideChatNow();
       break;
@@ -4317,6 +4781,7 @@ function render(state) {
       if (!chatShown()) openChat();
       closeSettings();
       closeStats();
+      closeBooks();
       if (!wordForm) openWordForm(null);
       break;
     case "review-due": {
@@ -4475,7 +4940,11 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (settings) closeSettings();
   else if (stats) closeStats();
-  else if (review) closeReview();
+  else if (books) booksBack();
+  else if (review?.picking) {
+    review.picking = false;
+    renderReview();
+  } else if (review) closeReview();
   else if (wordForm) closeWordForm();
   else if (chatShown()) closeChat();
   else hideBubble();

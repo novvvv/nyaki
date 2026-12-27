@@ -55,6 +55,8 @@ class UserProgressModel(Base):
 #   - user_id (PK) : 유저 식별자
 #   - quest_id (PK) : pet_cat · add_word · review_done, 보상을 준 날은 daily_reward
 #   - last_completed_date : 마지막으로 한 날(냐키의 하루, 오전 5시 기준) — "오늘 이미 했나" 판정 기준
+#   - amount : daily_reward 줄에만 — 그날 실제로 넣은 티켓 수(가득 차 있었으면 0).
+#              받는 효과를 계정에 한 번만 띄울 때 쓴다(reward_seen 줄이 "보여 줬음")
 #   - updated_at : 마지막 갱신 시각
 # (user_id, quest_id) 복합 PK 자체가 "이 조합은 하나만 존재" 규칙을 강제하므로
 # 별도 unique 제약이 필요 없다 — 완료 시 INSERT가 아니라 UPSERT로 처리.
@@ -66,6 +68,7 @@ class QuestStateModel(Base):
     user_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     quest_id: Mapped[str] = mapped_column(String(50), primary_key=True)
     last_completed_date: Mapped[date] = mapped_column(Date, nullable=False)
+    amount: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

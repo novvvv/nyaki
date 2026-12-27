@@ -26,3 +26,25 @@ const subscribe = () => () => {};
 export function useAppMode(): boolean {
   return useSyncExternalStore(subscribe, snapshot, () => false);
 }
+
+/** 휴대폰 크기 — 넓은 화면 웹(md, 768px)보다 좁다. tailwind의 max-md와 같은 경계다. */
+const PHONE_QUERY = "(max-width: 767px)";
+
+/**
+ * 휴대폰 화면인가 — 앱 모드이거나 폭이 좁다. 휴대폰에서는 아래 탭 바 없이 냐키 채팅(/app) 하나가
+ * 첫 화면이다(로그인하면 /app, 대시보드 · 오늘 화면도 /app으로). 넓은 화면 웹은 그대로다.
+ */
+export function isPhoneScreen(): boolean {
+  return snapshot() || window.matchMedia(PHONE_QUERY).matches;
+}
+
+function subscribePhone(onChange: () => void) {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** 휴대폰 화면인가(창 폭이 바뀌면 다시 그린다). 서버에서 그릴 때는 false다. */
+export function usePhoneScreen(): boolean {
+  return useSyncExternalStore(subscribePhone, isPhoneScreen, () => false);
+}

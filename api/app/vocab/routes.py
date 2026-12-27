@@ -435,11 +435,13 @@ def get_pack_imports(
 @router.get("/review/due", response_model=ReviewDueResponse)
 def get_review_due(
     limit: int = Query(default=50, ge=1, le=9999),
+    # 고른 단어장만(?book_id=a&book_id=b). 없으면 모든 단어장 — 맥 · 휴대폰 복습의 단어장 고르기
+    book_id: list[str] | None = Query(default=None, max_length=500),
     session: Session = Depends(get_session),
     user_id: str = Depends(get_current_user_id),
 ) -> ReviewDueResponse:
     """오늘 낼 카드. 하루 한도가 이미 적용된 목록이다."""
-    cards = select_due_cards(session, user_id, limit)
+    cards = select_due_cards(session, user_id, limit, book_ids=book_id or None)
     config = load_step_config(session, user_id)
     now = utc_now()
 

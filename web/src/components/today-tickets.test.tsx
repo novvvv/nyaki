@@ -29,6 +29,8 @@ const QUESTS: Quests = {
   review: { status: "open", left: 4 },
   reward: 1,
   rewarded: false,
+  rewardAmount: 0,
+  rewardUnseen: false,
 };
 
 /** 다음 오전 5시 — 서버가 주는 다음 리셋 시각과 같은 꼴. */
@@ -152,6 +154,8 @@ describe("오늘의 티켓", () => {
             review: { status: "done", left: 0 },
             reward: 1,
             rewarded: true,
+            rewardAmount: 1,
+            rewardUnseen: false,
           },
         })}
         skin="nyaki"

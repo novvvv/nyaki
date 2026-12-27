@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
         .catch(() =>
           caches
             .match(request)
-            .then((hit) => hit || caches.match("/today"))
+            .then((hit) => hit || caches.match("/app"))
             .then((hit) => hit || Response.error()),
         ),
     );

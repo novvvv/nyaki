@@ -7,6 +7,9 @@
 // - 카드 사진: upload-url로 받은 주소(R2)에 바로 올리고 PUT /v1/words/{단어}/photo로 붙인다.
 //   단어가 생긴 뒤라야 붙일 수 있다. 사진만 실패하면 단어는 저장된 채로 알려 준다.
 //
+// 단어장 시트 · 복습도 같은 서버를 쓴다 — 단어장 목록 · 집계(/v1/word-books/summaries) · 단어
+// (/v1/word-books/{단어장}/words), 고른 단어장만 복습(/v1/review/due?book_id=…).
+//
 // 바깥(fetch · 로그인)은 받아서 쓴다 — 가짜로 바꿔 시험할 수 있게.
 
 const crypto = require("node:crypto");
@@ -131,16 +134,73 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     }
   }
 
-  /** 복습할 단어 수 — 웹 테스트와 같은 기준(하루 한도 · 단어장)으로 서버가 센다. */
-  async function dueCount() {
+  /** 복습할 카드 수 — { total, byBook }. 웹 테스트와 같은 기준(하루 한도 · 단어장)으로 서버가 센다. */
+  async function dueCounts() {
     const data = await api("GET", "/v1/review/due/count");
-    return typeof data?.total === "number" ? data.total : 0;
+    const byBook = {};
+    for (const [id, count] of Object.entries(data?.by_book ?? {})) {
+      if (Number.isFinite(count)) byBook[id] = count;
+    }
+    return { total: typeof data?.total === "number" ? data.total : 0, byBook };
   }
 
-  /** 오늘 낼 카드 limit장 — 화면이 바로 그릴 모양(toReviewCard)으로. */
-  async function dueCards(limit) {
-    const data = await api("GET", `/v1/review/due?limit=${limit}`);
+  /**
+   * 복습할 단어 수. bookIds(고른 단어장)가 있으면 그 단어장 것만 더한다 — 복습 알림이 고른 단어장
+   * 기준으로 센다. null이면 전체.
+   */
+  async function dueCount(bookIds = null) {
+    const { total, byBook } = await dueCounts();
+    if (!Array.isArray(bookIds)) return total;
+    return bookIds.reduce((sum, id) => sum + (byBook[id] ?? 0), 0);
+  }
+
+  /** 오늘 낼 카드 limit장 — 화면이 바로 그릴 모양(toReviewCard)으로. bookIds가 있으면 그 단어장 것만. */
+  async function dueCards(limit, bookIds = null) {
+    const books = Array.isArray(bookIds) ? bookIds.map((id) => `&book_id=${encodeURIComponent(id)}`).join("") : "";
+    const data = await api("GET", `/v1/review/due?limit=${limit}${books}`);
     return (Array.isArray(data?.cards) ? data.cards : []).map(toReviewCard).filter(Boolean);
+  }
+
+  /**
+   * 단어장 시트 · 복습 단어장 고르기 — [{ id, title, itemCount, masteryRate, due }](사용자가 정한 순서).
+   * 집계 · 복습 수를 못 받으면 0으로 그린다(목록은 그대로 보인다).
+   */
+  async function books() {
+    const [list, summaries, counts] = await Promise.all([
+      api("GET", "/v1/word-books"),
+      api("GET", "/v1/word-books/summaries").catch(() => []),
+      dueCounts().catch(() => ({ total: 0, byBook: {} })),
+    ]);
+    const byId = new Map((Array.isArray(summaries) ? summaries : []).map((row) => [row?.word_book_id, row]));
+    return (Array.isArray(list) ? list : []).map((book) => {
+      const summary = byId.get(book.id);
+      return {
+        id: book.id,
+        title: String(book.title ?? ""),
+        itemCount: Number(summary?.item_count) || 0,
+        masteryRate: Number(summary?.mastery_rate) || 0,
+        due: counts.byBook[book.id] ?? 0,
+      };
+    });
+  }
+
+  /** 지금 있는 단어장 id — 복습할 단어장 고른 것 중 지워진 것을 거른다. */
+  async function bookIds() {
+    const list = await api("GET", "/v1/word-books");
+    return (Array.isArray(list) ? list : []).map((book) => book?.id).filter((id) => typeof id === "string");
+  }
+
+  /** 단어장 하나의 단어 — [{ id, term, pronunciation, meaning }](서버 순서). */
+  async function bookWords(bookId) {
+    const words = await api("GET", `/v1/word-books/${encodeURIComponent(bookId)}/words`);
+    return (Array.isArray(words) ? words : [])
+      .filter((word) => word && !word.is_deleted && word.id)
+      .map((word) => ({
+        id: word.id,
+        term: String(word.term ?? ""),
+        pronunciation: String(word.pronunciation ?? ""),
+        meaning: String(word.meaning ?? ""),
+      }));
   }
 
   /** 채점 묶음(최대 100개)을 보낸다. 같은 id는 서버가 한 번만 센다(재전송해도 된다). */
@@ -191,7 +251,32 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     return { granted: Number(data?.granted) || 0, quests: toQuests(data?.quests), tickets: toWallet(data?.tickets) };
   }
 
-  return { formData, addWord, dueCount, dueCards, sendGrades, dailyStats, daily, checkIn, pet };
+  /**
+   * 오늘 할 일 보상 효과를 이 맥이 보여 줘도 되나(POST /v1/progress/reward-seen) — { show, amount, tickets }.
+   * 복습 채점 · 단어 추가로 서버가 조용히 넣은 보상은 계정에 한 번만 보여 준다 — 가장 먼저 물은 기기
+   * 하나(웹 · 휴대폰 · 맥)만 show다. amount는 실제로 받은 장수(가득 차서 0장이면 효과 없음).
+   */
+  async function rewardSeen() {
+    const data = await api("POST", "/v1/progress/reward-seen", {});
+    return { show: data?.show === true, amount: Number(data?.amount) || 0, tickets: toWallet(data?.tickets) };
+  }
+
+  return {
+    formData,
+    addWord,
+    dueCount,
+    dueCounts,
+    dueCards,
+    books,
+    bookIds,
+    bookWords,
+    sendGrades,
+    dailyStats,
+    daily,
+    checkIn,
+    pet,
+    rewardSeen,
+  };
 }
 
 function toAttendance(value) {
@@ -215,6 +300,9 @@ function toQuests(value) {
     review: toQuest(value?.review),
     reward: Number(value?.reward) || 0,
     rewarded: value?.rewarded === true,
+    // 실제로 받은 장수 · 아직 어느 기기도 효과를 안 보여 줬나(서버가 계정에 한 번만 보여 주게 센다).
+    rewardAmount: Number(value?.reward_amount) || 0,
+    rewardUnseen: value?.reward_unseen === true,
   };
 }
 

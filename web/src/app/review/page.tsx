@@ -34,7 +34,7 @@ import { useVocab } from "@/lib/vocab-store";
 
 type Phase = "setup" | "session" | "done";
 
-// review-screen — 앱에서는 위 바 · 탭 바를 뺀 높이로 바꾼다(globals.css).
+// review-screen — 휴대폰에서는 위 바를 뺀 높이로 바꾼다(globals.css).
 const SCREEN = "review-screen min-h-[calc(100vh-4rem)]";
 // 서버 /v1/review/due의 상한과 같다. 실제 출제량은 하루 한도(마이페이지)와
 // 오늘 due인 단어 수가 정한다 — 이 값은 그 위에 얹힌 안전장치일 뿐이다.

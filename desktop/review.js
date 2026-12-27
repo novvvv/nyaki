@@ -7,6 +7,9 @@
 // 카드: 랜덤 섞기(reviewShuffle)를 켜면 오늘 복습할 카드를 최대 200장 받아 그중에서 무작위로 고르고,
 // 끄면 오래 밀린 순서 그대로. 어느 쪽이든 이번에 이미 본 카드(exclude)는 다시 내지 않는다
 // — 더 하기를 눌렀을 때 채점이 아직 서버에 닿지 않았어도 같은 카드가 또 나오지 않게.
+// 단어장: 복습할 단어장(reviewBooks)을 골랐으면 카드도 알림 숫자도 그 단어장 것만(null이면 전체,
+// 빈 목록이면 낼 카드가 없다). 고른 단어장이 웹에서 지워졌으면 빼고, 다 지워졌으면 전체로 돌린다
+// (onBooksChanged로 설정에 남긴다) — 지운 단어장 때문에 카드가 영영 안 나오지 않게.
 //
 // 채점: 보내기 전에 outbox 파일에 적어 두고 보낸다 — 보내다 실패하거나 앱을 꺼도 다음에 다시 보낸다
 // (웹 grade-outbox와 같다). 서버가 id로 겹침을 거르니 두 번 보내도 한 번만 센다.
@@ -60,15 +63,16 @@ function validGrade(item) {
 
 /**
  * @param {{
- *   vocab: { dueCount: () => Promise<number>, dueCards: (limit: number) => Promise<object[]>, sendGrades: (grades: object[]) => Promise<unknown> },
+ *   vocab: { dueCount: (bookIds: string[] | null) => Promise<number>, dueCards: (limit: number, bookIds: string[] | null) => Promise<object[]>, bookIds: () => Promise<string[]>, sendGrades: (grades: object[]) => Promise<unknown> },
  *   isLoggedIn: () => boolean,
- *   getPrefs: () => { reviewRemind: boolean, reviewEvery: number, reviewQuiet: boolean, reviewShuffle: boolean },
+ *   getPrefs: () => { reviewRemind: boolean, reviewEvery: number, reviewQuiet: boolean, reviewShuffle: boolean, reviewBooks: string[] | null },
  *   onDue: (total: number) => void,
+ *   onBooksChanged?: (books: string[] | null) => void,
  *   file: string,
  *   now?: () => number,
  * }} options
  */
-function createReview({ vocab, isLoggedIn, getPrefs, onDue, file, now = () => Date.now() }) {
+function createReview({ vocab, isLoggedIn, getPrefs, onDue, onBooksChanged = () => {}, file, now = () => Date.now() }) {
   let timer = null;
   let firstCheckAt = 0;
   /** 마지막으로 센(또는 복습을 끝낸) 때 — null이면 아직 한 번도 세지 않았다 */
@@ -95,6 +99,30 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, file, now = () => Da
     }
   }
 
+  /**
+   * 복습할 단어장 — 고른 것 중 지금 있는 것만(다 지워졌으면 null — 전체). 바뀌면 onBooksChanged.
+   * 단어장 목록을 못 받으면 고른 그대로 쓴다(서버가 없는 단어장은 알아서 뺀다).
+   */
+  async function chosenBooks() {
+    const books = getPrefs().reviewBooks ?? null;
+    if (!Array.isArray(books) || books.length === 0) return books;
+    let have;
+    try {
+      have = new Set(await vocab.bookIds());
+    } catch {
+      return books;
+    }
+    const kept = books.filter((id) => have.has(id));
+    const next = kept.length > 0 ? kept : null;
+    if (next === null || next.length !== books.length) onBooksChanged(next);
+    return next;
+  }
+
+  /** 복습할 단어 수 — 고른 단어장 것만(기록 화면 · 알림이 같은 수를 쓴다). */
+  async function dueCount() {
+    return vocab.dueCount(await chosenBooks());
+  }
+
   async function tick() {
     const prefs = getPrefs();
     if (!prefs.reviewRemind || checking || !isLoggedIn()) return;
@@ -104,7 +132,7 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, file, now = () => Da
     checking = true;
     lastCheck = at;
     try {
-      const total = await vocab.dueCount();
+      const total = await dueCount();
       if (total > 0) onDue(total);
     } catch {
       // 서버 · 네트워크 오류 — 다음 간격에 다시 센다.
@@ -171,11 +199,13 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, file, now = () => Da
   /** 이번에 낼 카드 limit장 — 랜덤 섞기면 넉넉히 받아 무작위로, 아니면 오래 밀린 순서대로. */
   async function cards(limit, exclude = []) {
     const shuffle = Boolean(getPrefs().reviewShuffle);
+    const books = await chosenBooks();
+    if (Array.isArray(books) && books.length === 0) return [];
     const fetch = shuffle ? SHUFFLE_POOL : Math.min(SHUFFLE_POOL, limit + exclude.length);
-    return pickCards(await vocab.dueCards(fetch), { limit, exclude, shuffle });
+    return pickCards(await vocab.dueCards(fetch, books), { limit, exclude, shuffle });
   }
 
-  return { start, stop, tick, reviewed, flush, grade, cards };
+  return { start, stop, tick, reviewed, flush, grade, cards, dueCount };
 }
 
 module.exports = { createReview, isQuietHour, pickCards };

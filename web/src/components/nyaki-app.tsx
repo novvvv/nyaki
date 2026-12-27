@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Fragment,
@@ -15,7 +14,9 @@ import {
 
 import { AnswerText } from "@/components/answer-text";
 import { useAuth } from "@/components/auth-provider";
+import { BooksSheet } from "@/components/nyaki-app-books";
 import { CatFace, SittingCat, type CatMood } from "@/components/nyaki-app-cat";
+import { ReviewSheet, type ReviewClosed } from "@/components/nyaki-app-review";
 import { AppSheet, SettingsSheet } from "@/components/nyaki-app-sheets";
 import {
   burstTicket,
@@ -28,6 +29,7 @@ import { WordForm, type SheetSaved } from "@/components/word-form";
 import {
   addChatAdded,
   ApiError,
+  claimRewardEffect,
   clearChatEntries,
   deleteChatEntry,
   listChatEntries,
@@ -53,6 +55,7 @@ import {
   type LogEntry,
 } from "@/lib/chat-log";
 import { useFeatures } from "@/lib/features";
+import { saveReviewPrefs } from "@/lib/phone-review";
 import { PICK_MAX } from "@/lib/pick-word";
 import { useVocab } from "@/lib/vocab-store";
 import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
@@ -70,21 +73,30 @@ import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
  * 남기고(못 받은 답은 이 화면에만), 앞 대화로는 최근 문답 넷을 같이 보낸다(맥과 같다).
  * 화면으로 돌아오면(다른 앱에 갔다 오면) 기록을 새로 받는다.
  *
- * 단어장에 추가 · 기록 · 설정은 맥처럼 채팅을 덮는 시트로 연다(nyaki-app-sheets.tsx — 뒤로 가기 ·
- * ‹로 닫으면 보던 채팅 그대로). 단어 추가는 웹 단어 추가 폼, 기록은 웹 대시보드를 그대로 넣고,
- * 넣은 단어는 냐키 알림 한 줄로 기록에 남긴다(맥과 같다). 복습은 웹 테스트 화면(/review)으로 간다 —
- * 휴대폰에서는 그 화면이 이미 화면 가득이고, 끝나면 '냐키 화면'으로 돌아온다.
+ * 단어장에 추가 · 복습 · 단어장 · 기록 · 설정은 맥처럼 채팅을 덮는 시트로 연다(뒤로 가기 · ‹로 닫으면
+ * 보던 채팅 그대로). 단어 추가는 웹 단어 추가 폼, 기록은 웹 대시보드를 그대로 넣고, 넣은 단어는 냐키
+ * 알림 한 줄로 기록에 남긴다(맥과 같다). 복습은 맥 냐키 복습 시트를 옮긴 것(nyaki-app-review.tsx),
+ * 단어장은 목록 + 단어 보기(nyaki-app-books.tsx)다. 휴대폰에서는 아래 탭 바 없이 이 화면 하나다 —
+ * 다른 웹 화면은 설정의 '더 보기'에서 연다.
+ *
+ * 오늘 할 일을 채점 · 단어 저장으로 다 해 조용히 들어간 티켓은, 화면을 열 때 · 돌아올 때 · 복습을
+ * 닫을 때 · 단어를 넣은 뒤 서버에 '내가 보여 줄게'를 먼저 잡고 보여 준다(계정에 한 번 —
+ * 다른 기기 · 맥에서 이미 보여 줬으면 나오지 않는다).
  * 말투는 냐키(하얀 고양이) 냥체다.
  */
 
 /** 채팅을 덮는 시트 — 단어 추가는 열 때마다 새 폼(key), 읽은 줄에서 열었으면 그 줄(entryId)에 알림을 단다. */
 type Sheet =
   | { kind: "word"; key: number; bookId: string; entryId: string | null }
+  | { kind: "review"; key: number }
+  | { kind: "books" }
   | { kind: "stats" }
   | { kind: "settings" };
 
 const SHEET_TITLES: Record<Sheet["kind"], string> = {
   word: "단어장에 추가",
+  review: "복습",
+  books: "단어장",
   stats: "기록",
   settings: "설정",
 };
@@ -140,6 +152,7 @@ export function NyakiApp() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const wordFormKey = useRef(0);
+  const reviewKey = useRef(0);
 
   // 묻는 동안은 한 장 쓴 것으로 보인다 — 못 받으면(거절 · 오류) 원래 수로 돌아간다.
   const shownLeft = tickets
@@ -178,9 +191,29 @@ export function NyakiApp() {
     }
   }, [getToken]);
 
+  /**
+   * 오늘 할 일을 다 해 조용히 들어간 티켓 — 아직 어느 기기도 보여 주지 않았으면 서버에 먼저 잡고
+   * 남은 장수로 날아가는 효과를 보여 준다. 계정에 한 번뿐이다(다른 기기가 먼저 잡았으면 숫자만 맞춘다).
+   */
+  const claimReward = useCallback(async () => {
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const claim = await claimRewardEffect(token);
+      if (uid) setLastTickets({ uid, value: claim.tickets });
+      if (claim.show) {
+        setMood("happy");
+        gainTicket(frameRef.current, ticketCountRef.current, claim.amount);
+      }
+    } catch {
+      // 못 잡으면 보여 주지 않는다 — 다음에 열 때 다시 묻는다.
+    }
+  }, [getToken, uid]);
+
   // 처음 · 계정이 바뀌면 받고, 다른 앱에 갔다 돌아오면 다시 받는다(맥에서 읽은 글이 들어와 있다).
   // 다시 받는 건 계정이 바뀔 때만 — 그사이 load가 새로 만들어져도 다시 받지 않는다(useEffectEvent).
   const loadEntries = useEffectEvent(() => load());
+  const claimOnShow = useEffectEvent(() => claimReward());
   useEffect(() => {
     if (!uid) return;
     stickToBottom.current = true;
@@ -188,9 +221,12 @@ export function NyakiApp() {
     // (react-hooks/set-state-in-effect).
     void (async () => {
       await loadEntries();
+      await claimOnShow();
     })();
     const onVisible = () => {
-      if (document.visibilityState === "visible") void loadEntries();
+      if (document.visibilityState !== "visible") return;
+      void loadEntries();
+      void claimOnShow();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -199,7 +235,7 @@ export function NyakiApp() {
   // 떠날 때 받는 중인 답은 끊는다.
   useEffect(() => () => asking.current?.controller.abort(), []);
 
-  // 시트는 주소 끝(#word · #stats · #settings)에 한 칸 쌓는다 — 휴대폰 뒤로 가기로 닫힌다.
+  // 시트는 주소 끝(#word · #review · #books · #stats · #settings)에 한 칸 쌓는다 — 휴대폰 뒤로 가기로 닫힌다.
   // 다른 화면에 갔다 돌아와 주소 끝만 남았으면 지운다(시트는 닫힌 채로 시작한다).
   useEffect(() => {
     if (window.location.hash) {
@@ -405,6 +441,30 @@ export function NyakiApp() {
     }
   }
 
+  /** 시트에서 다른 시트로(복습 결과의 기록 보기, 단어장의 복습 · 단어 추가) — 쌓은 칸을 바꿔 끼운다. */
+  function switchSheet(next: Sheet) {
+    if (!window.location.hash) {
+      openSheet(next);
+      return;
+    }
+    setSheet(next);
+    window.history.replaceState(null, "", `#${next.kind}`);
+  }
+
+  function openReview(switching = false) {
+    reviewKey.current += 1;
+    const next: Sheet = { kind: "review", key: reviewKey.current };
+    if (switching) switchSheet(next);
+    else openSheet(next);
+  }
+
+  /** 복습을 닫았다 — 채점했으면 보내기가 끝난 뒤 오늘 할 일 보상을 확인한다('복습하기'). */
+  function reviewClosed({ graded, sent }: ReviewClosed) {
+    closeSheet();
+    if (graded === 0) return;
+    void sent.then(() => claimReward());
+  }
+
   const closeSheet = useCallback(() => {
     // 쌓아 둔 칸이 있으면 뒤로 가서 닫는다(popstate가 닫는다) — 뒤로 가기가 한 번 더 남지 않게.
     if (window.location.hash) window.history.back();
@@ -475,6 +535,8 @@ export function NyakiApp() {
     } catch {
       // 단어는 이미 단어장에 들어갔다 — 알림만 기록에 못 남긴 것(이 화면에는 보인다).
     }
+    // '단어 추가하기'로 오늘 할 일을 다 했으면 여기서 보여 준다.
+    void claimReward();
   }
 
   /** 기록 모두 지우기(설정) — 받는 중인 답만 남긴다. */
@@ -520,6 +582,23 @@ export function NyakiApp() {
       bookId: target.id,
       entryId: entry?.id ?? null,
     });
+  }
+
+  /** 단어장 시트의 '단어 추가' — 그 단어장으로 단어 추가 폼을 연다. */
+  function addWordTo(bookId: string) {
+    wordFormKey.current += 1;
+    switchSheet({
+      kind: "word",
+      key: wordFormKey.current,
+      bookId,
+      entryId: null,
+    });
+  }
+
+  /** 단어장 시트의 '이 단어장 복습하기' — 복습할 단어장을 그것 하나로 바꾸고 복습을 연다. */
+  function reviewBook(bookId: string) {
+    saveReviewPrefs({ books: [bookId] });
+    openReview(true);
   }
 
   /** 쓰다듬기 — 고양이가 깡총. 오늘 할 일은 이 화면에서 한 번만 알린다(서버도 하루 한 번). */
@@ -735,17 +814,30 @@ export function NyakiApp() {
                 </svg>
                 <span>단어</span>
               </button>
-              <Link
-                href="/review"
+              <button
+                type="button"
                 className="nyk-add"
                 title="복습할 단어 테스트"
+                onClick={() => openReview()}
               >
                 <svg viewBox="0 0 24 24" aria-hidden>
                   <rect x="4.5" y="7.5" width="12" height="12.5" rx="2" />
                   <path d="M8 4.5h9.5a2 2 0 0 1 2 2V16" />
                 </svg>
                 <span>복습</span>
-              </Link>
+              </button>
+              <button
+                type="button"
+                className="nyk-add"
+                title="단어장 보기"
+                onClick={() => openSheet({ kind: "books" })}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z" />
+                  <path d="M5 17a3 3 0 0 1 3-3h11" />
+                </svg>
+                <span>단어장</span>
+              </button>
               {aiChat ? (
                 <button
                   type="button"
@@ -776,6 +868,18 @@ export function NyakiApp() {
               }}
             />
           </AppSheet>
+        ) : sheet?.kind === "review" ? (
+          <ReviewSheet
+            key={sheet.key}
+            onClose={reviewClosed}
+            onStats={() => switchSheet({ kind: "stats" })}
+          />
+        ) : sheet?.kind === "books" ? (
+          <BooksSheet
+            onClose={closeSheet}
+            onReview={reviewBook}
+            onAddWord={addWordTo}
+          />
         ) : sheet?.kind === "stats" ? (
           <AppSheet title={SHEET_TITLES.stats} site onClose={closeSheet}>
             <WebHome />

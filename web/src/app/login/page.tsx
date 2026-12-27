@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { isPhoneScreen } from "@/lib/app-mode";
 import { useNyakiImage } from "@/lib/nyaki-skin";
 import { safeNext } from "@/lib/safe-next";
 import { useSiteSkin } from "@/lib/site-skin";
@@ -50,15 +51,18 @@ function LoginScreen() {
   const { ready, user, configured, signIn } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeNext(searchParams.get("next"));
+  const asked = searchParams.get("next");
+  const next = safeNext(asked);
 
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string>();
 
-  // 이미 로그인한 채로 들어오면 붙잡아두지 않는다.
+  // 이미 로그인한 채로 들어오면 붙잡아두지 않는다. 갈 곳을 따로 받지 않았으면 휴대폰은
+  // 냐키 채팅(/app)이 첫 화면이다.
   useEffect(() => {
-    if (ready && user) router.replace(next);
-  }, [ready, user, next, router]);
+    if (ready && user)
+      router.replace(!asked && isPhoneScreen() ? "/app" : next);
+  }, [ready, user, asked, next, router]);
 
   async function handleSignIn() {
     if (signingIn) return;

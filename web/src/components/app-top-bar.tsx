@@ -5,21 +5,20 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
-import { appTabFor, isAppTabRoot } from "@/components/mobile-tab-bar";
-import { AppLogo } from "@/components/site-header";
+import { isMarketingPath } from "@/components/marketing";
 import { fetchDueCounts } from "@/lib/api-client";
-import { useAppMode } from "@/lib/app-mode";
+import { usePhoneScreen } from "@/lib/app-mode";
 import { cn } from "@/lib/utils";
 
 /** 오늘 복습할 카드 수. 화면을 옮길 때마다 다시 센다(서버는 COUNT만 한다). */
 function useDueTotal(): number | null {
   const { user, getToken } = useAuth();
   const pathname = usePathname();
-  const appMode = useAppMode();
+  const phone = usePhoneScreen();
   const [total, setTotal] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!appMode || !user) return;
+    if (!phone || !user) return;
     let cancelled = false;
     void (async () => {
       const token = await getToken();
@@ -34,58 +33,55 @@ function useDueTotal(): number | null {
     return () => {
       cancelled = true;
     };
-  }, [appMode, user, getToken, pathname]);
+  }, [phone, user, getToken, pathname]);
 
   return user ? total : null;
 }
 
 /**
- * 앱 모드의 위 바 — 탭 첫 화면이면 냐키 로고, 안쪽 화면이면 뒤로 가기. 오른쪽에 오늘 복습 수
- * (남았으면 형광펜 알약).
- * 오늘 화면 · 휴대폰 냐키(/app)는 자기 머리말이 있어서 이 바를 쓰지 않는다.
+ * 휴대폰의 위 바 — 휴대폰(설치한 앱 · 좁은 브라우저)에서는 냐키 채팅(/app) 하나가 첫 화면이고
+ * 아래 탭 바가 없다. 다른 화면(마이페이지 · 요금제 · 단어장 등)은 채팅 설정에서 들어오고,
+ * 이 바의 ‹로 채팅에 돌아간다. 오른쪽에 오늘 복습 수(남았으면 형광펜 알약).
+ * 휴대폰 냐키(/app) · 로그인은 자기 머리말이 있어서 이 바를 쓰지 않는다. 소개 쪽은 휴대폰
+ * 브라우저에서 소개 머리말을 그대로 쓰고, 설치한 앱에서만 이 바를 쓴다.
  */
 export function AppTopBar() {
   const pathname = usePathname();
   const router = useRouter();
   const due = useDueTotal();
 
-  if (pathname === "/today" || pathname === "/app" || pathname === "/login")
-    return null;
-  const tab = appTabFor(pathname);
-  // 탭 첫 화면이 아니면(단어장 안, 단어 다운로드 등) 뒤로 갈 길을 준다.
-  const nested = !isAppTabRoot(pathname);
+  if (pathname === "/app" || pathname === "/login") return null;
 
   return (
-    <header className="app-only sticky top-0 z-20 border-b border-ink/10 bg-cream/90 backdrop-blur-md">
+    <header
+      className={cn(
+        "sticky top-0 z-20 border-b border-ink/10 bg-cream/90 backdrop-blur-md",
+        isMarketingPath(pathname) ? "app-only" : "phone-only",
+      )}
+    >
       <div className="flex h-14 items-center gap-2 px-4">
-        {nested ? (
-          <button
-            type="button"
-            // 이 화면에서 앱을 열었으면 돌아갈 곳이 없다 — 탭 첫 화면으로.
-            onClick={() =>
-              window.history.length > 1
-                ? router.back()
-                : router.push(tab?.href ?? "/app")
-            }
-            aria-label="뒤로"
-            className="-ml-1 grid size-9 place-items-center rounded-full text-ink transition hover:bg-subtle"
+        <button
+          type="button"
+          // 이 화면에서 앱을 열었으면 돌아갈 곳이 없다 — 냐키 채팅으로.
+          onClick={() =>
+            window.history.length > 1 ? router.back() : router.push("/app")
+          }
+          aria-label="뒤로"
+          className="-ml-1 grid size-9 place-items-center rounded-full text-ink transition hover:bg-subtle"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden
-              className="size-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-        ) : (
-          <AppLogo href="/app" small />
-        )}
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
 
         {/* 화면 제목은 본문 머리(PageHeader)가 크게 보여 준다 — 여기서 또 쓰지 않는다. */}
         <span className="flex-1" />

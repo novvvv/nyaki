@@ -208,3 +208,97 @@ def test_tasks_start_over_at_5am(clock) -> None:
 
     clock["kst"] = clock["kst"].replace(hour=5, minute=0)
     assert _quests(client)["pet"]["status"] == "open"
+
+
+# ── 받는 효과는 계정에 한 번만 ──────────────────────────────────────────────
+
+
+def _seen(client: TestClient) -> dict:
+    """보여 줘도 되나 · 몇 장 — 지갑(tickets)은 따로 본다."""
+    res = client.post("/v1/progress/reward-seen")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body.pop("tickets")["left"] == _left(client)
+    return body
+
+
+def test_quiet_reward_effect_is_claimed_by_one_device_only(clock, monkeypatch) -> None:
+    """채점으로 조용히 들어간 보상 — 먼저 묻는 기기 한 곳만 보여 준다."""
+    client, user = _client()
+    monkeypatch.setattr(get_settings(), "premium_uids", user)
+    client.post("/v1/progress/pet")
+    _book(client)
+    _word(client)
+    _grade_one(client)
+
+    quests = _quests(client)
+    assert quests["rewarded"] is True
+    assert quests["reward_amount"] == 5
+    assert quests["reward_unseen"] is True
+
+    assert _seen(client) == {"show": True, "amount": 5}
+    # 다른 기기 · 다시 켠 맥 · 다시 연 웹 — 모두 같은 계정이라 다시 나오지 않는다
+    assert _seen(client) == {"show": False, "amount": 0}
+    assert _quests(client)["reward_unseen"] is False
+
+
+def test_pet_reward_is_shown_where_it_was_tapped(clock) -> None:
+    """쓰다듬어서 그 자리에서 받은 보상은 그 기기가 보여 준다 — 다른 기기는 다시 안 띄운다."""
+    client, _ = _client()
+    _book(client)
+    _word(client)
+    _grade_one(client)
+
+    pet = client.post("/v1/progress/pet").json()
+    assert pet["granted"] == 1
+    assert pet["quests"]["reward_unseen"] is False
+    assert _seen(client) == {"show": False, "amount": 0}
+
+
+def test_nothing_to_show_before_the_reward(clock) -> None:
+    client, _ = _client()
+    client.post("/v1/progress/pet")
+    assert _quests(client)["reward_unseen"] is False
+    assert _seen(client) == {"show": False, "amount": 0}
+
+    # 일찍 물어 봤다고 나중 보상의 효과가 막히지 않는다
+    _book(client)
+    _word(client)
+    _grade_one(client)
+    assert _seen(client) == {"show": True, "amount": 1}
+
+
+def test_full_wallet_reward_shows_no_effect(clock, monkeypatch) -> None:
+    """가득 차서 0장을 받았으면 효과도 없다(예전엔 요금제 장수를 보여 줬다)."""
+    client, _ = _client()
+    monkeypatch.setattr(services.wallet, "grant", lambda *a, **k: (0, None))
+    client.post("/v1/progress/pet")
+    _book(client)
+    _word(client)
+    _grade_one(client)
+
+    quests = _quests(client)
+    assert quests["rewarded"] is True
+    assert quests["reward_amount"] == 0
+    assert quests["reward_unseen"] is False
+    assert _seen(client) == {"show": False, "amount": 0}
+
+
+def test_effect_starts_over_the_next_day(clock) -> None:
+    client, _ = _client()
+    _book(client)
+    _word(client)
+    client.post("/v1/progress/pet")
+    _grade_one(client)
+    assert _seen(client)["show"] is True
+
+    clock["kst"] += timedelta(days=1)
+    quests = _quests(client)
+    assert quests["rewarded"] is False
+    assert quests["reward_amount"] == 0
+    assert quests["reward_unseen"] is False
+
+    _word(client, "w2")
+    client.post("/v1/progress/pet")
+    _grade_one(client)
+    assert _seen(client) == {"show": True, "amount": 1}

@@ -43,13 +43,19 @@ contextBridge.exposeInMainWorld("nyaki", {
   /** 토글 하나를 바꾼다. 돌려주는 것 — 바뀐 뒤의 전체. */
   setPref: (key, value) => ipcRenderer.invoke("nyaki:set-pref", key, value),
   /** nyaki.kr 첫 화면을 브라우저로 연다(설정의 바로가기). */
-  openWeb: (page) => ipcRenderer.send("nyaki:open-web", page),
+  openWeb: (page, id) => ipcRenderer.send("nyaki:open-web", page, id),
   /** 기록 화면 — { reviewed, added, due, today(오늘의 티켓 — { attendance, quests, tickets } | null) } · { error } */
   stats: () => ipcRenderer.invoke("nyaki:stats"),
   /** 복습 — 오늘 낼 카드 limit장(이번에 본 카드 id exclude는 빼고, { cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
   reviewCards: (limit, exclude) => ipcRenderer.invoke("nyaki:review-cards", limit, exclude),
   reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
   reviewFinished: () => ipcRenderer.send("nyaki:review-finished"),
+  /** 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, itemCount, masteryRate, due }] } · { error } */
+  books: () => ipcRenderer.invoke("nyaki:books"),
+  /** 단어장 하나의 단어 — { words: [{ id, term, pronunciation, meaning }] } · { error } */
+  bookWords: (bookId) => ipcRenderer.invoke("nyaki:book-words", bookId),
+  /** 오늘 할 일 보상 효과를 이 맥이 보여 줘도 되나(계정에 한 번만) — { show, amount, tickets } · { error } */
+  rewardSeen: () => ipcRenderer.invoke("nyaki:reward-seen"),
   /** 출석 — { first, granted, attendance, tickets } · { error }. */
   checkIn: () => ipcRenderer.invoke("nyaki:check-in"),
   /** 냐키 쓰다듬기(오늘 할 일) — { granted, quests, tickets } · { error }. */

@@ -6,7 +6,6 @@ import { AppTopBar } from "./app-top-bar";
 import { AuthProvider } from "./auth-provider";
 import { AuthGate } from "./auth-gate";
 import { Footer } from "./footer";
-import { MobileTabBar } from "./mobile-tab-bar";
 import { NyakiChat } from "./nyaki-chat";
 import { SiteHeader } from "./site-header";
 import { SkinIcons } from "./skin-icons";
@@ -25,7 +24,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const marketing = isMarketingPath(pathname);
   // 휴대폰 냐키(/app)는 맥 채팅 창처럼 화면 가득 — 사이트 머리말 · 바닥글 · 떠 있는 채팅 단추 없이.
-  // 앱 모드의 아래 탭 바는 남는다(다른 화면으로 가는 길).
   const bare = pathname === "/app";
 
   return (
@@ -33,17 +31,16 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       {/* 파비콘 · 홈 화면 앱 아이콘 — 고른 스킨 것으로(리액트가 head로 올린다). */}
       <SkinIcons />
       <VocabProvider>
-        {/* 폰 크기에서는 아래 탭 바만큼 띄운다 — 마지막 줄이 가려지지 않게. 소개 쪽은
-            탭 바가 없다. app-shell · web-only · app-only — 앱 모드의 틀(globals.css). */}
+        {/* 휴대폰(설치한 앱 · 좁은 브라우저)에는 아래 탭 바가 없다 — 냐키 채팅(/app)이 첫 화면이고
+            다른 화면은 위 바(AppTopBar)의 ‹로 채팅에 돌아간다. 웹 머리말 · 바닥글은 휴대폰에서
+            감춘다(소개 쪽은 그대로). app-shell · web-only · app-only · phone-only — globals.css. */}
         {bare ? (
           <AuthGate>{children}</AuthGate>
         ) : (
           <div
             className={cn(
               "app-shell flex min-h-screen flex-col",
-              marketing
-                ? "mk"
-                : "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0",
+              marketing && "mk",
             )}
           >
             {marketing ? (
@@ -58,7 +55,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             <div className="min-h-[calc(100vh-4rem)] flex-1 app:min-h-0">
               <AuthGate>{children}</AuthGate>
             </div>
-            <div className="web-only">
+            <div className={cn("web-only", !marketing && "max-md:hidden")}>
               {marketing ? (
                 <MarketingFooter />
               ) : skin === "minimal" ? (
@@ -69,8 +66,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         )}
-        <MobileTabBar />
-        {/* 오른쪽 아래 냐키에게 물어보기(웹만, 카드 넘기는 화면 · 휴대폰 냐키에서는 숨김). */}
+        {/* 오른쪽 아래 냐키에게 물어보기(넓은 화면 웹만 — 휴대폰은 냐키 채팅(/app)이 그 자리다). */}
         {bare ? null : <NyakiChat />}
       </VocabProvider>
     </AuthProvider>

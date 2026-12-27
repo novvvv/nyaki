@@ -37,8 +37,28 @@ import {
   type WordDraft,
 } from "@/lib/word-draft";
 
+/** 시트로 열 때(휴대폰 냐키 /app) 저장한 단어 */
+export interface SheetSaved {
+  wordId: string;
+  term: string;
+  meaning: string;
+  bookId: string;
+  bookTitle: string;
+  /** 카드 사진도 붙었나 */
+  photo: boolean;
+}
+
 interface WordFormProps {
   mode: "create" | "edit";
+  /**
+   * 휴대폰 냐키(/app)의 시트로 열 때 — 주소 대신 이 단어장에서 열고, 머리말 없이 칸만 그린다.
+   * 넣거나 취소하면 다른 화면으로 가지 않고 알린다(새 단어만).
+   */
+  sheet?: {
+    bookId: string;
+    onSaved: (saved: SheetSaved) => void;
+    onCancel: () => void;
+  };
 }
 
 /** 서식(굵게 · 형광 · 밑줄)을 넣을 수 있는 칸. 저장 값에 기호가 섞인다. */
@@ -150,7 +170,7 @@ export function aiChanges(
   return next;
 }
 
-export function WordForm({ mode }: WordFormProps) {
+export function WordForm({ mode, sheet }: WordFormProps) {
   const params = useParams<{ id: string; wordId?: string }>();
   const router = useRouter();
   const {
@@ -167,7 +187,7 @@ export function WordForm({ mode }: WordFormProps) {
 
   // 새 단어는 넣을 단어장을 폼 안에서 바꿀 수 있다 — 냐키 채팅에서 끌어 온 단어는
   // 마지막에 넣은 단어장으로 열리니, 주소를 옮기지 않고 행선지만 바꾼다.
-  const [targetId, setTargetId] = useState(params.id);
+  const [targetId, setTargetId] = useState(sheet?.bookId ?? params.id);
   const book = getWordBook(mode === "create" ? targetId : params.id);
   const existing = useMemo(() => {
     if (mode !== "edit" || !book || !params.wordId) return undefined;
@@ -281,7 +301,18 @@ export function WordForm({ mode }: WordFormProps) {
       if (mode === "create") {
         const created = await createWord(book.id, payload);
         saveLastBook(book.id);
-        await applyPhoto(created.id);
+        const photoSaved = await applyPhoto(created.id);
+        if (sheet) {
+          sheet.onSaved({
+            wordId: created.id,
+            term: stripInline(payload.term).trim(),
+            meaning: stripInline(payload.meaning).trim(),
+            bookId: book.id,
+            bookTitle: book.title,
+            photo: photo?.kind === "set" && photoSaved,
+          });
+          return;
+        }
         // 새 단어는 목록 맨 끝에 추가되므로(전체/최신순 기준), 그 단어가
         // 실제로 있는 페이지로 이동한다 — 항상 1페이지로 보내지 않는다.
         const newCount = activeWords(book).length + 1;
@@ -308,8 +339,8 @@ export function WordForm({ mode }: WordFormProps) {
    * 붙일 수 있다. 사진만 실패하면 단어는 저장된 채로 알려 준다 — 다시 누르면
    * 새 단어가 하나 더 생기니 폼에 머물지 않는다.
    */
-  async function applyPhoto(wordId: string) {
-    if (!photo) return;
+  async function applyPhoto(wordId: string): Promise<boolean> {
+    if (!photo) return false;
     try {
       const token = await getToken();
       if (!token) throw new Error(PHOTO_MESSAGES.failed);
@@ -318,10 +349,12 @@ export function WordForm({ mode }: WordFormProps) {
           ? await uploadWordPhoto(token, wordId, photo.blob)
           : await removeWordPhoto(token, wordId);
       replaceWord(word);
+      return true;
     } catch (reason) {
       window.alert(
         reason instanceof Error ? reason.message : PHOTO_MESSAGES.failed,
       );
+      return false;
     }
   }
 
@@ -412,24 +445,36 @@ export function WordForm({ mode }: WordFormProps) {
     ? Math.max(shownTickets.left - (filling ? 1 : 0), 0)
     : 0;
 
+  // 시트에서는 머리말 · 단어장 경로 없이 칸만(제목은 시트 머리말에 있다).
+  const Wrapper = sheet ? "div" : "main";
   return (
-    <main className="mx-auto w-full max-w-6xl px-8 py-14 lg:px-12">
-      <div className="mb-7 text-xs text-umber/40">
-        <Link href="/word-books" className="transition-colors hover:text-ink">
-          단어장
-        </Link>
-        <span className="mx-1.5">/</span>
-        <Link href={`/word-books/${book.id}`} className="transition-colors hover:text-ink">
-          {book.title}
-        </Link>
-      </div>
+    <Wrapper
+      className={
+        sheet
+          ? "w-full px-5 pb-10 pt-5"
+          : "mx-auto w-full max-w-6xl px-8 py-14 lg:px-12"
+      }
+    >
+      {sheet ? null : (
+        <>
+          <div className="mb-7 text-xs text-umber/40">
+            <Link href="/word-books" className="transition-colors hover:text-ink">
+              단어장
+            </Link>
+            <span className="mx-1.5">/</span>
+            <Link href={`/word-books/${book.id}`} className="transition-colors hover:text-ink">
+              {book.title}
+            </Link>
+          </div>
 
-      <PageHeader
-        title={mode === "create" ? "단어 추가" : "단어 수정"}
-        description={
-          mode === "create" && wordBooks.length > 1 ? undefined : book.title
-        }
-      />
+          <PageHeader
+            title={mode === "create" ? "단어 추가" : "단어 수정"}
+            description={
+              mode === "create" && wordBooks.length > 1 ? undefined : book.title
+            }
+          />
+        </>
+      )}
 
       <form
         className="max-w-xl space-y-6"
@@ -603,7 +648,10 @@ export function WordForm({ mode }: WordFormProps) {
                 ? "추가"
                 : "저장"}
           </PrimaryButton>
-          <GhostButton type="button" onClick={() => router.back()}>
+          <GhostButton
+            type="button"
+            onClick={() => (sheet ? sheet.onCancel() : router.back())}
+          >
             취소
           </GhostButton>
           {mode === "edit" ? (
@@ -617,7 +665,7 @@ export function WordForm({ mode }: WordFormProps) {
           ) : null}
         </div>
       </form>
-    </main>
+    </Wrapper>
   );
 }
 

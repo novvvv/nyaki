@@ -131,7 +131,10 @@
   justify-content: center;
   width: 36px;
   height: 36px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
+  cursor: pointer;
   background: var(--nyk-paper);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.06),
@@ -897,9 +900,188 @@
   cursor: pointer;
 }
 
+/* ── 시트 — 단어장에 추가 · 기록 · 설정이 채팅을 덮는다(맥 냐키처럼). ‹로 닫으면 채팅 그대로 ── */
+
+.nyk-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--nyk-bg);
+  animation: nyk-sheet-in 0.2s ease-out;
+}
+
+@keyframes nyk-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.nyk-sheet-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 8px;
+}
+
+.nyk-sheet-title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--nyk-cute);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.nyk-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 웹 화면(단어 추가 폼 · 대시보드)을 넣는 시트 — 웹과 같은 바탕 · 글꼴 · 글자 크기. */
+.nyk-sheet.site .nyk-sheet-body {
+  background: var(--nyaki-cream);
+  color: var(--nyaki-ink);
+  font-family:
+    var(--font-inter), var(--font-noto-sans-kr), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  border-top: 1px solid var(--nyk-line);
+}
+
+:root[data-skin="minimal"] .nyk-sheet.site .nyk-sheet-body {
+  font-family: var(--font-noto-serif-kr), var(--font-cormorant), serif;
+}
+
+.nyk-sheet.site .nyk-sheet-body button,
+.nyk-sheet.site .nyk-sheet-body a {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/* 설정 시트 — 맥 설정처럼 묶음 제목과 흰 카드 */
+
+.nyk-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 6px 16px 28px;
+}
+
+.nyk-group-title {
+  margin: 0 0 6px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nyk-soft);
+}
+
+.nyk-group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--nyk-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nyk-edge) 5%, transparent);
+}
+
+.nyk-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nyk-setting-label {
+  font-weight: 600;
+}
+
+.nyk-setting-help {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nyk-soft);
+  word-break: keep-all;
+}
+
+.nyk-setting-help.warn {
+  color: #c2410c;
+}
+
+.nyk-choice {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--nyk-bg);
+}
+
+.nyk-choice button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--nyk-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nyk-choice button.on {
+  background: var(--nyk-ink);
+  color: var(--nyk-on-ink);
+}
+
+.nyk-setting-button {
+  align-self: flex-start;
+  padding: 7px 14px;
+  border: 1px solid var(--nyk-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nyk-setting-button.warn {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.nyk-setting-button:disabled {
+  opacity: 0.5;
+}
+
+.nyk-links {
+  display: flex;
+  flex-direction: column;
+}
+
+.nyk-links a {
+  padding: 8px 2px;
+  color: var(--nyk-ink);
+  text-decoration: none;
+}
+
+.nyk-links a + a {
+  border-top: 1px solid var(--nyk-line);
+}
+
+.nyk-links a::after {
+  content: " →";
+  color: var(--nyk-soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nyk-cat *,
-  .nyk-dots i {
+  .nyk-dots i,
+  .nyk-sheet {
     animation: none !important;
     transition: none !important;
   }

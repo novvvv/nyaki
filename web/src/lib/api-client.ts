@@ -1423,3 +1423,54 @@ export async function deleteChatEntry(
     method: "DELETE",
   });
 }
+
+/** 기록을 모두 지운다(맥 · 휴대폰에서 보던 것 모두). */
+export async function clearChatEntries(token: string): Promise<void> {
+  await request<void>("/v1/chat/entries", token, { method: "DELETE" });
+}
+
+function toApiAdded(added: ChatAddedWord) {
+  return {
+    book_id: added.bookId,
+    book_title: added.bookTitle.slice(0, 200),
+    word_id: added.wordId,
+    term: added.term.slice(0, 500),
+    meaning: added.meaning.slice(0, 2000),
+    photo: added.photo,
+    at: added.at,
+  };
+}
+
+/** 캡처 없이 직접 넣은 단어 — 냐키 알림 한 줄(kind word)로 남긴다. */
+export async function saveChatWord(
+  token: string,
+  input: { id: string; createdAt: string; added: ChatAddedWord },
+): Promise<ChatEntry> {
+  const value = await request<ApiChatEntry>(
+    `/v1/chat/entries/${encodeURIComponent(input.id)}`,
+    token,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        kind: "word",
+        created_at: input.createdAt,
+        added: [toApiAdded(input.added)],
+      }),
+    },
+  );
+  return toChatEntry(value);
+}
+
+/** 읽은 줄에서 단어장에 넣은 단어를 그 줄에 더한다(서버가 하나씩 더한다 — 맥과 같이 넣어도 안 덮는다). */
+export async function addChatAdded(
+  token: string,
+  id: string,
+  added: ChatAddedWord,
+): Promise<ChatEntry> {
+  const value = await request<ApiChatEntry>(
+    `/v1/chat/entries/${encodeURIComponent(id)}/added`,
+    token,
+    { method: "POST", body: JSON.stringify(toApiAdded(added)) },
+  );
+  return toChatEntry(value);
+}

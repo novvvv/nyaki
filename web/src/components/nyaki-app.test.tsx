@@ -9,7 +9,8 @@ import type { ChatEntry } from "@/lib/api-client";
  * 지키는 것: 서버 기록(맥에서 읽은 글 · 문답 · 단어 알림)을 오래된 것부터 그리고,
  * 물으면 앞 대화와 함께 보내 답을 받은 뒤 기록에 남긴다. 읽은 글에 "물어보기"를 누르면
  * 그 글을 붙여 묻는다. 지우기는 서버에서도 지운다. 기록을 못 받으면 다시 불러올 수 있다.
- * 고양이를 누르면 쓰다듬기를 한 번 알린다.
+ * 고양이를 누르면 쓰다듬기를 한 번 알린다. 단어장에 추가 · 기록 · 설정은 채팅을 덮는 시트로 열고,
+ * 단어를 넣으면 냐키 알림을 기록에 남긴다(읽은 줄이면 그 줄에, 직접 넣으면 새 줄).
  */
 
 const listChatEntries = vi.fn();
@@ -17,6 +18,9 @@ const streamChat = vi.fn();
 const saveChatAsk = vi.fn();
 const deleteChatEntry = vi.fn();
 const petNyaki = vi.fn();
+const addChatAdded = vi.fn();
+const saveChatWord = vi.fn();
+const clearChatEntries = vi.fn();
 const push = vi.fn();
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -26,10 +30,53 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   saveChatAsk: (...args: unknown[]) => saveChatAsk(...args),
   deleteChatEntry: (...args: unknown[]) => deleteChatEntry(...args),
   petNyaki: (...args: unknown[]) => petNyaki(...args),
+  addChatAdded: (...args: unknown[]) => addChatAdded(...args),
+  saveChatWord: (...args: unknown[]) => saveChatWord(...args),
+  clearChatEntries: (...args: unknown[]) => clearChatEntries(...args),
 }));
 
 vi.mock("@/components/auth-provider", () => ({
-  useAuth: () => ({ getToken: async () => "test-token", user: { uid: "u1" } }),
+  useAuth: () => ({
+    getToken: async () => "test-token",
+    user: { uid: "u1", email: "cat@example.com" },
+    signOutUser: vi.fn(),
+  }),
+}));
+
+// 시트 안의 웹 화면은 따로 시험한다 — 여기서는 열고 닫기와 넣은 뒤 알림만.
+vi.mock("@/components/word-form", () => ({
+  WordForm: ({
+    sheet,
+  }: {
+    sheet: {
+      bookId: string;
+      onSaved: (saved: unknown) => void;
+      onCancel: () => void;
+    };
+  }) => (
+    <div>
+      <p>단어장 {sheet.bookId}</p>
+      <button
+        type="button"
+        onClick={() =>
+          sheet.onSaved({
+            wordId: "w-new",
+            term: "妹",
+            meaning: "여동생",
+            bookId: sheet.bookId,
+            bookTitle: "애니",
+            photo: false,
+          })
+        }
+      >
+        가짜 추가
+      </button>
+    </div>
+  ),
+}));
+
+vi.mock("@/components/web-home", () => ({
+  WebHome: () => <p>대시보드 내용</p>,
 }));
 
 // 티켓 찢기 · 받기 움직임은 그리지 않는다(브라우저의 동작 줄이기 확인이 테스트 환경에 없다).
@@ -115,6 +162,9 @@ beforeEach(() => {
   listChatEntries.mockResolvedValue([READ, ASK]);
   saveChatAsk.mockImplementation(async (_token, input) => input);
   deleteChatEntry.mockResolvedValue(undefined);
+  addChatAdded.mockResolvedValue(undefined);
+  saveChatWord.mockResolvedValue(undefined);
+  clearChatEntries.mockResolvedValue(undefined);
   petNyaki.mockResolvedValue({
     granted: 0,
     quests: {},
@@ -230,17 +280,86 @@ describe("휴대폰 냐키", () => {
     expect(cat).toHaveAttribute("data-mood", "happy");
   });
 
-  it("읽은 글의 단어장에 추가는 마지막 단어장의 단어 추가 폼으로", async () => {
+  it("읽은 글의 단어장에 추가는 시트로 열고, 넣으면 그 줄에 알림을 단다", async () => {
     const user = userEvent.setup();
     render(<NyakiApp />);
     await screen.findByText("生意気な妹を");
     await user.click(screen.getByRole("button", { name: "단어장에 추가" }));
-    expect(push).toHaveBeenCalledWith("/word-books/b1/words/new");
+
+    const sheet = screen.getByRole("dialog", { name: "단어장에 추가" });
+    expect(within(sheet).getByText("단어장 b1")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
     expect(
       JSON.parse(sessionStorage.getItem("nyaki.word.draft") ?? "{}"),
     ).toMatchObject({
       term: "生意気な妹を",
       ai: false,
     });
+
+    await user.click(within(sheet).getByRole("button", { name: "가짜 추가" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByText("애니에 저장했다냥!")).toBeInTheDocument();
+    await waitFor(() => expect(addChatAdded).toHaveBeenCalledTimes(1));
+    expect(addChatAdded.mock.calls[0][1]).toBe(READ.id);
+    expect(addChatAdded.mock.calls[0][2]).toMatchObject({
+      bookId: "b1",
+      wordId: "w-new",
+      term: "妹",
+    });
+  });
+
+  it("단어 단추로 직접 넣으면 냐키 알림 한 줄을 기록에 남긴다", async () => {
+    const user = userEvent.setup();
+    render(<NyakiApp />);
+    await screen.findByText("生意気な妹を");
+    await user.click(screen.getByRole("button", { name: "단어" }));
+    const sheet = screen.getByRole("dialog", { name: "단어장에 추가" });
+    await user.click(within(sheet).getByRole("button", { name: "가짜 추가" }));
+
+    await waitFor(() => expect(saveChatWord).toHaveBeenCalledTimes(1));
+    const input = saveChatWord.mock.calls[0][1];
+    expect(input.id).toMatch(/^word-/);
+    expect(input.added).toMatchObject({ wordId: "w-new", bookTitle: "애니" });
+    expect(addChatAdded).not.toHaveBeenCalled();
+  });
+
+  it("기록 단추는 대시보드를 시트로 열고, ‹로 닫으면 채팅 그대로", async () => {
+    const user = userEvent.setup();
+    render(<NyakiApp />);
+    await screen.findByText("生意気な妹を");
+    await user.click(screen.getByRole("button", { name: "기록" }));
+    const sheet = screen.getByRole("dialog", { name: "기록" });
+    expect(within(sheet).getByText("대시보드 내용")).toBeInTheDocument();
+
+    await user.click(
+      within(sheet).getByRole("button", { name: "채팅으로 돌아가기" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("生意気な妹を")).toBeInTheDocument();
+  });
+
+  it("설정의 기록 모두 지우기는 한 번 더 눌러야 서버에서 지운다", async () => {
+    const user = userEvent.setup();
+    render(<NyakiApp />);
+    await screen.findByText("生意気な妹を");
+    await user.click(screen.getByRole("button", { name: "설정" }));
+    const sheet = screen.getByRole("dialog", { name: "설정" });
+    expect(within(sheet).getByText(/cat@example\.com/)).toBeInTheDocument();
+
+    const clear = within(sheet).getByRole("button", { name: "기록 모두 지우기" });
+    await user.click(clear);
+    expect(clearChatEntries).not.toHaveBeenCalled();
+    expect(within(sheet).getByText(/한 번 더 누르면/)).toBeInTheDocument();
+
+    await user.click(clear);
+    await waitFor(() => expect(clearChatEntries).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByText("生意気な妹を")).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

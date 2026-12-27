@@ -16,18 +16,24 @@ import {
 import { AnswerText } from "@/components/answer-text";
 import { useAuth } from "@/components/auth-provider";
 import { CatFace, SittingCat, type CatMood } from "@/components/nyaki-app-cat";
+import { AppSheet, SettingsSheet } from "@/components/nyaki-app-sheets";
 import {
   burstTicket,
   gainTicket,
   RollingNumber,
 } from "@/components/ticket-burst";
 import { TicketIcon } from "@/components/ticket-icon";
+import { WebHome } from "@/components/web-home";
+import { WordForm, type SheetSaved } from "@/components/word-form";
 import {
+  addChatAdded,
   ApiError,
+  clearChatEntries,
   deleteChatEntry,
   listChatEntries,
   petNyaki,
   saveChatAsk,
+  saveChatWord,
   streamChat,
   type AiTickets,
   type ChatAddedWord,
@@ -64,9 +70,24 @@ import { loadLastBook, saveWordDraft } from "@/lib/word-draft";
  * 남기고(못 받은 답은 이 화면에만), 앞 대화로는 최근 문답 넷을 같이 보낸다(맥과 같다).
  * 화면으로 돌아오면(다른 앱에 갔다 오면) 기록을 새로 받는다.
  *
- * 단어장에 추가 · 복습 · 기록 · 설정은 아직 웹 화면으로 간다(다음 단계에서 채팅을 덮는 시트로).
+ * 단어장에 추가 · 기록 · 설정은 맥처럼 채팅을 덮는 시트로 연다(nyaki-app-sheets.tsx — 뒤로 가기 ·
+ * ‹로 닫으면 보던 채팅 그대로). 단어 추가는 웹 단어 추가 폼, 기록은 웹 대시보드를 그대로 넣고,
+ * 넣은 단어는 냐키 알림 한 줄로 기록에 남긴다(맥과 같다). 복습은 웹 테스트 화면(/review)으로 간다 —
+ * 휴대폰에서는 그 화면이 이미 화면 가득이고, 끝나면 '냐키 화면'으로 돌아온다.
  * 말투는 냐키(하얀 고양이) 냥체다.
  */
+
+/** 채팅을 덮는 시트 — 단어 추가는 열 때마다 새 폼(key), 읽은 줄에서 열었으면 그 줄(entryId)에 알림을 단다. */
+type Sheet =
+  | { kind: "word"; key: number; bookId: string; entryId: string | null }
+  | { kind: "stats" }
+  | { kind: "settings" };
+
+const SHEET_TITLES: Record<Sheet["kind"], string> = {
+  word: "단어장에 추가",
+  stats: "기록",
+  settings: "설정",
+};
 
 const SAY = {
   greetingTitle: "뭘 물어볼까냥?",
@@ -117,6 +138,8 @@ export function NyakiApp() {
   const [askingId, setAskingId] = useState<string | null>(null);
   const [mood, setMood] = useState<CatMood>("normal");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const wordFormKey = useRef(0);
 
   // 묻는 동안은 한 장 쓴 것으로 보인다 — 못 받으면(거절 · 오류) 원래 수로 돌아간다.
   const shownLeft = tickets
@@ -175,6 +198,19 @@ export function NyakiApp() {
 
   // 떠날 때 받는 중인 답은 끊는다.
   useEffect(() => () => asking.current?.controller.abort(), []);
+
+  // 시트는 주소 끝(#word · #stats · #settings)에 한 칸 쌓는다 — 휴대폰 뒤로 가기로 닫힌다.
+  // 다른 화면에 갔다 돌아와 주소 끝만 남았으면 지운다(시트는 닫힌 채로 시작한다).
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    const onPop = () => {
+      if (!window.location.hash) setSheet(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // 기쁨 · 안 됨은 잠깐 뒤 원래 얼굴로.
   useEffect(() => {
@@ -362,7 +398,101 @@ export function NyakiApp() {
     });
   }
 
-  /** 단어 추가 폼 — 마지막에 넣은 단어장(없으면 첫 단어장)에서 연다. */
+  function openSheet(next: Sheet) {
+    setSheet(next);
+    if (window.location.hash !== `#${next.kind}`) {
+      window.history.pushState(null, "", `#${next.kind}`);
+    }
+  }
+
+  const closeSheet = useCallback(() => {
+    // 쌓아 둔 칸이 있으면 뒤로 가서 닫는다(popstate가 닫는다) — 뒤로 가기가 한 번 더 남지 않게.
+    if (window.location.hash) window.history.back();
+    else setSheet(null);
+  }, []);
+
+  /**
+   * 단어 추가 폼에서 넣었으면 — 시트를 닫고 냐키가 알린다. 읽은 줄에서 열었으면 그 줄에 더하고,
+   * 직접 넣었으면 알림 한 줄(kind word). 둘 다 기록에 남겨 맥에서도 보인다.
+   */
+  async function wordSaved(saved: SheetSaved, entryId: string | null) {
+    closeSheet();
+    setMood("happy");
+    stickToBottom.current = true;
+    const added: ChatAddedWord = {
+      bookId: saved.bookId,
+      bookTitle: saved.bookTitle,
+      wordId: saved.wordId,
+      term: saved.term,
+      meaning: saved.meaning,
+      photo: saved.photo,
+      at: new Date().toISOString(),
+    };
+    const id = entryId ?? `word-${crypto.randomUUID()}`;
+    if (entryId) {
+      setEntries((prev) =>
+        prev.map((entry) =>
+          entry.id === entryId
+            ? {
+                ...entry,
+                added: [
+                  ...entry.added.filter((item) => item.wordId !== added.wordId),
+                  added,
+                ],
+              }
+            : entry,
+        ),
+      );
+    } else {
+      setEntries((prev) => [
+        ...prev,
+        {
+          id,
+          kind: "word",
+          createdAt: added.at,
+          text: "",
+          translation: null,
+          sourceLang: null,
+          photoUrl: null,
+          photoRemoved: false,
+          question: null,
+          quote: null,
+          prompt: null,
+          added: [added],
+          status: "done",
+          saved: false,
+        },
+      ]);
+    }
+    try {
+      const token = await getToken();
+      if (!token) throw new ApiError(SAY.login, 401);
+      if (entryId) await addChatAdded(token, entryId, added);
+      else {
+        await saveChatWord(token, { id, createdAt: added.at, added });
+        patch(id, { saved: true });
+      }
+    } catch {
+      // 단어는 이미 단어장에 들어갔다 — 알림만 기록에 못 남긴 것(이 화면에는 보인다).
+    }
+  }
+
+  /** 기록 모두 지우기(설정) — 받는 중인 답만 남긴다. */
+  async function clearAll(): Promise<boolean> {
+    try {
+      const token = await getToken();
+      if (!token) throw new ApiError(SAY.login, 401);
+      await clearChatEntries(token);
+      setEntries((prev) =>
+        prev.filter((entry) => entry.id === asking.current?.id),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 단어 추가 폼 — 마지막에 넣은 단어장(없으면 첫 단어장)에서 시트로 연다. */
   function openWordForm(entry: LogEntry | null) {
     if (entry) {
       const text = entry.text.trim();
@@ -378,7 +508,18 @@ export function NyakiApp() {
     const last = loadLastBook();
     const target =
       wordBooks.find((book) => book.id === last) ?? wordBooks[0] ?? null;
-    router.push(target ? `/word-books/${target.id}/words/new` : "/word-books");
+    // 단어장이 하나도 없으면 단어장 만들기부터(웹 화면).
+    if (!target) {
+      router.push("/word-books");
+      return;
+    }
+    wordFormKey.current += 1;
+    openSheet({
+      kind: "word",
+      key: wordFormKey.current,
+      bookId: target.id,
+      entryId: entry?.id ?? null,
+    });
   }
 
   /** 쓰다듬기 — 고양이가 깡총. 오늘 할 일은 이 화면에서 한 번만 알린다(서버도 하루 한 번). */
@@ -415,16 +556,17 @@ export function NyakiApp() {
         {/* 머리말 — 왼쪽 기록, 가운데 이름과 남은 티켓, 오른쪽 설정 */}
         <header className="nyk-head">
           <div className="nyk-head-tools start">
-            <Link
-              href="/dashboard"
+            <button
+              type="button"
               className="nyk-round"
               title="기록"
               aria-label="기록"
+              onClick={() => openSheet({ kind: "stats" })}
             >
               <svg viewBox="0 0 24 24" aria-hidden>
                 <path d="M6 19v-6M12 19V6M18 19v-9" />
               </svg>
-            </Link>
+            </button>
           </div>
           <div className="nyk-title">
             <h1 className="nyk-name">냐키</h1>
@@ -445,17 +587,18 @@ export function NyakiApp() {
             ) : null}
           </div>
           <div className="nyk-head-tools">
-            <Link
-              href="/my"
+            <button
+              type="button"
               className="nyk-round"
               title="설정"
               aria-label="설정"
+              onClick={() => openSheet({ kind: "settings" })}
             >
               <svg viewBox="0 0 24 24" aria-hidden>
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
-            </Link>
+            </button>
           </div>
         </header>
 
@@ -620,6 +763,26 @@ export function NyakiApp() {
             </div>
           </div>
         </footer>
+
+        {sheet?.kind === "word" ? (
+          <AppSheet title={SHEET_TITLES.word} site onClose={closeSheet}>
+            <WordForm
+              key={sheet.key}
+              mode="create"
+              sheet={{
+                bookId: sheet.bookId,
+                onSaved: (saved) => void wordSaved(saved, sheet.entryId),
+                onCancel: closeSheet,
+              }}
+            />
+          </AppSheet>
+        ) : sheet?.kind === "stats" ? (
+          <AppSheet title={SHEET_TITLES.stats} site onClose={closeSheet}>
+            <WebHome />
+          </AppSheet>
+        ) : sheet?.kind === "settings" ? (
+          <SettingsSheet onClose={closeSheet} onClear={clearAll} />
+        ) : null}
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.core.auth import get_current_user_id
 from app.core.database import Base, engine
+from app.core.days import study_date
 from app.main import app
 
 BOOK = "stats-book"
@@ -98,7 +99,7 @@ def test_counts_words_and_cloze_notes_together() -> None:
     _add_word(client, "w2", now)
     _add_note(client, "n1", now)
 
-    today = (now + timedelta(minutes=KST)).date().isoformat()
+    today = study_date(now).isoformat()
     assert _daily(client, tz_offset=KST) == {today: 3}
 
     app.dependency_overrides.clear()
@@ -117,7 +118,7 @@ def test_deleted_items_are_not_counted() -> None:
         client.delete(f"/v1/word-books/{BOOK}/cloze-notes/n1").status_code == 204
     )
 
-    today = (now + timedelta(minutes=KST)).date().isoformat()
+    today = study_date(now).isoformat()
     assert _daily(client, tz_offset=KST) == {today: 1}
 
     app.dependency_overrides.clear()
@@ -195,7 +196,7 @@ def test_other_users_items_are_not_counted() -> None:
     other = _client("firebase-user-stats-theirs")
     _add_word(other, "theirs", now)
 
-    today = (now + timedelta(minutes=KST)).date().isoformat()
+    today = study_date(now).isoformat()
     assert _daily(other, tz_offset=KST) == {today: 1}
 
     app.dependency_overrides.clear()
@@ -288,7 +289,7 @@ def test_same_card_twice_a_day_counts_once() -> None:
     _log(user, "r2", "w1:recognition", now - timedelta(minutes=1))
     _log(user, "r3", "w2:recognition", now)
 
-    today = (now + timedelta(minutes=KST)).date().isoformat()
+    today = study_date(now).isoformat()
     assert _reviewed(client) == {today: 2}
 
 
@@ -303,7 +304,7 @@ def test_reviews_count_every_grade() -> None:
 
     response = client.get(f"/v1/stats/daily-reviewed?days=30&tz_offset={KST}")
     assert response.status_code == 200, response.text
-    today = (now + timedelta(minutes=KST)).date().isoformat()
+    today = study_date(now).isoformat()
     assert response.json() == [{"date": today, "count": 2, "reviews": 3}]
 
 

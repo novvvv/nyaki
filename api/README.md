@@ -2,8 +2,6 @@
 
 FastAPI + Postgres 기반의 단어장 Sync Hub입니다.
 
-API 계약(포트폴리오용): [docs/API.md](../docs/API.md)
-
 ## 로컬 실행
 
 ```bash
@@ -26,14 +24,6 @@ Authorization: Bearer <Firebase ID token>
 
 FastAPI 컨테이너에는 Firebase Admin 서비스 계정 JSON을 환경 변수
 `GOOGLE_APPLICATION_CREDENTIALS` 경로로 제공해야 합니다.
-
-## 증분 sync
-
-- `POST /v1/sync/push`: Drift outbox 변경을 최대 100건씩 전송
-- `GET /v1/sync/pull?cursor=123`: cursor 이후 변경분만 수신
-
-서버는 `(Firebase UID, entity ID)`를 복합 키로 사용하고 `updated_at`이 더 최신인
-변경만 반영합니다. 삭제는 tombstone(`is_deleted`)으로 유지합니다.
 
 ## Lightsail 배포
 

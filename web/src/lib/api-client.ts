@@ -740,28 +740,6 @@ export async function removeWordBook(
   });
 }
 
-// =============== ✨ completeQuest API ✨ =============== //
-// feat
-//     - 게이미피케이션 퀘스트 완료 신고. 서버가 idempotent 처리(오늘 이미
-//       완료했으면 중복 지급 없이 현재 상태만 반환) — 호출부는 실패해도
-//       원래 하려던 동작(단어 추가 등)을 막지 않는 best-effort로 다뤄야 함.
-// parameter
-//     - token: string -> Firebase login JWT
-//     - questId: string -> 퀘스트 식별자 (예: 'add_word')
-// url
-//     - /v1/progress/quests/${questId}/complete
-//     - method : POST
-// ========================================================= //
-
-export async function completeQuest(
-  token: string,
-  questId: string,
-): Promise<void> {
-  await request<unknown>(`/v1/progress/quests/${questId}/complete`, token, {
-    method: "POST",
-  });
-}
-
 // ==================== 복습 ====================
 
 export type ReviewGrade = "again" | "good";
@@ -888,7 +866,6 @@ export async function fetchDueCounts(token: string): Promise<DueCounts> {
 export interface Progress {
   churuBalance: number;
   capelinBalance: number;
-  completedToday: string[];
   /** 하루에 새로 배울 단어 수 — 안키의 "새 카드/일" */
   dailyNewLimit: number;
   /** 하루 복습 상한 — 안키의 "최대 복습량/일". 9999면 사실상 무제한 */
@@ -928,7 +905,6 @@ function toAttendance(value: ApiAttendance): Attendance {
 type ApiProgress = {
   churu_balance: number;
   capelin_balance: number;
-  completed_today: string[];
   daily_new_limit: number;
   daily_review_limit: number;
   learning_steps: number[];
@@ -941,7 +917,6 @@ function toProgress(value: ApiProgress): Progress {
   return {
     churuBalance: value.churu_balance,
     capelinBalance: value.capelin_balance,
-    completedToday: value.completed_today,
     dailyNewLimit: value.daily_new_limit,
     dailyReviewLimit: value.daily_review_limit,
     learningSteps: value.learning_steps,

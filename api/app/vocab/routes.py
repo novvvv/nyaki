@@ -9,15 +9,12 @@ from sqlalchemy.orm import Session
 from ..core.auth import get_current_user_id
 from ..core.database import get_session
 from ..models import (
-    CardModel,
     ClozeNoteModel,
     FolderModel,
-    SyncChangeModel,
     WordBookModel,
     WordModel,
 )
 from .schemas import (
-    CardResponse,
     DailyAddedResponse,
     DailyReviewedResponse,
     MasteryHistoryResponse,
@@ -37,11 +34,6 @@ from .schemas import (
     ReviewDueResponse,
     ReviewGradesRequest,
     ReviewGradesResponse,
-    SyncChange,
-    SyncMutation,
-    SyncPullResponse,
-    SyncPushRequest,
-    SyncPushResponse,
     WordBookPayload,
     WordBookResponse,
     WordBookSummaryResponse,
@@ -65,7 +57,6 @@ from .services import (
     delete_word_book,
     book_summaries,
     count_due_cards,
-    delete_card,
     delete_cloze_note,
     list_cloze_notes,
     set_cloze_note_bookmark,
@@ -73,7 +64,6 @@ from .services import (
     render_cloze,
     load_step_config,
     select_due_cards,
-    upsert_card,
     upsert_cloze_note,
     utc_now,
     list_word_books,
@@ -557,183 +547,3 @@ def post_review_grades(
     applied, skipped, missing = apply_review_grades(session, user_id, payload.grades)
     session.commit()
     return ReviewGradesResponse(applied=applied, skipped=skipped, missing=missing)
-
-
-def _apply_mutation(session: Session, user_id: str, mutation: SyncMutation) -> int | None:
-    if mutation.entity_type == "folder":
-        if mutation.folder is None:
-            raise HTTPException(status_code=400, detail="폴더 payload가 필요합니다.")
-        if mutation.action == "delete":
-            entity = session.get(
-                FolderModel, {"id": mutation.folder.id, "user_id": user_id}
-            )
-            if entity is None:
-                payload = mutation.folder.model_copy(update={"is_deleted": True})
-                _, cursor = upsert_folder(session, user_id, payload)
-                return cursor
-            _, _, cursor = delete_folder(session, user_id, mutation.folder.id)
-            return cursor
-        _, cursor = upsert_folder(session, user_id, mutation.folder)
-        return cursor
-
-    if mutation.entity_type == "word_book":
-        if mutation.action == "delete":
-            if mutation.word_book is None:
-                raise HTTPException(status_code=400, detail="삭제할 단어장 payload가 필요합니다.")
-            entity = session.get(
-                WordBookModel, {"id": mutation.word_book.id, "user_id": user_id}
-            )
-            if entity is None:
-                payload = mutation.word_book.model_copy(update={"is_deleted": True})
-                _, cursor = upsert_word_book(session, user_id, payload)
-                return cursor
-            _, cursor = delete_word_book(session, user_id, mutation.word_book.id)
-            return cursor
-        if mutation.word_book is None:
-            raise HTTPException(status_code=400, detail="단어장 payload가 필요합니다.")
-        _, cursor = upsert_word_book(session, user_id, mutation.word_book)
-        return cursor
-
-    if mutation.entity_type == "cloze_note":
-        if mutation.cloze_note is None:
-            raise HTTPException(status_code=400, detail="빈칸 노트 payload가 필요합니다.")
-        if mutation.action == "delete":
-            entity = session.get(
-                ClozeNoteModel, {"id": mutation.cloze_note.id, "user_id": user_id}
-            )
-            if entity is None:
-                payload = mutation.cloze_note.model_copy(update={"is_deleted": True})
-                _, cursor = upsert_cloze_note(session, user_id, payload)
-                return cursor
-            _, cursor = delete_cloze_note(session, user_id, mutation.cloze_note.id)
-            return cursor
-        _, cursor = upsert_cloze_note(session, user_id, mutation.cloze_note)
-        return cursor
-
-    if mutation.entity_type == "card":
-        if mutation.card is None:
-            raise HTTPException(status_code=400, detail="카드 payload가 필요합니다.")
-        if mutation.action == "delete":
-            entity = session.get(CardModel, {"id": mutation.card.id, "user_id": user_id})
-            if entity is None:
-                payload = mutation.card.model_copy(update={"is_deleted": True})
-                _, cursor = upsert_card(session, user_id, payload)
-                return cursor
-            _, cursor = delete_card(session, user_id, mutation.card.id)
-            return cursor
-        _, cursor = upsert_card(session, user_id, mutation.card)
-        return cursor
-
-    if mutation.action == "delete":
-        if mutation.word is None:
-            raise HTTPException(status_code=400, detail="삭제할 단어 payload가 필요합니다.")
-        entity = session.get(WordModel, {"id": mutation.word.id, "user_id": user_id})
-        if entity is None:
-            payload = mutation.word.model_copy(update={"is_deleted": True})
-            _, cursor = upsert_word(session, user_id, payload)
-            return cursor
-        _, cursor = delete_word(session, user_id, mutation.word.id)
-        return cursor
-    if mutation.word is None:
-        raise HTTPException(status_code=400, detail="단어 payload가 필요합니다.")
-    _, cursor = upsert_word(session, user_id, mutation.word)
-    return cursor
-
-
-@router.post("/sync/push", response_model=SyncPushResponse)
-def sync_push(
-    request: SyncPushRequest,
-    session: Session = Depends(get_session),
-    user_id: str = Depends(get_current_user_id),
-) -> SyncPushResponse:
-    last_cursor = session.scalar(
-        select(SyncChangeModel.cursor)
-        .where(SyncChangeModel.user_id == user_id)
-        .order_by(SyncChangeModel.cursor.desc())
-        .limit(1)
-    ) or 0
-    accepted = 0
-    for mutation in request.changes:
-        cursor = _apply_mutation(session, user_id, mutation)
-        if cursor is not None:
-            accepted += 1
-            last_cursor = cursor
-    session.commit()
-    return SyncPushResponse(cursor=last_cursor, accepted=accepted)
-
-
-@router.get("/sync/pull", response_model=SyncPullResponse)
-def sync_pull(
-    cursor: int = 0,
-    session: Session = Depends(get_session),
-    user_id: str = Depends(get_current_user_id),
-) -> SyncPullResponse:
-    changes = list(
-        session.scalars(
-            select(SyncChangeModel)
-            .where(SyncChangeModel.user_id == user_id, SyncChangeModel.cursor > cursor)
-            .order_by(SyncChangeModel.cursor)
-            .limit(500)
-        )
-    )
-    result: list[SyncChange] = []
-    for change in changes:
-        if change.entity_type == "folder":
-            entity = session.get(
-                FolderModel, {"id": change.entity_id, "user_id": user_id}
-            )
-            if entity is not None:
-                result.append(
-                    SyncChange(
-                        cursor=change.cursor,
-                        entity_type="folder",
-                        folder=FolderResponse.model_validate(entity),
-                    )
-                )
-        elif change.entity_type == "word_book":
-            entity = session.get(
-                WordBookModel, {"id": change.entity_id, "user_id": user_id}
-            )
-            if entity is not None:
-                result.append(
-                    SyncChange(
-                        cursor=change.cursor,
-                        entity_type="word_book",
-                        word_book=WordBookResponse.model_validate(entity),
-                    )
-                )
-        elif change.entity_type == "cloze_note":
-            entity = session.get(
-                ClozeNoteModel, {"id": change.entity_id, "user_id": user_id}
-            )
-            if entity is not None:
-                result.append(
-                    SyncChange(
-                        cursor=change.cursor,
-                        entity_type="cloze_note",
-                        cloze_note=ClozeNoteResponse.model_validate(entity),
-                    )
-                )
-        elif change.entity_type == "card":
-            entity = session.get(CardModel, {"id": change.entity_id, "user_id": user_id})
-            if entity is not None:
-                result.append(
-                    SyncChange(
-                        cursor=change.cursor,
-                        entity_type="card",
-                        card=CardResponse.model_validate(entity),
-                    )
-                )
-        else:
-            entity = session.get(WordModel, {"id": change.entity_id, "user_id": user_id})
-            if entity is not None:
-                result.append(
-                    SyncChange(
-                        cursor=change.cursor,
-                        entity_type="word",
-                        word=WordResponse.model_validate(entity),
-                    )
-                )
-
-    next_cursor = changes[-1].cursor if changes else cursor
-    return SyncPullResponse(cursor=next_cursor, changes=result)

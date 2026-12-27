@@ -1,7 +1,6 @@
 # 운영
 
 > 배포 · 서버 설정 · 테스트 · 로그 · 문제 해결.
-> 구조와 설계 이유는 [ARCHITECTURE.md](ARCHITECTURE.md), 엔드포인트는 [API.md](API.md).
 
 ---
 
@@ -157,8 +156,6 @@ cd api && pytest -m security      # 보안 회귀 테스트만
 cd web && npm test                # vitest. 타입 검사는 npx tsc --noEmit
 ```
 
-앱(`flutter test`)은 개발 중단으로 CI에서 뺐다.
-
 ### 5.2 CI (`.github/workflows/ci.yml`)
 
 푸시 · PR마다 돈다.
@@ -183,7 +180,6 @@ cd web && npm test                # vitest. 타입 검사는 npx tsc --noEmit
 | 단어장 · 폴더 · 묶음 담기 · 길이 한도 | `tests/vocab/library/` | `app/word-books/**/page.test.tsx` |
 | 카드 · 빈칸 노트 | `tests/vocab/cards/` | `lib/cloze*.test.ts`, `components/cloze-rich-editor.test.tsx` |
 | 카드 사진 | `tests/vocab/photos/` | `components/word-photo-field.test.tsx` |
-| 동기화 push · pull | `tests/sync/` | — |
 | 게이미피케이션 · 출석 | `tests/gamification/` | — |
 | 통계 · 암기율 곡선 | `tests/stats/` | `lib/stats.test.ts`, `components/charts/*.test.tsx` |
 | 열린 리디렉션 차단 | — | `lib/safe-next.test.ts` |
@@ -194,8 +190,6 @@ cd web && npm test                # vitest. 타입 검사는 npx tsc --noEmit
 - **경계를 검증한다.** 서버는 snake_case, 웹은 camelCase다. 필드 하나를 매핑에서 빠뜨리면 조용히 0이나 null이 흐른다 —
   실제로 `srs_interval_days`가 빠져 암기율이 전부 0으로 나온 적이 있다.
 - **순수 로직은 화면에서 떼어낸다.** `web/src/lib/review.ts` · `safe-next.ts`가 그래서 분리돼 있다.
-
-SM-2는 앱(Dart)과 서버(Python) 두 곳에 있다. 같은 테스트 벡터([ARCHITECTURE.md §4.2](ARCHITECTURE.md#42-sm-2-계산))를 양쪽에서 고정한다.
 
 ---
 

@@ -31,7 +31,6 @@ vi.mock("./api-client", () => ({
   putWord: vi.fn(),
   removeWord: vi.fn(),
   removeWordBook: vi.fn(),
-  completeQuest: vi.fn(),
   fetchPackImports: async () => noImports,
   importPack: vi.fn(),
 }));

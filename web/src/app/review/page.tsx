@@ -860,7 +860,7 @@ export default function ReviewPage() {
       if (!card) return;
 
       // 1장마다 바로 보낸다 — 먼저 브라우저에 적어 두고 보내서, 도중에 다른 화면으로 가거나
-      // 보내다 실패해도 채점이 사라지지 않는다. docs/ARCHITECTURE.md §4.5.
+      // 보내다 실패해도 채점이 사라지지 않는다.
       if (owner)
         void recordGrade(owner, getToken, {
           id: crypto.randomUUID(),

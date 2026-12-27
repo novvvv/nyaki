@@ -221,65 +221,6 @@ class ClozeNoteResponse(ClozeNotePayload):
     model_config = ConfigDict(from_attributes=True)
 
 
-class CardPayload(BaseModel):
-    """앱이 동기화로 올리는 카드. SRS 상태가 여기에 있다."""
-
-    id: str = Field(min_length=1, max_length=120)
-    source_type: Literal["word", "cloze"] = "word"
-    word_id: str | None = Field(default=None, max_length=80)
-    note_id: str | None = Field(default=None, max_length=80)
-    # 단어 카드는 recognition·recall, 빈칸 노트 카드는 cloze 하나
-    kind: str = Field(min_length=1, max_length=32)
-    srs_ease_factor: float = 2.5
-    srs_interval_days: int = 0
-    srs_repetitions: int = 0
-    srs_lapses: int = 0
-    srs_due_at: datetime
-    srs_last_reviewed_at: datetime | None = None
-    srs_learning_step: int | None = None
-    created_at: datetime
-    updated_at: datetime
-    is_deleted: bool = False
-
-
-class CardResponse(CardPayload):
-    model_config = ConfigDict(from_attributes=True)
-
-
-class SyncMutation(BaseModel):
-    entity_type: Literal["folder", "word_book", "word", "card", "cloze_note"]
-    action: Literal["upsert", "delete"]
-    folder: FolderPayload | None = None
-    word_book: WordBookPayload | None = None
-    word: WordPayload | None = None
-    card: CardPayload | None = None
-    cloze_note: ClozeNotePayload | None = None
-
-
-class SyncPushRequest(BaseModel):
-    changes: list[SyncMutation] = Field(max_length=100)
-
-
-class SyncPushResponse(BaseModel):
-    cursor: int
-    accepted: int
-
-
-class SyncChange(BaseModel):
-    cursor: int
-    entity_type: Literal["folder", "word_book", "word", "card", "cloze_note"]
-    folder: FolderResponse | None = None
-    word_book: WordBookResponse | None = None
-    word: WordResponse | None = None
-    card: CardResponse | None = None
-    cloze_note: ClozeNoteResponse | None = None
-
-
-class SyncPullResponse(BaseModel):
-    cursor: int
-    changes: list[SyncChange]
-
-
 class GradePreviewResponse(BaseModel):
     """이 카드를 지금 채점하면 다음 복습까지 몇 초 남는지."""
 
@@ -368,7 +309,7 @@ class ReviewGradeItem(BaseModel):
 
 
 class ReviewGradesRequest(BaseModel):
-    # sync/push와 같은 상한. 한 세션이 이보다 길 일은 없다.
+    # 한 번에 100장까지. 한 세션이 이보다 길 일은 없다.
     grades: list[ReviewGradeItem] = Field(max_length=100)
 
 

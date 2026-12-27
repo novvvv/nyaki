@@ -9,7 +9,7 @@
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,6 +21,7 @@ from app.ai.tickets import record
 from app.core.auth import CurrentUser, get_current_user, get_current_user_id, require_admin_id
 from app.core.database import Base, SessionLocal, engine
 from app.main import app
+from app.models.gamification import QuestStateModel
 
 
 def _client(user: str, **kwargs) -> TestClient:
@@ -58,8 +59,6 @@ def _fill(client: TestClient) -> None:
         "/v1/review/grades",
         json={"grades": [{"id": "g1", "word_id": "w1", "grade": "good", "reviewed_at": _now()}]},
     ).status_code == 200
-    # 재화 · 퀘스트
-    assert client.post("/v1/progress/quests/pet_cat/complete").status_code == 200
     # 묶음 담기
     assert client.post(
         "/v1/pack-imports",
@@ -101,6 +100,10 @@ def _fill(client: TestClient) -> None:
     # 냐키 AI 채팅 티켓 — 모델을 부르지 않고 쓴 기록만 남긴다
     with SessionLocal() as session:
         record(session, uid, datetime.now(timezone.utc), counted=True, input_tokens=10, output_tokens=5)
+    # 퀘스트 기록 — 퀘스트 완료 API는 없앴지만 테이블은 남아 있어서 직접 한 줄 넣는다
+    with SessionLocal() as session:
+        session.add(QuestStateModel(user_id=uid, quest_id="pet_cat", last_completed_date=date.today()))
+        session.commit()
 
 
 def _counts(user: str) -> dict[str, int]:

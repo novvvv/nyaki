@@ -19,7 +19,6 @@ from ..models import (
     WordModel,
 )
 from .schemas import (
-    CardPayload,
     ClozeNotePayload,
     FolderPayload,
     PackImportRequest,
@@ -87,7 +86,7 @@ def upsert_folder(
         entity = FolderModel(user_id=user_id, **values)
         session.add(entity)
     else:
-        # 보낸 필드만 덮어쓴다 (docs/ARCHITECTURE.md §3.2).
+        # 보낸 필드만 덮어쓴다.
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(entity, field, value)
 
@@ -181,7 +180,7 @@ def upsert_word_book(
         session.add(entity)
     else:
         # 보낸 필드만 덮어쓴다. model_dump()는 안 보낸 필드까지 기본값으로 뱉어서,
-        # 일부 필드만 아는 클라이언트가 나머지를 지워버린다 (docs/ARCHITECTURE.md §3.2).
+        # 일부 필드만 아는 클라이언트가 나머지를 지워버린다.
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(entity, field, value)
 
@@ -202,7 +201,7 @@ def upsert_word(
         entity = WordModel(user_id=user_id, **payload.model_dump())
         session.add(entity)
     else:
-        # 보낸 필드만 덮어쓴다 (docs/ARCHITECTURE.md §3.2).
+        # 보낸 필드만 덮어쓴다.
         # 웹은 단어를 저장할 때 srs_*를 보내지 않는다 — 전체 덮어쓰기였을 때는
         # 뜻 한 글자만 고쳐도 그 단어의 복습 기록이 통째로 초기화됐다.
         for field, value in payload.model_dump(exclude_unset=True).items():
@@ -279,8 +278,7 @@ def delete_word_book(
         .values(is_deleted=True, updated_at=entity.updated_at)
     )
     # 빈칸 노트와 그 카드도 지운다. 빠져 있어서 지운 단어장의 빈칸 카드가 복습에
-    # 계속 나왔다. 노트는 단어보다 훨씬 적어 한 건씩 동기화 기록을 남긴다 —
-    # 다른 기기가 sync/pull로 "지워졌다"를 받게.
+    # 계속 나왔다. 노트는 단어보다 훨씬 적어 한 건씩 변경 기록을 남긴다.
     note_ids = list(
         session.scalars(
             select(ClozeNoteModel.id).where(
@@ -484,8 +482,7 @@ def sync_cards_for_word(session: Session, user_id: str, word: WordModel) -> None
 
     session.flush()
 
-    # 앱이 pull로 받아가야 한다 — 카드가 생겼는데 알려주지 않으면 앱은 계속
-    # 단어 단위로만 보게 된다.
+    # 카드가 생긴 것도 변경 기록에 남긴다.
     for card_id in touched:
         _new_change(session, user_id, "card", card_id)
 
@@ -992,55 +989,6 @@ def daily_reviewed_counts(
     return [(key, cards[key], reviews[key]) for key in sorted(cards)]
 
 
-def upsert_card(
-    session: Session, user_id: str, payload: "CardPayload"
-) -> tuple[CardModel, int | None]:
-    """앱이 동기화로 올린 카드를 반영한다. 충돌 규칙은 단어와 같다(updated_at 최신 우선).
-
-    recognition 카드는 결과를 단어 행에도 복사한다. 웹의 암기율이 아직
-    words.srs_interval_days를 읽기 때문이다 — 그쪽을 카드로 옮기면 지운다.
-    """
-    entity = session.get(CardModel, {"id": payload.id, "user_id": user_id})
-    if entity is not None and not _is_newer(payload.updated_at, entity.updated_at):
-        return entity, None
-
-    if entity is None:
-        entity = CardModel(user_id=user_id, **payload.model_dump())
-        session.add(entity)
-    else:
-        for field, value in payload.model_dump(exclude_unset=True).items():
-            setattr(entity, field, value)
-
-    session.flush()
-
-    if entity.kind == "recognition":
-        word = session.get(WordModel, {"id": entity.word_id, "user_id": user_id})
-        if word is not None:
-            word.srs_ease_factor = entity.srs_ease_factor
-            word.srs_interval_days = entity.srs_interval_days
-            word.srs_repetitions = entity.srs_repetitions
-            word.srs_lapses = entity.srs_lapses
-            word.srs_due_at = entity.srs_due_at
-            word.srs_last_reviewed_at = entity.srs_last_reviewed_at
-            word.srs_learning_step = entity.srs_learning_step
-
-    return entity, _new_change(session, user_id, "card", payload.id)
-
-
-def delete_card(
-    session: Session, user_id: str, card_id: str
-) -> tuple[CardModel | None, int | None]:
-    entity = session.get(CardModel, {"id": card_id, "user_id": user_id})
-    if entity is None:
-        return None, None
-    if entity.is_deleted:
-        return entity, None
-    entity.is_deleted = True
-    entity.updated_at = utc_now()
-    session.flush()
-    return entity, _new_change(session, user_id, "card", card_id)
-
-
 def sync_cards_for_note(session: Session, user_id: str, note: ClozeNoteModel) -> None:
     """빈칸 노트의 카드를 텍스트에 맞춘다.
 
@@ -1201,7 +1149,7 @@ DEFAULT_REVIEW_LIMIT = 9999
 
 
 def _today_start_utc() -> datetime:
-    """오늘(KST) 자정을 UTC 절대시각으로. 퀘스트와 같은 날짜 경계를 쓴다."""
+    """오늘(KST) 자정을 UTC 절대시각으로. 출석과 같은 날짜 경계를 쓴다."""
     now_kst = datetime.now(KST)
     return datetime.combine(now_kst.date(), time.min, tzinfo=KST).astimezone(timezone.utc)
 
@@ -1493,8 +1441,8 @@ def apply_review_grades(
 ) -> tuple[int, int, int]:
     """채점 묶음을 반영한다. (applied, skipped, missing)
 
-    웹 테스트는 카드를 한 장씩 보내지 않고 세션이 끝날 때 모아서 보낸다
-    (docs/ARCHITECTURE.md §4.5). 그래서 여기가 여러 건을 한 트랜잭션으로 받는다.
+    웹 테스트는 카드를 한 장씩 보내지 않고 세션이 끝날 때 모아서 보낸다.
+    그래서 여기가 여러 건을 한 트랜잭션으로 받는다.
 
     **같은 요청을 두 번 받아도 결과가 같아야 한다.** 응답이 끊겨 클라이언트가
     재전송하는 일이 실제로 생기는데, good이 두 번 반영되면 repetitions가 2 올라가고
@@ -1632,8 +1580,8 @@ def import_pack(
     묶음을 일부러 다시 담으면 새 id라 그대로 추가된다 — 막지 않고 화면이
     경고만 한다.
 
-    단어장 · 단어는 기존 upsert를 그대로 쓴다. 카드 생성과 동기화 기록(앱이
-    sync/pull로 받는 것)이 거기서 같이 처리된다.
+    단어장 · 단어는 기존 upsert를 그대로 쓴다. 카드 생성과 변경 기록이 거기서
+    같이 처리된다.
     """
     existing = session.get(PackImportModel, {"id": payload.id, "user_id": user_id})
     if existing is not None:

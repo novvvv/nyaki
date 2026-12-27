@@ -126,7 +126,6 @@ describe("fetchProgress", () => {
       mockJson({
         churu_balance: 5,
         capelin_balance: 2,
-        completed_today: ["pet_cat"],
         daily_new_limit: 10,
         daily_review_limit: 9999,
         learning_steps: [1, 10],
@@ -138,7 +137,6 @@ describe("fetchProgress", () => {
     await expect(fetchProgress(TOKEN)).resolves.toEqual({
       churuBalance: 5,
       capelinBalance: 2,
-      completedToday: ["pet_cat"],
       dailyNewLimit: 10,
       dailyReviewLimit: 9999,
       learningSteps: [1, 10],
@@ -153,7 +151,6 @@ describe("updateSettings", () => {
     const fetchMock = mockJson({
       churu_balance: 0,
       capelin_balance: 0,
-      completed_today: [],
       daily_new_limit: 25,
       daily_review_limit: 9999,
       learning_steps: [],
@@ -174,7 +171,6 @@ describe("updateSettings", () => {
     const fetchMock = mockJson({
       churu_balance: 0,
       capelin_balance: 0,
-      completed_today: [],
       daily_new_limit: 10,
       daily_review_limit: 9999,
       learning_steps: [],

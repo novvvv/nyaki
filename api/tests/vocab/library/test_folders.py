@@ -173,41 +173,6 @@ def test_folders_keep_their_own_order() -> None:
     app.dependency_overrides.clear()
 
 
-def test_folders_ride_the_sync_channel() -> None:
-    """앱도 폴더를 받아갈 수 있어야 한다."""
-    client = _client("firebase-user-folder-sync")
-    _put_folder(client, "f1", "시험")
-
-    changes = client.get("/v1/sync/pull?cursor=0").json()["changes"]
-    folder = next(c for c in changes if c["entity_type"] == "folder")
-
-    assert folder["folder"]["title"] == "시험"
-
-    # 앱이 올리는 경로도 열려 있어야 한다.
-    pushed = client.post(
-        "/v1/sync/push",
-        json={
-            "changes": [
-                {
-                    "entity_type": "folder",
-                    "action": "upsert",
-                    "folder": {
-                        "id": "f2",
-                        "title": "앱에서 만든 폴더",
-                        "created_at": _now(),
-                        "updated_at": _now(),
-                        "is_deleted": False,
-                    },
-                }
-            ]
-        },
-    )
-    assert pushed.status_code == 200, pushed.text
-    assert [f["id"] for f in client.get("/v1/folders").json()] == ["f1", "f2"]
-
-    app.dependency_overrides.clear()
-
-
 def test_other_users_folders_are_invisible() -> None:
     client = _client("firebase-user-folder-mine")
     _put_folder(client, "mine")

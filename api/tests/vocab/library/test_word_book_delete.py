@@ -75,12 +75,6 @@ def test_deleting_a_book_deletes_its_cloze_notes() -> None:
 
     assert client.delete("/v1/word-books/gone").status_code == 204
 
-    # 노트가 지워졌으니 동기화로 받는 쪽에서도 지워진 상태로 보인다.
-    pulled = client.get("/v1/sync/pull?cursor=0").json()["changes"]
-    notes = {c["cloze_note"]["id"]: c["cloze_note"] for c in pulled if c["cloze_note"]}
-    assert notes["n-gone"]["is_deleted"] is True
-    assert notes["n-kept"]["is_deleted"] is False
-
     assert _due_note_ids(client) == {"n-kept"}
     assert _due_books(client) == {"kept"}
 
@@ -98,39 +92,6 @@ def test_deleting_a_folder_deletes_cloze_notes_of_its_books() -> None:
     _note(client, "in-folder", "n1")
 
     assert client.delete("/v1/folders/f1").status_code == 204
-
-    assert _due_note_ids(client) == set()
-    assert _due_books(client) == set()
-
-
-def test_late_note_in_a_deleted_book_is_not_due() -> None:
-    """단어장을 지운 뒤에 노트가 늦게 올라와도 출제하지 않는다."""
-    client = _client()
-    _book(client, "late")
-    assert client.delete("/v1/word-books/late").status_code == 204
-
-    # 앱이 오프라인에서 만든 노트가 동기화로 뒤늦게 들어온다.
-    assert (
-        client.post(
-            "/v1/sync/push",
-            json={
-                "changes": [
-                    {
-                        "entity_type": "cloze_note",
-                        "action": "upsert",
-                        "cloze_note": {
-                            "id": "n-late",
-                            "word_book_id": "late",
-                            "text": "{{c1::犬}}",
-                            "created_at": _now(),
-                            "updated_at": _now(),
-                        },
-                    }
-                ]
-            },
-        ).status_code
-        == 200
-    )
 
     assert _due_note_ids(client) == set()
     assert _due_books(client) == set()

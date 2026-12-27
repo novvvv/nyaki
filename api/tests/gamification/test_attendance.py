@@ -158,22 +158,12 @@ def test_progress_carries_attendance(clock) -> None:
     assert after["churu_balance"] == 5
 
 
-def test_check_in_and_quest_rewards_add_up(clock) -> None:
-    """출석과 다른 퀘스트 보상이 서로를 덮어쓰지 않는다."""
-    client, _ = _client()
-    client.post("/v1/progress/quests/pet_cat/complete")
-
-    body = client.post("/v1/attendance").json()
-
-    assert body["churu_balance"] == 10
-
-
 @pytest.mark.skipif(
     engine.dialect.name != "postgresql",
     reason="SQLite 테스트 DB는 연결 하나를 나눠 써서 진짜 동시 요청을 만들 수 없다",
 )
 def test_concurrent_check_ins_pay_once(clock) -> None:
-    """버튼 연타 · 웹과 앱 동시 클릭 — 같은 순간 두 요청이 와도 한 번만 준다."""
+    """버튼 연타 · 두 탭에서 동시 클릭 — 같은 순간 두 요청이 와도 한 번만 준다."""
     _, user = _client()
     start = threading.Barrier(4)
     results: list[int] = []

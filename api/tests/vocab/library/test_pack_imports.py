@@ -9,7 +9,6 @@
 - "새 단어장"이라며 이미 있는 단어장 ID를 보내면 덮어쓰지 않고 409
 - 중간에 실패하면 아무것도 남지 않는다
 - 담은 단어장을 지우면 목록에서 빠진다
-- 담은 단어는 앱이 sync/pull로 받는다
 """
 
 import uuid
@@ -252,19 +251,6 @@ def test_deleted_book_drops_out_of_the_import_list() -> None:
 
     imports = client.get("/v1/pack-imports").json()
     assert [row["word_book_id"] for row in imports] == ["book-keep"]
-
-
-def test_imported_words_reach_the_app_through_sync_pull() -> None:
-    client = _client(_user())
-    words = _words("book-sync", 2)
-    _import(client, "book-sync", words, new_book=True)
-
-    pulled = client.get("/v1/sync/pull?cursor=0").json()["changes"]
-
-    pulled_books = {c["word_book"]["id"] for c in pulled if c["entity_type"] == "word_book"}
-    pulled_words = {c["word"]["id"] for c in pulled if c["entity_type"] == "word"}
-    assert pulled_books == {"book-sync"}
-    assert pulled_words == {word["id"] for word in words}
 
 
 def test_word_count_limits_are_422() -> None:

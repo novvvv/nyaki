@@ -243,23 +243,6 @@ def test_notes_are_listed_per_book() -> None:
     app.dependency_overrides.clear()
 
 
-def test_sync_carries_notes_and_their_cards() -> None:
-    """앱도 빈칸 노트를 받아갈 수 있어야 한다."""
-    client = _client("firebase-user-cloze-sync")
-    _put_note(client, "n1", TEXT)
-
-    changes = client.get("/v1/sync/pull?cursor=0").json()["changes"]
-    kinds = [change["entity_type"] for change in changes]
-
-    assert "cloze_note" in kinds
-    assert kinds.count("card") == 1  # 노트 하나에 카드 하나
-
-    note = next(c for c in changes if c["entity_type"] == "cloze_note")
-    assert note["cloze_note"]["text"] == TEXT
-
-    app.dependency_overrides.clear()
-
-
 def test_word_cards_no_longer_have_a_cloze_kind() -> None:
     """빈칸은 단어의 종류가 아니다 — 0012의 잘못된 모델을 되돌렸다."""
     client = _client("firebase-user-cloze-kinds")

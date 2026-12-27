@@ -50,7 +50,6 @@ function progress(overrides: Partial<Progress> = {}): Progress {
   return {
     churuBalance: 10,
     capelinBalance: 2,
-    completedToday: [],
     dailyNewLimit: 9999,
     dailyReviewLimit: 9999,
     learningSteps: [0, 10],

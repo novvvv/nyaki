@@ -596,6 +596,8 @@ function openChat() {
   else renderChat({ toBottom: true });
   void refreshAi();
 }
+// 단어장에 추가 폼 · 복습은 닫지 않는다 — 고양이를 눌러 다시 열면 적던 칸 · 보던 카드 그대로 나온다.
+// 설정 · 기록은 닫는다.
 
 // 닫을 때도 열 때(pop)처럼 — 살짝 내려가며 흐려진 뒤 숨긴다. 그동안 폼 · 설정도 그대로 같이 사라진다.
 function closeChat() {
@@ -606,7 +608,6 @@ function closeChat() {
   closingTimer = setTimeout(() => {
     closingTimer = null;
     chat.classList.remove("closing");
-    closeWordForm();
     closeSettings();
     closeStats();
     chat.hidden = true;
@@ -4302,6 +4303,7 @@ function render(state) {
       entries = inFlight();
       if (wordForm) wordForm.data = null;
       if (settings) void loadAccount();
+      // 채팅이 닫혀 있으면 폼은 그대로 두고, 다음에 열 때 기록과 함께 폼 자료(단어장)도 다시 받는다.
       // 복습 시트에서 로그인했으면 바로 카드를 불러온다.
       if (review?.status === "login") {
         review.status = "loading";
@@ -4309,7 +4311,6 @@ function render(state) {
         void loadReviewCards(review);
       }
       if (chatShown()) void loadHistory();
-      else closeWordForm();
       void refreshAi();
       break;
     // ── 웹 냐키 계정 로그인(main.js startLogin) ──

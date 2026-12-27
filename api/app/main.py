@@ -6,10 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from .account.routes import desktop_login_router
 from .account.routes import router as account_router
 from .ai.routes import router as ai_router
+from .chat.routes import router as chat_router
 from .content.routes import router as content_router
 from .core.auth import initialize_firebase
 from .core.config import get_settings
-from .desktop.routes import router as desktop_reads_router
 from .gamification.routes import attendance_router
 from .gamification.routes import router as gamification_router
 from .vocab.photo_routes import router as photo_router
@@ -42,7 +42,7 @@ app.include_router(gamification_router)
 app.include_router(attendance_router)
 app.include_router(account_router)
 app.include_router(desktop_login_router)
-app.include_router(desktop_reads_router)
+app.include_router(chat_router)
 app.include_router(ai_router)
 
 

@@ -18,9 +18,9 @@ from ..models import (
     AttendanceLogModel,
     CardModel,
     CaughtFishModel,
+    ChatEntryModel,
     ClozeNoteModel,
     DesktopLoginCodeModel,
-    DesktopReadModel,
     FavoriteFishModel,
     FolderModel,
     GuestbookEntryModel,
@@ -51,7 +51,7 @@ USER_TABLES = (
     FavoriteFishModel,
     GuestbookEntryModel,
     DesktopLoginCodeModel,
-    DesktopReadModel,
+    ChatEntryModel,
     AiUsageModel,
 )
 

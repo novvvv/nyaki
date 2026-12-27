@@ -659,15 +659,15 @@ body {
   padding: 12px 12px 6px;
 }
 
-/* 이름이 가운데에 남게 — 왼쪽 칸은 닫기 하나, 오른쪽 칸은 크게 보기 · 설정 */
-.chat-head > .chat-round {
-  justify-self: start;
-}
-
+/* 이름이 가운데에 남게 — 양쪽 칸에 단추 두 개씩. 왼쪽은 닫기 · 기록, 오른쪽은 크게 보기 · 설정 */
 .chat-head-tools {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.chat-head-tools.start {
+  justify-content: flex-start;
 }
 
 /* 크게 보기 — 채팅 창(복습 · 단어장에 추가 · 설정 포함)을 넓게. 창은 main이 왼쪽으로 넓힌다. */
@@ -2944,6 +2944,349 @@ select.form-input {
 .review-stop:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
+}
+
+/* 결과 요약 아래 한 줄 — 이번 주 며칠째 · 기록 보기 */
+.review-week {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -2px 4px 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.review-week-link {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.review-week-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 기록 — 채팅을 덮는 시트(복습과 같은 모양) ─────────────────────── */
+.stats-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--chat-bg);
+  color: var(--ink);
+  animation: sheet-in 160ms ease-out;
+}
+
+.stats-sheet[hidden] {
+  display: none;
+}
+
+.stats-sheet .sheet-head {
+  border-bottom: 0;
+  color: var(--ink);
+}
+
+.stats-sheet .sheet-body {
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+
+/* 오늘 — 엎드린 냐키가 걸터앉은 카드 */
+.stats-today {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+  text-align: center;
+}
+
+.stats-label {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-cute);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.stats-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+}
+
+.stats-number {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.stats-number + .stats-number {
+  border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.stats-number b {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-go {
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-family: var(--font-cute);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.stats-go:hover {
+  background: var(--ink-hover);
+}
+
+.stats-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* 이번 주 · 그래프 카드 */
+.stats-section {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 5%, transparent);
+}
+
+.stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stats-streak {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.stats-streak.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 월~일 점 일곱 개 — 복습한 날은 채우고, 오늘은 고리, 아직 안 온 날은 옅게 */
+.stats-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.stats-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.stats-day i {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.stats-day.on i {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.stats-day.today {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.stats-day.today i {
+  outline: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.stats-day.future {
+  opacity: 0.45;
+}
+
+/* 복습 | 추가 칸 단추 */
+.stats-tabs {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.stats-tabs button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  font-family: var(--font-cute);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stats-tabs button[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  color: var(--ink);
+}
+
+.stats-total {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 14일 막대 — 가장 많았던 날만 먹색 + MAX */
+.stats-chart {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  align-items: end;
+  gap: 4px;
+  height: 88px;
+  padding-top: 18px;
+}
+
+.stats-chart.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 0;
+}
+
+.stats-col {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.stats-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  font-style: normal;
+  transform-origin: bottom;
+}
+
+.stats-col.max .stats-bar {
+  background: var(--ink);
+}
+
+.stats-max {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* 처음 열 때(와 칸을 바꿀 때)만 막대가 왼쪽부터 차례로 자란다. MAX는 다 자란 뒤 나온다. */
+.stats-sheet.animate .stats-bar {
+  animation: stats-grow 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 18ms);
+}
+
+.stats-sheet.animate .stats-max {
+  animation: stats-fade 200ms ease-out both;
+  animation-delay: calc(var(--i) * 18ms + 420ms);
+}
+
+@keyframes stats-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes stats-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.stats-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 맨 아래 — (못 받아 왔을 때) 언제 기록인지 · 웹에서 자세히 보기 */
+.stats-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.stats-end .review-week-link {
+  margin-left: 0;
+}
+
+/* 크게 보기는 옆으로만 넓다 — 막대 사이만 벌리고 높이 · 냐키 크기는 그대로(스크롤 없이 한 화면) */
+body.chat-wide .stats-chart {
+  gap: 6px;
+}
+
+body.chat-wide .review-stage.stats-stage {
+  padding-top: 48px;
+}
+
+body.chat-wide .stats-stage .review-cat {
+  left: 16px;
+  width: 84px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-sheet,
+  .stats-sheet.animate .stats-bar,
+  .stats-sheet.animate .stats-max {
+    animation: none;
+  }
 }
 
 /* 카드(또는 결과 요약) + 그 왼쪽 위에 걸터앉은 냐키. 냐키 자리만큼 위를 비운다. */

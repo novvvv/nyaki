@@ -43,7 +43,9 @@ contextBridge.exposeInMainWorld("nyaki", {
   /** 토글 하나를 바꾼다. 돌려주는 것 — 바뀐 뒤의 전체. */
   setPref: (key, value) => ipcRenderer.invoke("nyaki:set-pref", key, value),
   /** nyaki.kr 첫 화면을 브라우저로 연다(설정의 바로가기). */
-  openWeb: () => ipcRenderer.send("nyaki:open-web"),
+  openWeb: (page) => ipcRenderer.send("nyaki:open-web", page),
+  /** 기록 화면 — { reviewed, added, due } · { error } */
+  stats: () => ipcRenderer.invoke("nyaki:stats"),
   /** 복습 — 오늘 낼 카드 limit장(이번에 본 카드 id exclude는 빼고, { cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
   reviewCards: (limit, exclude) => ipcRenderer.invoke("nyaki:review-cards", limit, exclude),
   reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
@@ -71,7 +73,7 @@ contextBridge.exposeInMainWorld("nyaki", {
     ipcRenderer.on("nyaki:ai-text", (_event, requestId, text) => callback(requestId, text));
   },
   /** main이 보내는 상태(hint · capturing · capture · result · translation · saved · empty · permission ·
-   *  error · history-changed · add-word · open-settings · review-due · open-review · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
+   *  error · history-changed · add-word · open-settings · review-due · open-review · open-stats · login-waiting · login-done · login-cancelled · login-error · logged-out · idle). */
   onState: (callback) => {
     ipcRenderer.on("nyaki:state", (_event, state) => callback(state));
   },

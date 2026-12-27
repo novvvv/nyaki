@@ -583,6 +583,11 @@ function updateTrayMenu() {
         click: () => showForMenu("open-review"),
       },
       {
+        // 기록 화면 — 채팅 머리말의 기록 단추와 같다.
+        label: "오늘 기록",
+        click: () => showForMenu("open-stats"),
+      },
+      {
         label: win?.isVisible() ? "냐키 숨기기" : "냐키 보이기",
         click: toggleWindow,
       },
@@ -1229,11 +1234,25 @@ ipcMain.handle("nyaki:review-cards", async (_event, limit, exclude) => {
 
 ipcMain.handle("nyaki:review-grade", (_event, input) => Boolean(review?.grade(input ?? {})));
 
+// 기록 화면 — 날짜별 복습 수(연속 일수를 세려고 1년치) · 추가 수(그래프 14일)와 지금 복습할 수.
+// { reviewed: [{ date, count }], added, due } · { error: "login" | 말 }.
+ipcMain.handle("nyaki:stats", async () => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  try {
+    const [daily, due] = await Promise.all([vocab.dailyStats(366, 14), vocab.dueCount().catch(() => null)]);
+    return { ...daily, due };
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: speak("기록을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "기록을 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };
+  }
+});
+
 ipcMain.on("nyaki:review-finished", () => review?.reviewed());
 
-// 설정 화면의 바로가기 — nyaki.kr 첫 화면.
-ipcMain.on("nyaki:open-web", () => {
-  void shell.openExternal(config?.webBase ?? "https://nyaki.kr");
+// 설정 화면의 바로가기 — nyaki.kr 첫 화면. 기록 화면의 "웹에서 자세히 보기"는 대시보드(page "dashboard").
+ipcMain.on("nyaki:open-web", (_event, page) => {
+  const base = config?.webBase ?? "https://nyaki.kr";
+  void shell.openExternal(page === "dashboard" ? `${base}/dashboard` : base);
 });
 
 ipcMain.on("nyaki:logout", () => {

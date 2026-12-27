@@ -29,6 +29,7 @@ const chatSend = document.getElementById("chat-send");
 const settingsSheet = document.getElementById("settings-sheet");
 const saveSheet = document.getElementById("save-sheet");
 const reviewSheet = document.getElementById("review-sheet");
+const statsSheet = document.getElementById("stats-sheet");
 const figure = document.getElementById("nyaki");
 const cat = document.getElementById("cat");
 
@@ -135,6 +136,16 @@ const LINES = {
     reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있어요.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 골라요. 끄면 오래 밀린 순서대로 나와요.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깔아요. 끄면 뒤집었을 때 뜻 아래에 작게 보여요.",
+    reviewWeek: (days) => `이번 주 ${days}일째 공부했어요`,
+    statsLoading: "기록을 불러오고 있어요…",
+    statsLogin: "웹 냐키 계정으로 로그인하면\n여기서 기록을 볼 수 있어요.",
+    statsFailed: "기록을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
+    statsAllDone: "오늘 복습은 다 했어요!",
+    statsNothingDue: "지금 복습할 단어가 없어요.",
+    statsStreak: (days) => `${days}일 연속`,
+    statsNoStreak: "오늘 시작해 볼까요?",
+    statsEmpty: "아직 기록이 없어요.",
+    statsStale: (ago) => `새로 못 받아 왔어요 · ${ago} 기록`,
   },
   cat: {
     hint: (key) => `나를 누르면 채팅이 열린다냥.\n${key}를 누르면 바로 화면 글자를 읽어 주겠다냥.`,
@@ -216,6 +227,16 @@ const LINES = {
     reviewSizeHelp: "다 보면 더 하기로 이어서 볼 수 있다냥.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로 나온다냥.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깐다냥. 끄면 뒤집었을 때 뜻 아래에 작게 보인다냥.",
+    reviewWeek: (days) => `이번 주 ${days}일째 공부했다냥`,
+    statsLoading: "기록을 가져오는 중이다냥…",
+    statsLogin: "웹 냐키 계정으로 로그인하면\n여기서 기록을 볼 수 있다냥.",
+    statsFailed: "기록을 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
+    statsAllDone: "오늘 복습은 다 했다냥!",
+    statsNothingDue: "지금 복습할 단어가 없다냥.",
+    statsStreak: (days) => `${days}일 연속`,
+    statsNoStreak: "오늘 시작해 보자냥",
+    statsEmpty: "아직 기록이 없다냥.",
+    statsStale: (ago) => `새로 못 가져왔다냥 · ${ago} 기록`,
   },
 };
 
@@ -561,6 +582,7 @@ function closeChat() {
     chat.classList.remove("closing");
     closeWordForm();
     closeSettings();
+    closeStats();
     chat.hidden = true;
   }, CLOSE_MS);
 }
@@ -1444,6 +1466,7 @@ document.getElementById("chat-read").addEventListener("click", () => window.nyak
 document.getElementById("chat-word").addEventListener("click", () => openWordForm(null));
 document.getElementById("chat-review").addEventListener("click", startReview);
 document.getElementById("chat-settings").addEventListener("click", openSettings);
+document.getElementById("chat-stats").addEventListener("click", openStats);
 document.getElementById("chat-wide").addEventListener("click", () => void toggleWide());
 
 // ── 크게 보기 ─────────────────────────────────────────────
@@ -3089,6 +3112,7 @@ function startReview() {
   hideBubble();
   if (!chatShown()) openChat();
   closeSettings();
+  closeStats();
   if (review) return;
   resetCat();
   review = { status: "loading", cards: [], index: 0, flipped: false, turned: false, good: 0, again: 0, results: [], message: "" };
@@ -3140,6 +3164,18 @@ function finishReview(state) {
   state.status = "done";
   const total = state.good + state.again;
   setCat(total > 0 && state.good / total >= 0.8 ? "stretch-star" : "stretch");
+  void loadReviewWeek(state);
+}
+
+/** 결과 화면 아래 한 줄 — 이번 주 며칠째 공부했는지. 오늘은 방금 채점했으니 서버에 아직 없어도 넣어 센다. */
+async function loadReviewWeek(state) {
+  const result = await window.nyaki.stats().catch(() => null);
+  if (!result || result.error) return;
+  statsCache = { data: result, at: Date.now() };
+  if (review !== state) return;
+  state.week = weekDays(countsByDay(result.reviewed)).filter((day) => day.on || day.today).length;
+  const text = reviewSheet.querySelector(".review-week-text");
+  if (text) text.textContent = lines().reviewWeek(state.week);
 }
 
 /** 그만하기 — 채점한 것까지로 결과를 본다. 아직 하나도 안 했으면 그냥 닫는다. */
@@ -3437,7 +3473,16 @@ function renderReview() {
     const stage = document.createElement("div");
     stage.className = "review-stage done";
     stage.append(catHolder(), reviewSummary(state, say));
-    body.append(stage, ...reviewResultGroups(state));
+    // 요약 아래 한 줄 — 이번 주 며칠째(불러오면 채운다) · 기록 보기
+    const week = document.createElement("div");
+    week.className = "review-week";
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "review-week-link";
+    link.textContent = "기록 보기 →";
+    link.addEventListener("click", openStats);
+    week.append(textSpan(state.week ? say.reviewWeek(state.week) : "", "review-week-text"), link);
+    body.append(stage, week, ...reviewResultGroups(state));
     foot([
       ["닫기", closeReview],
       ["더 하기", reload, true],
@@ -3471,6 +3516,330 @@ document.addEventListener("keydown", (event) => {
     gradeReview("good");
   }
 });
+
+// ── 기록 ───────────────────────────────────────────────
+// 머리말 기록 단추(또는 메뉴 막대 "오늘 기록" · 복습 결과의 "기록 보기") → 채팅을 덮는 시트. 웹 대시보드의
+// 작은 판 — 오늘 숫자(복습 · 새 단어 · 남은 복습)와 지금 복습하기, 이번 주 점 일곱 개와 연속 일수, 14일
+// 그래프(복습 | 추가), 웹에서 자세히 보기. 지난번 받은 기록이 있으면 먼저 그리고 새로 받아 바꾼다.
+// stats = { status: "loading" | "ready" | "login" | "error", data: { reviewed, added, due } | null,
+//           at(받은 때), stale(새로 못 받음), tab: "reviewed" | "added", message, animate(막대가 자란다) }
+
+const STATS_CHART_DAYS = 14;
+let stats = null;
+/** 마지막으로 받은 기록 — { data, at }. 다시 열면 이것부터 그린다. */
+let statsCache = null;
+
+/** 이 맥 날짜 'YYYY-MM-DD' — 서버가 tz_offset으로 맞춰 준 날짜와 같은 모양. */
+function dayKey(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** 오늘에서 offset일 떨어진 날(정오 — 서머타임에도 날짜가 안 밀리게). */
+function dayAt(offset) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + offset);
+  return date;
+}
+
+function countsByDay(rows) {
+  return new Map((rows ?? []).map((row) => [row.date, row.count]));
+}
+
+/** 이번 주(월~일) 일곱 칸 — { label, on(복습한 날), today, future }. */
+function weekDays(reviewed) {
+  const back = (dayAt(0).getDay() + 6) % 7;
+  return ["월", "화", "수", "목", "금", "토", "일"].map((label, index) => {
+    const offset = index - back;
+    return { label, on: (reviewed.get(dayKey(dayAt(offset))) ?? 0) > 0, today: offset === 0, future: offset > 0 };
+  });
+}
+
+/** 며칠 연속 복습했는지 — 오늘 아직 안 했으면 어제부터 센다(오늘이 끝나기 전에는 안 끊긴 것으로). */
+function studyStreak(reviewed) {
+  const did = (offset) => (reviewed.get(dayKey(dayAt(offset))) ?? 0) > 0;
+  let offset = did(0) ? 0 : -1;
+  let streak = 0;
+  while (did(offset) && streak < 400) {
+    streak += 1;
+    offset -= 1;
+  }
+  return streak;
+}
+
+function agoText(at) {
+  const minutes = Math.max(1, Math.round((Date.now() - at) / 60_000));
+  return minutes < 60 ? `${minutes}분 전` : `${Math.round(minutes / 60)}시간 전`;
+}
+
+function openStats() {
+  hideBubble();
+  if (!chatShown()) openChat();
+  closeSettings();
+  if (stats) return;
+  stats = {
+    status: statsCache ? "ready" : "loading",
+    data: statsCache?.data ?? null,
+    at: statsCache?.at ?? 0,
+    stale: false,
+    tab: "reviewed",
+    message: "",
+    animate: true,
+  };
+  renderStats();
+  void loadStats(stats);
+}
+
+function closeStats() {
+  if (!stats) return;
+  stats = null;
+  statsSheet.hidden = true;
+  statsSheet.replaceChildren();
+}
+
+async function loadStats(state) {
+  const result = await window.nyaki.stats().catch(() => ({ error: lines().statsFailed }));
+  if (stats !== state) return;
+  if (result.error === "login") {
+    state.status = "login";
+  } else if (result.error) {
+    // 지난 기록이 있으면 그대로 두고 언제 것인지 알린다.
+    if (state.data) state.stale = true;
+    else {
+      state.status = "error";
+      state.message = result.error;
+    }
+  } else {
+    // 지난 기록을 먼저 그렸으면 막대는 다시 자라지 않는다.
+    state.animate = !state.data;
+    statsCache = { data: result, at: Date.now() };
+    Object.assign(state, { status: "ready", data: result, at: statsCache.at, stale: false });
+  }
+  renderStats();
+}
+
+/** 지금 복습하기 — 다 본 복습이 밑에 있으면 새로 시작하고, 보던 중이면 이어서. */
+function reviewFromStats() {
+  closeStats();
+  if (review && review.status !== "ready") closeReview();
+  startReview();
+}
+
+/** 오늘 — 엎드린 냐키가 걸터앉은 카드. 복습 · 새 단어 · 남은 복습, 그리고 지금 복습하기. */
+function statsToday(state, say) {
+  const reviewed = countsByDay(state.data.reviewed);
+  const added = countsByDay(state.data.added);
+  const today = dayKey(dayAt(0));
+  const done = reviewed.get(today) ?? 0;
+  const due = typeof state.data.due === "number" ? state.data.due : null;
+
+  const card = document.createElement("div");
+  card.className = "stats-today";
+  card.append(sheetText("오늘", "stats-label"));
+  const numbers = document.createElement("div");
+  numbers.className = "stats-numbers";
+  for (const [label, value] of [
+    ["복습", done],
+    ["새 단어", added.get(today) ?? 0],
+    ["남은 복습", due ?? "–"],
+  ]) {
+    const item = document.createElement("p");
+    item.className = "stats-number";
+    const number = document.createElement("b");
+    number.textContent = String(value);
+    item.append(number, textSpan(label, "stats-number-label"));
+    numbers.append(item);
+  }
+  card.append(numbers);
+  if (due > 0) {
+    const go = button(`지금 복습하기 · ${due}`, reviewFromStats, true);
+    go.classList.add("stats-go");
+    card.append(go);
+  } else if (due === 0) {
+    card.append(sheetText(done > 0 ? say.statsAllDone : say.statsNothingDue, "stats-note"));
+  }
+
+  const stage = document.createElement("div");
+  stage.className = "review-stage done stats-stage";
+  const cat = document.createElement("span");
+  cat.className = "review-cat";
+  cat.setAttribute("aria-hidden", "true");
+  cat.innerHTML = lyingCatSvg(null);
+  stage.append(cat, card);
+  return stage;
+}
+
+/** 이번 주 — 월~일 점 일곱 개(복습한 날은 채운 점, 오늘은 테두리, 아직 안 온 날은 옅게)와 연속 일수. */
+function statsWeek(state, say) {
+  const reviewed = countsByDay(state.data.reviewed);
+  const section = document.createElement("section");
+  section.className = "stats-section";
+  const head = document.createElement("div");
+  head.className = "stats-head";
+  const streak = studyStreak(reviewed);
+  head.append(
+    sheetText("이번 주", "stats-label"),
+    textSpan(streak > 0 ? say.statsStreak(streak) : say.statsNoStreak, `stats-streak${streak > 0 ? " on" : ""}`),
+  );
+  const days = document.createElement("div");
+  days.className = "stats-week";
+  for (const day of weekDays(reviewed)) {
+    const cell = document.createElement("span");
+    cell.className = ["stats-day", day.on && "on", day.today && "today", day.future && "future"].filter(Boolean).join(" ");
+    const dot = document.createElement("i");
+    cell.append(dot, document.createTextNode(day.label));
+    days.append(cell);
+  }
+  section.append(head, days);
+  return section;
+}
+
+/** 14일 그래프 — 복습 | 추가를 칸 단추로 바꾼다. 가장 많았던 날은 진하게 + MAX. */
+function statsChart(state, say) {
+  const counts = countsByDay(state.tab === "added" ? state.data.added : state.data.reviewed);
+  const days = Array.from({ length: STATS_CHART_DAYS }, (_, index) => {
+    const date = dayAt(index - STATS_CHART_DAYS + 1);
+    return { date, count: counts.get(dayKey(date)) ?? 0 };
+  });
+  const max = Math.max(0, ...days.map((day) => day.count));
+  const maxAt = max > 0 ? days.map((day) => day.count).lastIndexOf(max) : -1;
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+
+  const section = document.createElement("section");
+  section.className = "stats-section";
+  const head = document.createElement("div");
+  head.className = "stats-head";
+  const tabs = document.createElement("div");
+  tabs.className = "stats-tabs";
+  tabs.setAttribute("role", "group");
+  for (const [key, label] of [
+    ["reviewed", "복습"],
+    ["added", "추가"],
+  ]) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.textContent = label;
+    tab.setAttribute("aria-pressed", String(state.tab === key));
+    tab.addEventListener("click", () => {
+      if (state.tab === key) return;
+      state.tab = key;
+      state.animate = true;
+      renderStats();
+    });
+    tabs.append(tab);
+  }
+  head.append(tabs, textSpan(`${STATS_CHART_DAYS}일 · ${total}`, "stats-total"));
+
+  const chart = document.createElement("div");
+  chart.className = "stats-chart";
+  if (max === 0) {
+    chart.classList.add("empty");
+    chart.append(sheetText(say.statsEmpty, "stats-note"));
+  } else {
+    days.forEach((day, index) => {
+      const column = document.createElement("span");
+      column.className = `stats-col${index === maxAt ? " max" : ""}`;
+      column.title = `${day.date.getMonth() + 1}/${day.date.getDate()} · ${day.count}`;
+      const bar = document.createElement("i");
+      bar.className = "stats-bar";
+      bar.style.height = `${day.count > 0 ? Math.max((day.count / max) * 100, 4) : 0}%`;
+      bar.style.setProperty("--i", String(index));
+      if (index === maxAt) bar.append(textSpan(`MAX ${max}`, "stats-max"));
+      column.append(bar);
+      chart.append(column);
+    });
+  }
+  const axis = document.createElement("div");
+  axis.className = "stats-axis";
+  const first = days[0].date;
+  axis.append(textSpan(`${first.getMonth() + 1}/${first.getDate()}`, ""), textSpan("오늘", ""));
+  section.append(head, chart, axis);
+  return section;
+}
+
+function renderStats() {
+  const state = stats;
+  if (!state) return;
+  const say = lines();
+
+  const head = document.createElement("header");
+  head.className = "sheet-head";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "chat-icon";
+  back.title = "닫기";
+  back.setAttribute("aria-label", "닫기");
+  back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>';
+  back.addEventListener("click", closeStats);
+  const title = sheetText("기록", "sheet-title");
+  title.id = "stats-title";
+  const tools = document.createElement("div");
+  tools.className = "review-head-tools";
+  const wide = document.createElement("button");
+  wide.type = "button";
+  wide.className = "chat-round review-wide";
+  setWideLook(wide, Boolean(prefs.chatWide));
+  wide.addEventListener("click", () => void toggleWide());
+  tools.append(wide);
+  head.append(back, title, tools);
+  const parts = [head];
+
+  const body = document.createElement("div");
+  body.className = "sheet-body";
+  parts.push(body);
+  const foot = (actions) => {
+    const element = document.createElement("footer");
+    element.className = "review-foot";
+    element.append(...actions.map(([label, onClick, primary]) => button(label, onClick, primary)));
+    parts.push(element);
+  };
+
+  if (state.status === "loading") {
+    body.append(sheetText(say.statsLoading, "review-note"));
+  } else if (state.status === "login") {
+    body.append(sheetText(say.statsLogin, "review-note"));
+    foot([
+      ["닫기", closeStats],
+      ["로그인", () => window.nyaki.login(), true],
+    ]);
+  } else if (state.status === "error") {
+    body.append(sheetText(state.message, "review-note"));
+    foot([
+      ["닫기", closeStats],
+      [
+        "다시 하기",
+        () => {
+          state.status = "loading";
+          renderStats();
+          void loadStats(state);
+        },
+        true,
+      ],
+    ]);
+  } else {
+    body.append(statsToday(state, say), statsWeek(state, say), statsChart(state, say));
+    const end = document.createElement("div");
+    end.className = "stats-end";
+    if (state.stale) end.append(sheetText(say.statsStale(agoText(state.at)), "stats-note"));
+    const web = document.createElement("button");
+    web.type = "button";
+    web.className = "review-week-link";
+    web.textContent = "웹에서 자세히 보기 →";
+    web.addEventListener("click", () => window.nyaki.openWeb("dashboard"));
+    end.append(web);
+    body.append(end);
+  }
+
+  // 다시 그려도(칸 단추 · 새로 받은 기록) 보던 자리 그대로.
+  const scrollTop = statsSheet.querySelector(".sheet-body")?.scrollTop ?? 0;
+  statsSheet.classList.toggle("animate", Boolean(state.animate && state.status === "ready"));
+  statsSheet.replaceChildren(...parts);
+  statsSheet.hidden = false;
+  body.scrollTop = scrollTop;
+  if (state.status === "ready") state.animate = false;
+}
 
 // ── main이 보내는 상태 ─────────────────────────────────────
 
@@ -3579,6 +3948,7 @@ function render(state) {
       hideBubble();
       if (!chatShown()) openChat();
       closeSettings();
+      closeStats();
       if (!wordForm) openWordForm(null);
       break;
     case "review-due": {
@@ -3592,6 +3962,10 @@ function render(state) {
     case "open-review":
       // 맥 알림을 눌렀을 때
       startReview();
+      break;
+    case "open-stats":
+      // 메뉴 막대의 "오늘 기록"
+      openStats();
       break;
     case "open-settings":
       // 메뉴 막대의 "설정…"
@@ -3728,6 +4102,7 @@ for (const character_ of [figure, cat]) {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (settings) closeSettings();
+  else if (stats) closeStats();
   else if (review) closeReview();
   else if (wordForm) closeWordForm();
   else if (chatShown()) closeChat();

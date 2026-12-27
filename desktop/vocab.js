@@ -148,7 +148,24 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     return api("POST", "/v1/review/grades", { grades });
   }
 
-  return { formData, addWord, dueCount, dueCards, sendGrades };
+  /**
+   * 기록 화면 — 날짜별 복습 수(최근 reviewedDays일)와 추가 수(최근 addedDays일). 0개인 날은 오지 않는다.
+   * 날짜는 이 맥 시간대 기준(웹과 같이 tz_offset을 보낸다 — KST면 540).
+   */
+  async function dailyStats(reviewedDays, addedDays) {
+    const tz = String(-new Date().getTimezoneOffset());
+    const [reviewed, added] = await Promise.all([
+      api("GET", `/v1/stats/daily-reviewed?days=${reviewedDays}&tz_offset=${tz}`),
+      api("GET", `/v1/stats/daily-added?days=${addedDays}&tz_offset=${tz}`),
+    ]);
+    const rows = (data) =>
+      (Array.isArray(data) ? data : [])
+        .filter((row) => typeof row?.date === "string" && Number.isFinite(row?.count))
+        .map((row) => ({ date: row.date, count: row.count }));
+    return { reviewed: rows(reviewed), added: rows(added) };
+  }
+
+  return { formData, addWord, dueCount, dueCards, sendGrades, dailyStats };
 }
 
 /**

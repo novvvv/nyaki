@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { loadTicketBurst, saveTicketBurst } from "@/components/ticket-burst";
+import { TodayTickets } from "@/components/today-tickets";
 import { Card, PageHeader, SubtleButton, TextInput } from "@/components/ui";
 import {
   checkIn,
@@ -32,6 +33,7 @@ import { useNyakiImage } from "@/lib/nyaki-skin";
 import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { resetLabel } from "@/lib/study-day";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
+import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { bookMeta, useVocab } from "@/lib/vocab-store";
 
@@ -754,7 +756,8 @@ function againLabel(nextResetAt: string, now: number): string {
 }
 
 /**
- * 출석 버튼. 하루 한 번 AI 티켓(무료 1 · Pro 5 · Max 10장).
+ * 출석 줄(앱 모드 마이페이지). 하루 한 번 AI 티켓(무료 1 · Pro 5 · Max 10장).
+ * 브라우저 마이페이지는 출석 · Todo를 한 카드로 보여 준다(WebTodayTickets).
  *
  * "오늘"은 서버가 정한다(KST 오전 5시에 바뀐다). 화면은 서버가 준 다음 리셋 시각을
  * 보여 주고, 그 시각이 지나면 진행도를 다시 받아 버튼을 되살린다 —
@@ -772,7 +775,6 @@ function CheckIn({
   const [error, setError] = useState<string>();
   const [now, setNow] = useState(() => Date.now());
   const attendance = progress.attendance!;
-  const app = useAppMode();
 
   // 남은 시간 표시를 1분마다 갱신한다.
   useEffect(() => {
@@ -821,82 +823,58 @@ function CheckIn({
     }
   }
 
-  if (app) {
-    return (
-      <section className="flex items-center gap-3 rounded-3xl border border-ink/10 bg-card px-4 py-3.5">
-        <span
-          aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
-            <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
-            <path d="m9 14.8 2 2 4-4" />
-          </svg>
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink">
-            {attendance.streak > 0
-              ? `${attendance.streak}일 연속 출석`
-              : "오늘 첫 출석"}
-          </p>
-          <p className="text-xs tabular-nums text-ink/45">
-            {error
-              ? error
-              : attendance.checkedInToday
-                ? againLabel(attendance.nextResetAt, now)
-                : `하루 한 번, 누르면 티켓 ${attendance.reward}장`}
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={attendance.checkedInToday || pending}
-          onClick={() => void handleCheckIn()}
-          className={cn(
-            "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-            attendance.checkedInToday
-              ? "border border-ink/15 text-ink/40"
-              : "bg-ink text-cream hover:bg-ink/85 disabled:opacity-60",
-          )}
-        >
-          {attendance.checkedInToday
-            ? "완료"
-            : pending
-              ? "출석 중…"
-              : `${attendance.reward}장 받기`}
-        </button>
-      </section>
-    );
-  }
-
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3">
-      {error ? <p className="text-xs text-red-700">{error}</p> : null}
-      {attendance.checkedInToday ? (
-        <p className="text-xs tabular-nums text-umber/45">
-          {againLabel(attendance.nextResetAt, now)}
+    <section className="flex items-center gap-3 rounded-3xl border border-ink/10 bg-card px-4 py-3.5">
+      <span
+        aria-hidden
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+          <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+          <path d="m9 14.8 2 2 4-4" />
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-ink">
+          {attendance.streak > 0
+            ? `${attendance.streak}일 연속 출석`
+            : "오늘 첫 출석"}
         </p>
-      ) : null}
-      <SubtleButton
-        className="py-1.5 text-xs"
+        <p className="text-xs tabular-nums text-ink/45">
+          {error
+            ? error
+            : attendance.checkedInToday
+              ? againLabel(attendance.nextResetAt, now)
+              : `하루 한 번, 누르면 티켓 ${attendance.reward}장`}
+        </p>
+      </div>
+      <button
+        type="button"
         disabled={attendance.checkedInToday || pending}
         onClick={() => void handleCheckIn()}
+        className={cn(
+          "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+          attendance.checkedInToday
+            ? "border border-ink/15 text-ink/40"
+            : "bg-ink text-cream hover:bg-ink/85 disabled:opacity-60",
+        )}
       >
         {attendance.checkedInToday
-          ? `출석 완료 · ${attendance.streak}일 연속`
+          ? "완료"
           : pending
-            ? "출석하는 중…"
-            : `출석하고 티켓 ${attendance.reward}장 받기`}
-      </SubtleButton>
-    </div>
+            ? "출석 중…"
+            : `${attendance.reward}장 받기`}
+      </button>
+    </section>
   );
 }
 
@@ -1043,12 +1021,35 @@ function MenuRow({
   );
 }
 
+/**
+ * 오늘의 티켓(출석 · Todo · 남은 티켓) — 브라우저 마이페이지에만. 첫 화면에서 옮겨 왔다.
+ * 자료(useToday)는 이 칸이 그려질 때만 받는다 — 할 일을 다 해 조용히 들어간 티켓의 움직임은
+ * 계정에 한 번뿐이라, 보여 주지 않는 화면(앱 모드)이 먼저 가져가면 안 된다.
+ * 남은 티켓이 바뀌면 위 'AI 티켓' 숫자도 맞춘다.
+ */
+function WebTodayTickets({
+  skin,
+  onTicketsLeft,
+}: {
+  skin: "nyaki" | "minimal";
+  onTicketsLeft: (left: number) => void;
+}) {
+  const { daily } = useToday(0);
+  const left = daily?.tickets.left;
+  useEffect(() => {
+    if (left !== undefined) onTicketsLeft(left);
+  }, [left, onTicketsLeft]);
+  return daily ? <TodayTickets data={daily} skin={skin} /> : null;
+}
+
 export default function MyPage() {
   const router = useRouter();
   const { user, signOutUser } = useAuth();
   const { wordBooks } = useVocab();
   // 아래 하루 한도 칸이 받아온 진행도. 재화 잔액을 같이 보여준다.
   const [progress, setProgress] = useState<Progress>();
+  // 오늘의 티켓에서 출석 · 쓰다듬기로 바뀐 남은 티켓(브라우저 화면)
+  const [ticketsLeft, setTicketsLeft] = useState<number | null>(null);
 
   const wordCount = wordBooks.reduce(
     (sum, book) => sum + bookMeta(book).count,
@@ -1163,14 +1164,18 @@ export default function MyPage() {
         <Stat label="모은 단어" value={`${wordCount}`} />
         <Stat
           label="AI 티켓"
-          value={progress?.tickets ? `${progress.tickets.left}` : "–"}
+          value={
+            ticketsLeft !== null
+              ? `${ticketsLeft}`
+              : progress?.tickets
+                ? `${progress.tickets.left}`
+                : "–"
+          }
         />
       </div>
 
       <div className="mb-12">
-        {progress?.attendance ? (
-          <CheckIn progress={progress} onChange={setProgress} />
-        ) : null}
+        <WebTodayTickets skin={skin} onTicketsLeft={setTicketsLeft} />
       </div>
 
       <DailyLimits onProgress={setProgress} />

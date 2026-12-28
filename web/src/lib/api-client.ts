@@ -708,6 +708,59 @@ export async function fillWord(
   };
 }
 
+/** '사진으로 넣기'(실험)가 사진에서 읽은 단어 하나. 책에 없는 칸은 빈 문자열(읽기만 냐키가 채운다). */
+export interface ScannedWord {
+  word: string;
+  reading: string;
+  meaning: string;
+  example: string;
+  exampleMeaning: string;
+  /** 예문 속에서 단어가 쓰인 부분(예문 글자 그대로, 없으면 빈 문자열) */
+  exampleTerm: string;
+}
+
+/** 보낼 사진 — 화면이 줄여 만든 파일 내용(base64, data: 머리 없이)과 형식 */
+export interface ScanPhoto {
+  data: string;
+  mediaType: "image/jpeg" | "image/png" | "image/webp";
+}
+
+/**
+ * 휴대폰 단어장의 '사진으로 넣기'(실험) — 단어장 페이지 사진 한 장을 냐키가 읽는다.
+ * 단어를 하나라도 읽었을 때만 티켓 한 장. 저장은 하지 않는다(고른 것만 createWord로).
+ * 막히거나(티켓 없음 · 너무 빠름) 못 읽으면 ApiError(서버 문구)를 던진다.
+ */
+export async function scanWordPage(
+  token: string,
+  photo: ScanPhoto,
+): Promise<{ words: ScannedWord[]; tickets: AiTickets }> {
+  const value = await request<{
+    words: {
+      word: string;
+      reading: string;
+      meaning: string;
+      example: string;
+      example_meaning: string;
+      example_term: string;
+    }[];
+    tickets: ApiTickets;
+  }>("/v1/ai/scan", token, {
+    method: "POST",
+    body: JSON.stringify({ image: photo.data, media_type: photo.mediaType }),
+  });
+  return {
+    words: value.words.map((item) => ({
+      word: item.word,
+      reading: item.reading,
+      meaning: item.meaning,
+      example: item.example,
+      exampleMeaning: item.example_meaning,
+      exampleTerm: item.example_term,
+    })),
+    tickets: toTickets(value.tickets),
+  };
+}
+
 /**
  * 카드 사진 올리기 — 서버에 5분짜리 주소를 받아 R2에 바로 올리고, 단어에 붙인다.
  * 사진 파일은 우리 서버를 거치지 않는다.

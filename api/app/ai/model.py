@@ -35,6 +35,39 @@ FILL_SCHEMA = {
     "additionalProperties": False,
 }
 
+# 단어장 사진 읽기(실험). 단어 하나가 60~90 토큰 — SCAN_MAX_WORDS개면 5,000 안팎.
+SCAN_MAX_TOKENS = 6000
+SCAN_MAX_WORDS = 60
+SCAN_KEYS = ("word", "reading", "meaning", "example", "example_meaning", "example_term")
+SCAN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "words": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {key: {"type": "string"} for key in SCAN_KEYS},
+                "required": list(SCAN_KEYS),
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["words"],
+    "additionalProperties": False,
+}
+# 칸마다 글자 수 상한 — 단어 저장 API(vocab/schemas.py)보다 짧게 잘라 저장이 막히지 않게.
+SCAN_FIELD_MAX = {
+    "word": 200,
+    "reading": 200,
+    "meaning": 500,
+    "example": 500,
+    "example_meaning": 500,
+    "example_term": 200,
+}
+# 일본어 칸은 줄바꿈을 붙이고, 한국어 칸은 띄어 쓴다(책에서 줄이 넘어간 자리).
+_JAPANESE_KEYS = {"word", "reading", "example", "example_term"}
+_LINE_BREAK = re.compile(r"\s*\n\s*")
+
 
 @dataclass(frozen=True)
 class ReplyEnd:
@@ -78,6 +111,54 @@ def parse_fill(text: str) -> dict[str, str] | None:
     return fields
 
 
+@dataclass(frozen=True)
+class ScanReply:
+    """단어장 사진 읽기 결과. words는 읽은 단어들 — 거절 · 잘림 · 깨진 JSON이면 None."""
+
+    words: list[dict[str, str]] | None
+    stop_reason: str | None
+    input_tokens: int
+    output_tokens: int
+
+
+def parse_scan(text: str) -> list[dict[str, str]] | None:
+    """모델이 낸 JSON 글을 단어 목록으로. 모양이 다르면 None.
+
+    단어가 빈 줄은 버리고, 같은 단어 · 읽기는 한 번만, SCAN_MAX_WORDS개까지.
+    example_term은 예문 글자 그대로여야 한다 — 예문에 없으면 비운다.
+    """
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("words"), list):
+        return None
+    words: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for item in data["words"]:
+        if not isinstance(item, dict):
+            continue
+        fields: dict[str, str] = {}
+        for key in SCAN_KEYS:
+            value = str(item.get(key) or "").strip()
+            value = _LINE_BREAK.sub("" if key in _JAPANESE_KEYS else " ", value)
+            fields[key] = value[: SCAN_FIELD_MAX[key]].strip()
+        if not fields["word"]:
+            continue
+        if fields["example_term"] not in fields["example"]:
+            fields["example_term"] = ""
+        if not fields["example"]:
+            fields["example_meaning"] = ""
+        key = (fields["word"], fields["reading"])
+        if key in seen:
+            continue
+        seen.add(key)
+        words.append(fields)
+        if len(words) >= SCAN_MAX_WORDS:
+            break
+    return words
+
+
 class ModelError(Exception):
     """모델을 부르지 못했다(연결 · 시간 초과 · 키 · 한도 문제). 티켓은 쓰지 않는다."""
 
@@ -89,6 +170,10 @@ class ChatModel(Protocol):
 
     def fill(self, system: str, text: str) -> FillReply:
         """단어 카드 칸을 JSON으로 한 번에 받는다(흘려보내지 않는다)."""
+        ...
+
+    def scan(self, system: str, image: str, media_type: str) -> ScanReply:
+        """단어장 사진(base64) 한 장에서 단어 목록을 JSON으로 한 번에 받는다."""
         ...
 
 
@@ -143,6 +228,45 @@ class AnthropicChatModel:
             fields = parse_fill(body)
         return FillReply(
             fields=fields,
+            stop_reason=message.stop_reason,
+            input_tokens=message.usage.input_tokens or 0,
+            output_tokens=message.usage.output_tokens or 0,
+        )
+
+    def scan(self, system: str, image: str, media_type: str) -> ScanReply:
+        try:
+            message = self._client.messages.create(
+                model=MODEL_ID,
+                max_tokens=SCAN_MAX_TOKENS,
+                system=system,
+                thinking={"type": "disabled"},
+                output_config={
+                    "effort": "low",
+                    "format": {"type": "json_schema", "schema": SCAN_SCHEMA},
+                },
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "image",
+                                "source": {"type": "base64", "media_type": media_type, "data": image},
+                            },
+                            {"type": "text", "text": "이 사진 속 단어장 페이지의 단어를 읽어 줘."},
+                        ],
+                    }
+                ],
+            )
+        except anthropic.APIError as error:
+            logger.warning("AI scan failed: %s", type(error).__name__)
+            raise ModelError from error
+        words = None
+        # 끝까지 쓴 답만 JSON이 온전하다 — 거절(refusal) · 잘림(max_tokens)은 버린다.
+        if message.stop_reason == "end_turn":
+            body = next((block.text for block in message.content if block.type == "text"), "")
+            words = parse_scan(body)
+        return ScanReply(
+            words=words,
             stop_reason=message.stop_reason,
             input_tokens=message.usage.input_tokens or 0,
             output_tokens=message.usage.output_tokens or 0,

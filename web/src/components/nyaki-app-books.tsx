@@ -5,8 +5,9 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { Marked } from "@/components/marked";
+import { ScanSheet } from "@/components/nyaki-app-scan";
 import { AppSheet } from "@/components/nyaki-app-sheets";
-import { fetchDueCounts } from "@/lib/api-client";
+import { fetchDueCounts, type AiTickets } from "@/lib/api-client";
 import { parseInline } from "@/lib/cloze";
 import type { Folder, WordBook } from "@/lib/types";
 import { useVocab } from "@/lib/vocab-store";
@@ -18,6 +19,7 @@ import { useVocab } from "@/lib/vocab-store";
  * 펼친 폴더는 기억한다. 단어장마다 이름 · 단어 수 · 오늘 복습할 수 · 외운 비율(서버가 센 값).
  * 머리말 +로 단어장 · 폴더를 만들고, 줄마다 ⋯로 이름 바꾸기 · 폴더 옮기기 · 지우기.
  * 단어장을 누르면 그 단어장의 단어(단어 · 읽기 · 뜻, 찾기)와 '이 단어장 복습하기' · '단어 추가'.
+ * AI가 켜져 있으면 '사진으로 넣기'(실험, nyaki-app-scan.tsx)도 — 단어장 페이지 사진에서 단어를 읽어 넣는다.
  * 단어 고치기 · 지우기는 웹 단어장 화면에서.
  */
 
@@ -86,12 +88,18 @@ export function BooksSheet({
   onClose,
   onReview,
   onAddWord,
+  canScan = false,
+  onTickets,
 }: {
   onClose: () => void;
   /** 이 단어장만 복습한다 */
   onReview: (bookId: string) => void;
   /** 이 단어장에 단어를 넣는다 */
   onAddWord: (bookId: string) => void;
+  /** '사진으로 넣기'(실험)를 보여 줄지 — AI가 켜진 계정만 */
+  canScan?: boolean;
+  /** 사진을 읽은 뒤 남은 티켓 */
+  onTickets?: (tickets: AiTickets) => void;
 }) {
   const { getToken } = useAuth();
   const {
@@ -115,6 +123,8 @@ export function BooksSheet({
   const [justOpened, setJustOpened] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ kind: Kind; id: string } | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  // '사진으로 넣기'를 연 단어장
+  const [scanFor, setScanFor] = useState<string | null>(null);
 
   // 단어장마다 지금 복습할 수 — 서버가 센다(하루 한도까지 같은 기준).
   useEffect(() => {
@@ -242,6 +252,23 @@ export function BooksSheet({
     }
   }
 
+  if (scanFor) {
+    return (
+      <ScanSheet
+        bookId={scanFor}
+        onTickets={onTickets}
+        onClose={(savedTo) => {
+          setScanFor(null);
+          // 다른 단어장에 넣었으면 그 단어장을 연다.
+          if (savedTo) {
+            setOpenId(savedTo);
+            setQuery("");
+          }
+        }}
+      />
+    );
+  }
+
   if (book) {
     const summary = summaries[book.id];
     return (
@@ -266,6 +293,15 @@ export function BooksSheet({
             <button type="button" onClick={() => onAddWord(book.id)}>
               단어 추가
             </button>
+            {canScan ? (
+              <button
+                type="button"
+                className="wide"
+                onClick={() => setScanFor(book.id)}
+              >
+                사진으로 넣기 <span className="nyk-beta">실험</span>
+              </button>
+            ) : null}
           </div>
           <p className="nyk-book-meta">
             {summary?.itemCount ?? book.words.length}개 · 외운 비율{" "}

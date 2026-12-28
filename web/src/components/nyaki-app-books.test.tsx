@@ -9,6 +9,7 @@ import type { Folder, WordBook } from "@/lib/types";
  * 지키는 것: 폴더 → 단어장 두 단계(폴더를 누르면 펼치고, 펼친 폴더는 기억한다),
  * 머리말 +로 단어장 · 폴더 만들기, 줄마다 ⋯로 이름 바꾸기 · 폴더 옮기기 · 지우기
  * (폴더를 지우면 안의 단어장도 지워진다고 먼저 말한다). 이름이 비면 보내지 않는다.
+ * AI가 켜진 계정만 단어장 안에 '사진으로 넣기'(실험)가 있다.
  */
 
 const createWordBook = vi.fn();
@@ -227,6 +228,41 @@ describe("휴대폰 단어장 시트", () => {
     expect(
       await screen.findByText("못 바꿨다냥. 조금 뒤 다시 해 달라냥."),
     ).toBeInTheDocument();
+  });
+
+  it("AI가 켜져 있으면 단어장에서 '사진으로 넣기'를 열고, ‹로 그 단어장에 돌아온다", async () => {
+    const user = userEvent.setup();
+    render(
+      <BooksSheet
+        onClose={vi.fn()}
+        onReview={vi.fn()}
+        onAddWord={vi.fn()}
+        canScan
+      />,
+    );
+    await user.click(screen.getByText("애니 대사"));
+    await user.click(
+      screen.getByRole("button", { name: "사진으로 넣기 실험" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "사진으로 넣기" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "채팅으로 돌아가기" }));
+    expect(
+      screen.getByRole("dialog", { name: "애니 대사" }),
+    ).toBeInTheDocument();
+  });
+
+  it("AI가 꺼져 있으면 '사진으로 넣기'가 없다", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(screen.getByText("애니 대사"));
+    expect(
+      screen.getByRole("button", { name: "단어 추가" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /사진으로 넣기/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("‹는 열린 칸부터 닫고, 그다음에 시트를 닫는다", async () => {

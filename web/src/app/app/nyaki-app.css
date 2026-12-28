@@ -2206,6 +2206,308 @@
   text-decoration: none;
 }
 
+/* ── 사진으로 넣기(실험) — 단어장 페이지 사진 → 냐키가 읽은 단어를 확인 → 고른 것만 넣기 ── */
+
+.nyk-beta {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--nyk-soft);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.6;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.nyk-sheet-head .nyk-beta {
+  justify-self: center;
+}
+
+.nyk-book-actions.single {
+  grid-template-columns: 1fr;
+}
+
+.nyk-book-actions button.wide {
+  grid-column: 1 / -1;
+}
+
+.nyk-scan-lead {
+  margin: 0 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.nyk-scan .nyk-review-note,
+.nyk-scan-error {
+  margin: 0 4px;
+}
+
+.nyk-scan-error {
+  color: #e5484d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.nyk-scan-reading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  color: var(--nyk-soft);
+  font-size: 14px;
+}
+
+.nyk-scan-reading p {
+  margin: 0;
+  animation: nyk-scan-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes nyk-scan-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.nyk-scan-photo {
+  max-width: 100%;
+  max-height: 46vh;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nyk-edge) 8%, transparent);
+  object-fit: contain;
+}
+
+.nyk-scan-done {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.nyk-scan-done p {
+  margin: 0 4px;
+  font-size: 15px;
+}
+
+.nyk-scan-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px;
+  color: var(--nyk-soft);
+  font-size: 13px;
+}
+
+/* 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+.nyk-scan-target select {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--nyk-line);
+  border-radius: 12px;
+  background: var(--nyk-paper);
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.nyk-scan-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 4px;
+  color: var(--nyk-soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.nyk-scan-count button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nyk-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.nyk-scan-count button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.nyk-scan-list {
+  margin: 0;
+  padding: 2px 14px;
+  border-radius: 16px;
+  background: var(--nyk-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nyk-edge) 5%, transparent);
+  list-style: none;
+}
+
+.nyk-scan-list li + li {
+  border-top: 1px solid color-mix(in srgb, var(--nyk-line) 70%, transparent);
+}
+
+.nyk-scan-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.nyk-scan-row input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--nyk-ink);
+}
+
+/* 단어 · 읽기 · 뜻 · 예문 — 누르면 아래에 고치는 칸이 열린다 */
+.nyk-scan-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nyk-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 고르지 않은 줄은 흐리게 */
+.nyk-scan-list li:not(.on) .nyk-scan-main {
+  opacity: 0.55;
+}
+
+.nyk-scan-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.nyk-scan-term small {
+  color: var(--nyk-soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.nyk-scan-tag {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nyk-ink) 8%, transparent);
+  color: var(--nyk-soft);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+.nyk-scan-meaning {
+  color: var(--nyk-soft);
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.nyk-scan-meaning.warn {
+  color: #e5484d;
+}
+
+.nyk-scan-example {
+  overflow: hidden;
+  color: var(--nyk-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nyk-scan-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px 30px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--nyk-ink) 4%, transparent);
+  animation: nyk-book-slide 180ms ease-out;
+}
+
+.nyk-scan-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--nyk-soft);
+  font-size: 12px;
+}
+
+.nyk-scan-edit input,
+.nyk-scan-edit textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--nyk-line);
+  border-radius: 10px;
+  background: var(--nyk-bg);
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.nyk-scan-edit input:focus,
+.nyk-scan-edit textarea:focus {
+  border-color: var(--nyk-ink);
+  outline: none;
+}
+
+/* 넣기 단추는 목록을 내려도 아래에 붙어 있다 */
+.nyk-scan-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  margin: 0 -16px -28px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--nyk-bg) 14px);
+}
+
+.nyk-scan-foot button {
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--nyk-paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nyk-edge) 6%, transparent);
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.nyk-scan-foot button.primary {
+  background: var(--nyk-ink);
+  box-shadow: none;
+  color: var(--nyk-on-ink);
+}
+
+.nyk-scan-foot button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nyk-cat *,
   .nyk-dots i,
@@ -2215,7 +2517,9 @@
   .nyk-review-picker,
   .nyk-review-progress > span,
   .nyk-switch,
-  .nyk-switch span {
+  .nyk-switch span,
+  .nyk-scan-reading p,
+  .nyk-scan-edit {
     animation: none !important;
     transition: none !important;
   }

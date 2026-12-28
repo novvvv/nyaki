@@ -57,3 +57,63 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
   }
   return blob;
 }
+
+/**
+ * '사진으로 넣기'(실험)에 보낼 단어장 사진 — 긴 변 1600px JPEG(보통 300KB~1MB).
+ * 작은 글씨(후리가나)까지 읽히게 카드 사진보다 크게 둔다. 서버 한도는 3.5MB다.
+ * 폰 카메라 사진(HEIC 등)도 브라우저가 열 수 있으면 받는다.
+ */
+const SCAN_SIDE = 1600;
+const MAX_SCAN_SOURCE_BYTES = 25 * 1024 * 1024;
+const MAX_SCAN_BYTES = 3 * 1024 * 1024;
+
+export const SCAN_MESSAGES = {
+  type: "이 사진은 열 수 없다냥. 다른 사진을 골라 달라냥.",
+  size: "사진이 너무 크다냥. 다른 사진을 골라 달라냥.",
+} as const;
+
+export async function shrinkScanPhoto(file: File): Promise<Blob> {
+  if (file.type && !file.type.startsWith("image/")) {
+    throw new PhotoError(SCAN_MESSAGES.type);
+  }
+  if (file.size > MAX_SCAN_SOURCE_BYTES) {
+    throw new PhotoError(SCAN_MESSAGES.size);
+  }
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new PhotoError(SCAN_MESSAGES.type);
+  }
+  const scale = Math.min(1, SCAN_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new PhotoError(SCAN_MESSAGES.type);
+  // 투명한 PNG는 흰 종이처럼 — JPEG는 투명을 검게 칠한다.
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  let blob = await encode(canvas, "image/jpeg", 0.85);
+  if (blob && blob.size > MAX_SCAN_BYTES) {
+    blob = await encode(canvas, "image/jpeg", 0.7);
+  }
+  if (!blob || blob.size > MAX_SCAN_BYTES) {
+    throw new PhotoError(SCAN_MESSAGES.size);
+  }
+  return blob;
+}
+
+/** 파일 내용을 base64 글로(data: 머리 없이) — 서버 JSON에 담아 보낸다. */
+export async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let start = 0; start < bytes.length; start += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + chunk));
+  }
+  return btoa(binary);
+}

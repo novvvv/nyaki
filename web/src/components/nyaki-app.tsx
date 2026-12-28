@@ -895,6 +895,10 @@ export function NyakiApp() {
             onClose={closeSheet}
             onReview={reviewBook}
             onAddWord={addWordTo}
+            canScan={aiChat}
+            onTickets={(tickets) => {
+              if (uid) setLastTickets({ uid, value: tickets });
+            }}
           />
         ) : sheet?.kind === "stats" ? (
           <StatsSheet

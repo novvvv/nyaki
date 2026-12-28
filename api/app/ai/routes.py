@@ -13,10 +13,16 @@ POST /v1/ai/fill — 단어장에 추가 폼의 'AI로 채우기'. 단어(와 �
 설명 · 다듬은 예문 · 예문 뜻을 JSON 한 번으로 돌려준다. 채운 칸이 있을 때만 티켓 한 장.
 어느 칸을 실제로 바꿀지는 화면이 정한다(빈 칸만, 예문은 다듬은 것으로).
 채팅과 같은 문(gate)을 쓴다 — 한 사람이 한 번에 하나, 1분에 PER_MINUTE번까지.
+
+POST /v1/ai/scan — 휴대폰 단어장의 '사진으로 넣기'(실험). 단어장 페이지 사진(base64) 한 장을 받아
+책에 있는 단어 · 읽기 · 뜻 · 예문 · 예문 해석을 목록으로 돌려준다. 단어를 하나라도 읽었을 때만 티켓 한 장.
+저장은 하지 않는다 — 화면이 보여 주고 고른 것만 단어 API로 넣는다. 문(gate)은 채팅과 같다.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
 import threading
@@ -34,7 +40,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import get_current_user_id
 from ..core.database import SessionLocal, get_session
 from .model import ChatModel, ModelError, ReplyEnd, get_chat_model
-from .prompt import FILL_PROMPT, SYSTEM_PROMPT
+from .prompt import FILL_PROMPT, SCAN_PROMPT, SYSTEM_PROMPT
 from .tickets import Tickets, now_utc, peek, record
 
 logger = logging.getLogger(__name__)
@@ -62,6 +68,14 @@ EMPTY = "냐키가 할 말을 못 찾았다냥. 티켓은 그대로니 다시 �
 FILL_FAILED = "지금은 채우지 못했어요. 티켓은 그대로예요. 잠시 뒤에 다시 눌러 주세요."
 FILL_REFUSED = "이 단어는 채울 수 없어요. 티켓은 그대로예요."
 FILL_EMPTY = "이 단어는 채울 내용을 찾지 못했어요. 티켓은 그대로예요."
+SCAN_FAILED = "지금은 사진을 읽지 못했어요. 티켓은 그대로예요. 잠시 뒤에 다시 해 주세요."
+SCAN_REFUSED = "이 사진은 읽을 수 없어요. 티켓은 그대로예요."
+SCAN_EMPTY = "사진에서 단어를 찾지 못했어요. 티켓은 그대로예요. 단어가 또렷하게 나오게 다시 찍어 주세요."
+SCAN_TOO_LONG = "단어가 너무 많아 다 읽지 못했어요. 티켓은 그대로예요. 페이지를 반씩 나눠 찍어 주세요."
+SCAN_BAD_IMAGE = "이 사진은 열 수 없어요. JPEG · PNG · WebP 사진을 골라 주세요."
+# 사진 한 장 상한 — 모델이 받는 한도(5MB)보다 작게. 화면이 긴 쪽 1600px JPEG로 줄여 보낸다(보통 1MB 아래).
+MAX_SCAN_BYTES = 3_500_000
+MAX_SCAN_BASE64 = (MAX_SCAN_BYTES + 2) // 3 * 4
 
 
 class ChatMessage(BaseModel):
@@ -308,3 +322,84 @@ def post_fill(
     if not counted or fields is None:
         raise HTTPException(status_code=502, detail=FILL_EMPTY)
     return FillResponse(**fields, tickets=tickets_response(tickets))
+
+
+class ScanRequest(BaseModel):
+    # 사진 파일 내용(base64). 앞에 data: 머리는 붙이지 않는다.
+    image: str = Field(min_length=16, max_length=MAX_SCAN_BASE64)
+    media_type: Literal["image/jpeg", "image/png", "image/webp"] = "image/jpeg"
+
+
+class ScanWord(BaseModel):
+    word: str
+    reading: str
+    meaning: str
+    example: str
+    example_meaning: str
+    # 예문 속에서 단어가 쓰인 부분(예문 글자 그대로, 없으면 빈 문자열)
+    example_term: str
+
+
+class ScanResponse(BaseModel):
+    words: list[ScanWord]
+    tickets: TicketsResponse
+
+
+def _looks_like(data: bytes, media_type: str) -> bool:
+    """파일 머리가 말한 형식과 맞는지 — 엉뚱한 파일을 모델에 보내지 않는다."""
+    if media_type == "image/jpeg":
+        return data.startswith(b"\xff\xd8\xff")
+    if media_type == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+
+
+@router.post("/scan", response_model=ScanResponse)
+def post_scan(
+    payload: ScanRequest,
+    session: Session = Depends(get_session),
+    user_id: str = Depends(get_current_user_id),
+) -> ScanResponse:
+    model = get_chat_model()
+    if model is None:
+        raise HTTPException(status_code=503, detail=AI_OFF)
+    try:
+        data = base64.b64decode(payload.image, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail=SCAN_BAD_IMAGE) from None
+    if len(data) > MAX_SCAN_BYTES or not _looks_like(data, payload.media_type):
+        raise HTTPException(status_code=422, detail=SCAN_BAD_IMAGE)
+    tickets = peek(session, user_id, now_utc())
+    if tickets.left <= 0:
+        raise HTTPException(status_code=429, detail=no_tickets(tickets))
+    blocked = gate.enter(user_id, time.monotonic())
+    if blocked is not None:
+        raise HTTPException(status_code=429, detail=blocked)
+    try:
+        reply = model.scan(SCAN_PROMPT, payload.image, payload.media_type)
+    except ModelError:
+        raise HTTPException(status_code=502, detail=SCAN_FAILED) from None
+    finally:
+        gate.leave(user_id)
+
+    words = reply.words or []
+    tickets = record(
+        session,
+        user_id,
+        now_utc(),
+        counted=bool(words),
+        input_tokens=reply.input_tokens,
+        output_tokens=reply.output_tokens,
+    )
+    if reply.stop_reason == "refusal":
+        raise HTTPException(status_code=400, detail=SCAN_REFUSED)
+    if reply.stop_reason == "max_tokens":
+        raise HTTPException(status_code=502, detail=SCAN_TOO_LONG)
+    if reply.words is None:
+        raise HTTPException(status_code=502, detail=SCAN_FAILED)
+    if not words:
+        raise HTTPException(status_code=422, detail=SCAN_EMPTY)
+    return ScanResponse(
+        words=[ScanWord(**word) for word in words],
+        tickets=tickets_response(tickets),
+    )

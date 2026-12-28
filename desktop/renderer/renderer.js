@@ -143,7 +143,9 @@ const LINES = {
     wordsFailed: "단어를 불러오지 못했어요. 잠시 뒤 다시 해 주세요.",
     pickerDone: "다 골랐어요",
     reviewDoneTitle: "다 봤어요!",
-    reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 드려요. 웹 테스트와 같은 단어예요.",
+    reviewRemindHelp: "복습할 단어가 있으면 정한 때에 알려 드려요. 웹 테스트와 같은 단어예요.",
+    reviewTimesHelp: "매일 그 시각에 복습할 단어가 있으면 알려 드려요. 4개까지 넣을 수 있어요.",
+    reviewModeEveryHelp: "정한 간격마다 복습할 단어가 있으면 알려 드려요.",
     reviewEveryHelp: "분 단위로 적어요(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보여요. 처음에 맥이 알림 허용을 물어요.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 알리지 않아요.",
@@ -263,7 +265,9 @@ const LINES = {
     wordsFailed: "단어를 못 가져왔다냥. 조금 뒤 다시 해 달라냥.",
     pickerDone: "다 골랐다냥",
     reviewDoneTitle: "다 봤다냥!",
-    reviewRemindHelp: "복습할 단어가 있으면 정한 간격마다 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
+    reviewRemindHelp: "복습할 단어가 있으면 정한 때에 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
+    reviewTimesHelp: "매일 그 시각에 복습할 단어가 있으면 알려 주겠다냥. 4개까지 넣을 수 있다냥.",
+    reviewModeEveryHelp: "정한 간격마다 복습할 단어가 있으면 알려 주겠다냥.",
     reviewEveryHelp: "분 단위로 적어 달라냥(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보인다냥. 처음에 맥이 알림 허용을 묻는다냥.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
@@ -531,6 +535,8 @@ let prefs = {
   ticketBurst: true,
   openAtLogin: true,
   reviewRemind: true,
+  reviewMode: "times",
+  reviewTimes: ["18:00"],
   reviewEvery: 180,
   reviewAlert: "bubble",
   reviewQuiet: true,
@@ -1874,6 +1880,89 @@ function settingsNumber(label, help, key, { min, max, unit }) {
   return wrap;
 }
 
+/** 정한 시각 — 4개까지, 처음엔 오후 6시 하나(main.js · 휴대폰 냐키와 같다). */
+const MAX_REVIEW_TIMES = 4;
+// [+ 시각 추가]로 더할 시각 — 아직 없는 것 중 아침 9시 · 낮 12시 · 밤 9시 · 아침 7시 순으로(휴대폰과 같다).
+const NEW_TIME_PICKS = ["09:00", "12:00", "21:00", "07:00", "15:00", "22:00"];
+
+/** "18:00" → "오후 6:00" */
+function timeLabel(value) {
+  const [hour, minute] = value.split(":");
+  const h = Number(hour);
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${minute}`;
+}
+
+async function saveReviewTimes(times) {
+  const next = [...new Set(times)].sort();
+  prefs = { ...prefs, reviewTimes: next };
+  renderSettings();
+  const saved = await window.nyaki.setPref("reviewTimes", next).catch(() => null);
+  if (saved) prefs = { ...prefs, ...saved };
+}
+
+/**
+ * 정한 시각 칸 — 시각마다 칸(맥의 시각 고르기) · ×(하나뿐이면 없다), 끝에 [+ 시각 추가].
+ * 칸은 벗어날 때 저장한다(적는 중에 다시 그리면 적던 칸을 잃는다). 비우면 원래대로.
+ */
+function settingsTimes() {
+  const row = document.createElement("div");
+  row.className = "settings-times";
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "알림 시각");
+  const times = prefs.reviewTimes;
+  const inputs = [];
+  const commit = () => {
+    const values = inputs.map((input) => input.value);
+    if (values.some((value) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))) {
+      renderSettings();
+      return;
+    }
+    const next = [...new Set(values)].sort();
+    if (next.join() === times.join()) return;
+    void saveReviewTimes(next);
+  };
+  times.forEach((value, index) => {
+    const chip = document.createElement("span");
+    chip.className = "settings-time";
+    const input = document.createElement("input");
+    input.type = "time";
+    input.value = value;
+    input.setAttribute("aria-label", `알림 시각 ${index + 1}`);
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") input.blur();
+    });
+    inputs.push(input);
+    chip.append(input);
+    if (times.length > 1) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `${timeLabel(value)} 빼기`);
+      // 칸을 벗어나며 저장하는 것과 겹치지 않게 — 누르는 순간 칸에서 나가지 않는다.
+      remove.addEventListener("mousedown", (event) => event.preventDefault());
+      remove.addEventListener("click", () => void saveReviewTimes(times.filter((_, at) => at !== index)));
+      chip.append(remove);
+    }
+    row.append(chip);
+  });
+  if (times.length < MAX_REVIEW_TIMES) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "settings-time-add";
+    add.textContent = "+ 시각 추가";
+    add.addEventListener("click", () => {
+      const pick = NEW_TIME_PICKS.find((value) => !times.includes(value)) ?? "08:00";
+      void saveReviewTimes([...times, pick]);
+    });
+    row.append(add);
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "settings-item";
+  wrap.append(row);
+  return wrap;
+}
+
 const EMPHASIS_STYLES = [
   ["emphasisBold", "bold", "굵게"],
   ["emphasisUnderline", "underline", "밑줄"],
@@ -1979,18 +2068,30 @@ function renderSettings() {
     ),
   );
 
-  // 복습 알림 — 켜고 끄기, 켜면 간격(분) · 알리는 곳 · 밤에는 쉬기
+  // 복습 알림 — 켜고 끄기, 켜면 알리는 때(정한 시각 · 간격마다) · 알리는 곳. 정한 시각이면 시각 칸,
+  // 간격마다면 간격(분) · 밤에는 쉬기(휴대폰 냐키와 같다).
   const remindParts = [settingsToggle("복습 알림", say.reviewRemindHelp, "reviewRemind")];
   if (prefs.reviewRemind) {
+    const everyMode = prefs.reviewMode === "every";
     remindParts.push(
-      settingsNumber("알림 간격", say.reviewEveryHelp, "reviewEvery", { min: 5, max: 1440, unit: "분" }),
+      settingsChoice("알리는 때", everyMode ? say.reviewModeEveryHelp : say.reviewTimesHelp, "reviewMode", [
+        ["times", "정한 시각"],
+        ["every", "간격마다"],
+      ]),
+    );
+    if (everyMode) {
+      remindParts.push(settingsNumber("알림 간격", say.reviewEveryHelp, "reviewEvery", { min: 5, max: 1440, unit: "분" }));
+    } else {
+      remindParts.push(settingsTimes());
+    }
+    remindParts.push(
       settingsChoice("알리는 곳", say.reviewAlertHelp, "reviewAlert", [
         ["bubble", "말풍선"],
         ["notify", "맥 알림"],
         ["both", "둘 다"],
       ]),
-      settingsToggle("밤에는 쉬기", say.reviewQuietHelp, "reviewQuiet"),
     );
+    if (everyMode) remindParts.push(settingsToggle("밤에는 쉬기", say.reviewQuietHelp, "reviewQuiet"));
   }
   body.append(settingsGroup("복습 알림", ...remindParts));
 

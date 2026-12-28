@@ -207,9 +207,11 @@ function settingsFile() {
  * 큰 티켓이 찢어지는 움직임(끄면 남은 장수 숫자만 굴러 준다).
  * openAtLogin: 맥에 로그인하면 냐키도 켠다(맥 로그인 항목). 설치한 앱에서만 — 커서로 켠 개발
  * 버전(Electron)을 로그인 항목에 넣으면 안 되니 설정 화면에도 보이지 않는다.
- * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewEvery: 알림 간격(분, 5~1440).
- * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 밤 11시~아침 8시에는
- * 알리지 않는다. reviewSize: 복습 화면에서 한 번에 볼 카드 수(1~100장, 직접 적는다). reviewShuffle: 랜덤 섞기 — 오늘 복습할
+ * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewMode: 알리는 때 — times(매일 정한 시각에,
+ * 처음 값) · every(간격마다). reviewTimes: 정한 시각("HH:MM" 1~4개, 처음엔 오후 6시 하나 — 휴대폰 냐키와
+ * 같다). reviewEvery: 알림 간격(분, 5~1440).
+ * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 간격마다일 때 밤 11시~
+ * 아침 8시에는 알리지 않는다(정한 시각은 고른 시각이라 보지 않는다). reviewSize: 복습 화면에서 한 번에 볼 카드 수(1~100장, 직접 적는다). reviewShuffle: 랜덤 섞기 — 오늘 복습할
  * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로). reviewBooks: 복습할 단어장(id 목록, null이면 전체)
  * — 복습 머리말의 단어장 고르기로 바꾼다. 복습 알림 숫자도 이 단어장 것만 센다.
  * chatWide: 크게 보기 — 채팅 머리말의 단추로 켜고 끈다. 창이 왼쪽으로 넓어지고 캐릭터 자리는 그대로.
@@ -226,6 +228,8 @@ const prefs = {
   ticketBurst: true,
   openAtLogin: true,
   reviewRemind: true,
+  reviewMode: "times",
+  reviewTimes: ["18:00"],
   reviewEvery: 180,
   reviewAlert: "bubble",
   reviewQuiet: true,
@@ -240,6 +244,7 @@ const PREF_CHOICES = {
   skin: ["minimal", "nyaki"],
   theme: ["system", "light", "dark"],
   reviewAlert: ["bubble", "notify", "both"],
+  reviewMode: ["times", "every"],
 };
 /** 적는 숫자 설정 — [가장 작은 값, 가장 큰 값](정수) */
 const PREF_NUMBERS = { reviewEvery: [5, 1440], reviewSize: [1, 100] };
@@ -254,9 +259,24 @@ function validBooks(value) {
   );
 }
 
+/** 정한 시각 — "HH:MM" 1~4개, 겹침 없이 이른 순(set-pref가 맞춰서 남긴다). */
+const MAX_REVIEW_TIMES = 4;
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+function validTimes(value) {
+  return (
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= MAX_REVIEW_TIMES &&
+    value.every((time) => typeof time === "string" && TIME_PATTERN.test(time)) &&
+    new Set(value).size === value.length
+  );
+}
+
 function validPref(key, value) {
   if (!Object.hasOwn(prefs, key)) return false;
   if (key === "reviewBooks") return validBooks(value);
+  if (key === "reviewTimes") return validTimes(value);
   const choices = PREF_CHOICES[key];
   if (choices) return choices.includes(value);
   const range = PREF_NUMBERS[key];
@@ -1273,7 +1293,7 @@ ipcMain.handle("nyaki:prefs", () => ({ ...prefs, packaged: app.isPackaged }));
 ipcMain.handle("nyaki:set-pref", (_event, key, value) => {
   if (validPref(key, value)) {
     const oldWidth = winWidth();
-    prefs[key] = value;
+    prefs[key] = key === "reviewTimes" ? [...value].sort() : value;
     saveSettings();
     if (key === "openAtLogin") applyLoginItem();
     if (key === "chatWide" && winWidth() !== oldWidth) placeForWidth(oldWidth);

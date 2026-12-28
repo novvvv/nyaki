@@ -4432,6 +4432,75 @@ body.chat-wide .review-photo {
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 
+/* 복습 알림 — 정한 시각 칸(시각 · ×)과 [+ 시각 추가] */
+.settings-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 3px 1px 1px;
+  border-radius: 999px;
+  background: var(--chat-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 10%, transparent);
+}
+
+.settings-time:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.settings-time input {
+  padding: 3px 4px 3px 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-time input:focus {
+  outline: none;
+}
+
+.settings-time button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.settings-time button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.settings-time-add {
+  padding: 4px 11px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.settings-time-add:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .review-card.flip-out,
   .review-card.flip-in,

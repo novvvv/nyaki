@@ -4,9 +4,11 @@
 - VAPID 키가 없는 서버는 알림을 켤 수 없다(key는 enabled false, 켜기는 503)
 - 브라우저 푸시 서비스 주소만 받는다(아무 주소로나 서버가 요청을 보내지 않게)
 - 같은 기기는 한 줄 — 다른 계정이 켜면 그 계정으로 넘어간다. 남의 기기는 못 보고 못 끈다
-- 간격이 바뀔 때만 다음 차례를 다시 센다
+- 처음엔 정한 시각(오후 6시) — 그 기기 시각으로 매일 그 시각들에. 시각은 HH:MM 1~4개
+- 알리는 때(방식 · 시각 · 간격)가 바뀔 때만 다음 차례를 다시 센다
 - 차례가 된 기기에 복습할 카드가 있을 때만 보낸다. 같은 차례를 두 번 보내지 않는다
-- 밤에는 쉬기: 그 기기 시각 밤 11시~아침 8시에는 안 보내고 아침 8시로 미룬다
+- 밤에는 쉬기(간격마다): 그 기기 시각 밤 11시~아침 8시에는 안 보내고 아침 8시로 미룬다.
+  정한 시각은 고른 시각이라 밤에도 보낸다
 - 없는 주소(404 · 410)는 지우고, 다른 실패는 FAILURE_LIMIT번 이어지면 지운다
 - 회원 탈퇴하면 같이 지워진다
 - 만든 키로 실제 암호화 · 서명까지 된다
@@ -38,6 +40,7 @@ from app.push.reminders import (
     PushGone,
     endpoint_id,
     in_quiet,
+    next_time_at,
     push_host_allowed,
     quiet_end,
     run_tick,
@@ -84,7 +87,17 @@ def _body(endpoint: str = ENDPOINT, **extra) -> dict:
     return {"endpoint": endpoint, "keys": _browser_keys(), **extra}
 
 
-def _row(user: str, *, next_at: datetime, every: int = 60, quiet: bool = True, failures: int = 0, endpoint: str | None = None) -> str:
+def _row(
+    user: str,
+    *,
+    next_at: datetime,
+    every: int = 60,
+    quiet: bool = True,
+    failures: int = 0,
+    endpoint: str | None = None,
+    mode: str = "every",
+    times: str = "18:00",
+) -> str:
     endpoint = endpoint or f"https://fcm.googleapis.com/fcm/send/{uuid.uuid4().hex}"
     keys = _browser_keys()
     with SessionLocal() as session:
@@ -95,6 +108,8 @@ def _row(user: str, *, next_at: datetime, every: int = 60, quiet: bool = True, f
                 endpoint=endpoint,
                 p256dh=keys["p256dh"],
                 auth=keys["auth"],
+                mode=mode,
+                times=times,
                 every_minutes=every,
                 quiet=quiet,
                 tz_offset=KST,
@@ -176,14 +191,22 @@ def test_interval_limits() -> None:
 
 def test_subscribe_read_and_turn_off() -> None:
     client, user = _client()
-    res = client.put("/v1/push/subscription", json=_body(every_minutes=30, quiet=False))
+    res = client.put("/v1/push/subscription", json=_body(mode="every", every_minutes=30, quiet=False))
     assert res.status_code == 200, res.text
     data = res.json()
-    assert data["enabled"] is True and data["every_minutes"] == 30 and data["quiet"] is False
+    assert data["enabled"] is True and data["mode"] == "every"
+    assert data["every_minutes"] == 30 and data["quiet"] is False
 
     assert client.get("/v1/push/subscription", params={"endpoint": ENDPOINT}).json()["enabled"] is True
     other = client.get("/v1/push/subscription", params={"endpoint": ENDPOINT + "x"}).json()
-    assert other == {"enabled": False, "every_minutes": 180, "quiet": True, "next_at": None}
+    assert other == {
+        "enabled": False,
+        "mode": "times",
+        "times": ["18:00"],
+        "every_minutes": 180,
+        "quiet": True,
+        "next_at": None,
+    }
 
     # 남은 내 기기를 못 본다 · 못 끈다
     stranger, _ = _client()
@@ -212,17 +235,70 @@ def test_same_device_moves_to_new_account() -> None:
 def test_next_turn_resets_only_when_interval_changes() -> None:
     client, _ = _client()
     before = datetime.now(timezone.utc)
-    client.put("/v1/push/subscription", json=_body(every_minutes=60))
+    client.put("/v1/push/subscription", json=_body(mode="every", every_minutes=60))
     first = _utc(_get(endpoint_id(ENDPOINT)).next_at)
     assert timedelta(minutes=59) < first - before < timedelta(minutes=61)
 
-    client.put("/v1/push/subscription", json=_body(every_minutes=60, quiet=False))
+    client.put("/v1/push/subscription", json=_body(mode="every", every_minutes=60, quiet=False))
     assert _utc(_get(endpoint_id(ENDPOINT)).next_at) == first
 
-    client.put("/v1/push/subscription", json=_body(every_minutes=30))
+    client.put("/v1/push/subscription", json=_body(mode="every", every_minutes=30))
     second = _utc(_get(endpoint_id(ENDPOINT)).next_at)
     assert second < first
     assert timedelta(minutes=29) < second - before < timedelta(minutes=31)
+
+
+def test_starts_at_six_pm_and_keeps_chosen_times() -> None:
+    client, _ = _client()
+    res = client.put("/v1/push/subscription", json=_body())
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["mode"] == "times" and data["times"] == ["18:00"]
+    # 다음 차례는 그 기기(KST) 시각으로 오후 6시 — 09:00 UTC
+    first = _utc(_get(endpoint_id(ENDPOINT)).next_at)
+    assert (first.hour, first.minute) == (9, 0)
+    assert timedelta(0) < first - datetime.now(timezone.utc) <= timedelta(days=1)
+
+    # 시각은 겹침 없이 이른 순으로 남는다
+    res = client.put("/v1/push/subscription", json=_body(times=["21:00", "08:30", "21:00"]))
+    assert res.json()["times"] == ["08:30", "21:00"]
+    assert _get(endpoint_id(ENDPOINT)).times == "08:30,21:00"
+
+    # 같은 시각이면 다음 차례를 그대로 둔다
+    moved = _utc(_get(endpoint_id(ENDPOINT)).next_at)
+    client.put("/v1/push/subscription", json=_body(times=["08:30", "21:00"], quiet=False))
+    assert _utc(_get(endpoint_id(ENDPOINT)).next_at) == moved
+
+
+@pytest.mark.parametrize(
+    "times",
+    [[], ["24:00"], ["9:00"], ["08:60"], ["noon"], ["01:00", "02:00", "03:00", "04:00", "05:00"]],
+)
+def test_time_limits(times: list[str]) -> None:
+    client, _ = _client()
+    assert client.put("/v1/push/subscription", json=_body(times=times)).status_code == 422
+
+
+def test_next_time_at_picks_next_listed_time() -> None:
+    def kst(day: int, hour: int, minute: int = 0) -> datetime:
+        return datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc) - timedelta(minutes=KST)
+
+    times = ["08:30", "18:00"]
+    assert next_time_at(kst(28, 7), times, KST) == kst(28, 8, 30)
+    assert next_time_at(kst(28, 12), times, KST) == kst(28, 18)
+    # 그 시각 바로 그때면 다음 시각으로
+    assert next_time_at(kst(28, 18), times, KST) == kst(29, 8, 30)
+    assert next_time_at(kst(28, 23), ["18:00"], KST) == kst(29, 18)
+
+
+def test_times_mode_sends_at_night_and_moves_to_next_time() -> None:
+    # 2026-12-29 00:30 KST, 고른 시각은 00:30 · 18:00 — 밤에는 쉬기를 켜 둬도 고른 시각이면 보낸다
+    midnight = datetime(2026, 12, 28, 15, 30, tzinfo=timezone.utc)
+    row_id = _row("times-user", next_at=midnight, quiet=True, mode="times", times="00:30,18:00")
+    sent = Sent()
+    assert run_tick(midnight, send=sent, count_due=lambda _s, _u: 2) == 1
+    # 다음은 그날 오후 6시 KST = 09:00 UTC
+    assert _utc(_get(row_id).next_at) == datetime(2026, 12, 29, 9, 0, tzinfo=timezone.utc)
 
 
 def test_account_deletion_removes_devices() -> None:

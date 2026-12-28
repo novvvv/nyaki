@@ -1097,6 +1097,65 @@
   text-align: right;
 }
 
+/* 복습 알림 — 정한 시각 칸(시각 · ×)과 [+ 시각 추가]. 칸은 휴대폰의 시각 고르기로 바꾼다. */
+.nyk-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nyk-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--nyk-line);
+  border-radius: 999px;
+  background: var(--nyk-bg);
+}
+
+/* 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+.nyk-time input {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.nyk-time button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--nyk-soft);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nyk-time-add {
+  padding: 7px 14px;
+  border: 1px dashed var(--nyk-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--nyk-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.nyk-time button:disabled,
+.nyk-time-add:disabled {
+  opacity: 0.5;
+}
+
 .nyk-setting-button {
   align-self: flex-start;
   padding: 7px 14px;

@@ -9,6 +9,7 @@ import {
   getPushKey,
   getPushSubscription,
   savePushSubscription,
+  type PushMode,
 } from "@/lib/api-client";
 import {
   clampReviewSize,
@@ -18,13 +19,18 @@ import {
   useReviewPrefs,
 } from "@/lib/phone-review";
 import {
+  cleanTimes,
   currentSubscription,
+  DEFAULT_TIMES,
   everyLabel,
+  MAX_TIMES,
+  newTime,
   PushDenied,
   pushBlocked,
   pushSupport,
   subscribePush,
   subscriptionParts,
+  timeLabel,
 } from "@/lib/push";
 import { setSiteSkin, SITE_SKINS, useSiteSkin } from "@/lib/site-skin";
 import { loadTheme, saveTheme, type Theme } from "@/lib/theme";
@@ -227,7 +233,9 @@ const MIN_EVERY = 5;
 const MAX_EVERY = 1440;
 
 const REMIND = {
-  help: "복습할 단어가 있으면 정한 간격마다 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
+  help: "복습할 단어가 있으면 정한 때에 알려 주겠다냥. 웹 테스트와 같은 단어다냥.",
+  timesHelp:
+    "매일 그 시각에 복습할 단어가 있으면 알려 주겠다냥. 4개까지 넣을 수 있다냥.",
   everyHelp: "분 단위로 적어 달라냥(5분~1440분).",
   quietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
   install:
@@ -259,19 +267,45 @@ async function forgetDevice(getToken: () => Promise<string | null>) {
   await subscription.unsubscribe();
 }
 
+/** 알리는 때 — 맥 냐키 설정과 같은 두 방식 */
+const REMIND_MODES: readonly { value: PushMode; label: string }[] = [
+  { value: "times", label: "정한 시각" },
+  { value: "every", label: "간격마다" },
+];
+
+interface ReminderPlan {
+  mode: PushMode;
+  times: string[];
+  every: number;
+  quiet: boolean;
+}
+
 /**
- * 복습 알림(웹 푸시) — 맥 냐키 설정의 '복습 알림'과 같은 세 칸(켜기 · 간격 · 밤에는 쉬기).
- * 알림은 서버가 보낸다(api/app/push) — 냐키를 닫아 둬도 온다. 이 기기에만 해당한다.
+ * 복습 알림(웹 푸시) — 맥 냐키 설정의 '복습 알림'과 같다: 켜기, 알리는 때(정한 시각 — 처음엔 오후 6시,
+ * 4개까지 더한다 · 간격마다 — 분, 밤에는 쉬기).
+ * 알림은 서버가 보낸다(api/app/push) — 냐키를 닫아 둬도 온다. 이 기기에만 해당하고, 시각은 이 기기 시간대다.
  */
 function ReviewReminder() {
   const { getToken } = useAuth();
   const [view, setView] = useState<ReminderView>(firstView);
   const [enabled, setEnabled] = useState(false);
-  const [every, setEvery] = useState(DEFAULT_EVERY);
+  const [plan, setPlan] = useState<ReminderPlan>({
+    mode: "times",
+    times: [...DEFAULT_TIMES],
+    every: DEFAULT_EVERY,
+    quiet: true,
+  });
   const [draft, setDraft] = useState(String(DEFAULT_EVERY));
-  const [quiet, setQuiet] = useState(true);
+  // 시각 칸에 적는 중인 값 — 칸을 벗어나면 맞춰 저장한다(휠을 돌릴 때마다 보내지 않게).
+  const [timeDrafts, setTimeDrafts] = useState<string[]>([...DEFAULT_TIMES]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+
+  function show(next: ReminderPlan) {
+    setPlan(next);
+    setDraft(String(next.every));
+    setTimeDrafts(next.times);
+  }
 
   useEffect(() => {
     if (pushSupport() !== "ok") return;
@@ -292,9 +326,12 @@ function ReviewReminder() {
         if (!alive) return;
         if (settings?.enabled) {
           setEnabled(true);
-          setEvery(settings.everyMinutes);
-          setDraft(String(settings.everyMinutes));
-          setQuiet(settings.quiet);
+          show({
+            mode: settings.mode,
+            times: settings.times,
+            every: settings.everyMinutes,
+            quiet: settings.quiet,
+          });
         }
         setView({ state: "ready", publicKey: key.publicKey });
       } catch {
@@ -307,20 +344,25 @@ function ReviewReminder() {
   }, [getToken]);
 
   async function save(
-    next: { every: number; quiet: boolean },
+    next: ReminderPlan,
     subscription: PushSubscription | null,
   ) {
     const token = await getToken();
     if (!subscription || !token) throw new Error("알림을 다시 켜 주세요.");
     const saved = await savePushSubscription(token, {
       ...subscriptionParts(subscription),
+      mode: next.mode,
+      times: next.times,
       everyMinutes: next.every,
       quiet: next.quiet,
     });
     setEnabled(saved.enabled);
-    setEvery(saved.everyMinutes);
-    setDraft(String(saved.everyMinutes));
-    setQuiet(saved.quiet);
+    show({
+      mode: saved.mode,
+      times: saved.times,
+      every: saved.everyMinutes,
+      quiet: saved.quiet,
+    });
   }
 
   async function turnOn(publicKey: string) {
@@ -329,7 +371,7 @@ function ReviewReminder() {
     try {
       // 허락 창은 누른 그 순간에 — 이것부터 부른다
       const subscription = await subscribePush(publicKey);
-      await save({ every, quiet }, subscription);
+      await save(plan, subscription);
     } catch (error) {
       setNote(error instanceof PushDenied ? REMIND.denied : REMIND.failed);
     } finally {
@@ -350,10 +392,10 @@ function ReviewReminder() {
     }
   }
 
-  async function change(next: { every: number; quiet: boolean }) {
+  async function change(patch: Partial<ReminderPlan>) {
+    const next = { ...plan, ...patch };
     setNote(null);
-    setEvery(next.every);
-    setQuiet(next.quiet);
+    show(next);
     if (!enabled) return;
     setBusy(true);
     try {
@@ -373,12 +415,26 @@ function ReviewReminder() {
       value < MIN_EVERY ||
       value > MAX_EVERY
     ) {
-      setDraft(String(every));
+      setDraft(String(plan.every));
       setNote(REMIND.range);
       return;
     }
     setDraft(String(value));
-    if (value !== every) void change({ every: value, quiet });
+    if (value !== plan.every) void change({ every: value });
+  }
+
+  /** 시각 칸을 벗어나면 — 비웠으면 원래대로, 바뀌었으면 이른 순으로 맞춰 저장한다. */
+  function commitTimes() {
+    if (timeDrafts.some((value) => !value)) {
+      setTimeDrafts(plan.times);
+      return;
+    }
+    const next = cleanTimes(timeDrafts);
+    if (next.join() === plan.times.join()) {
+      setTimeDrafts(plan.times);
+      return;
+    }
+    void change({ times: next });
   }
 
   if (view.state !== "ready") {
@@ -404,40 +460,110 @@ function ReviewReminder() {
       {enabled ? (
         <>
           <div className="nyk-setting">
-            <label className="nyk-setting-label" htmlFor="nyk-remind-every">
-              알림 간격
-            </label>
-            <span className="nyk-number">
-              <input
-                id="nyk-remind-every"
-                type="number"
-                inputMode="numeric"
-                min={MIN_EVERY}
-                max={MAX_EVERY}
-                value={draft}
-                disabled={busy}
-                onChange={(event) => setDraft(event.target.value)}
-                onBlur={commitDraft}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.currentTarget.blur();
-                }}
-              />
-              분
-            </span>
-          </div>
-          <p className="nyk-setting-help">
-            {REMIND.everyHelp} 지금은 {everyLabel(every)}마다다냥.
-          </p>
-          <div className="nyk-setting">
-            <span className="nyk-setting-label">밤에는 쉬기</span>
-            <Switch
-              label="밤에는 쉬기"
-              checked={quiet}
-              disabled={busy}
-              onChange={(on) => void change({ every, quiet: on })}
+            <span className="nyk-setting-label">알리는 때</span>
+            <Choice
+              label="알리는 때"
+              options={REMIND_MODES}
+              value={plan.mode}
+              onChange={(mode) => {
+                if (!busy && mode !== plan.mode) void change({ mode });
+              }}
             />
           </div>
-          <p className="nyk-setting-help">{REMIND.quietHelp}</p>
+          {plan.mode === "times" ? (
+            <>
+              <div className="nyk-times" role="group" aria-label="알림 시각">
+                {timeDrafts.map((value, index) => (
+                  <span className="nyk-time" key={index}>
+                    <input
+                      type="time"
+                      value={value}
+                      disabled={busy}
+                      aria-label={`알림 시각 ${index + 1}`}
+                      onChange={(event) =>
+                        setTimeDrafts((prev) =>
+                          prev.map((old, at) =>
+                            at === index ? event.target.value : old,
+                          ),
+                        )
+                      }
+                      onBlur={commitTimes}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.currentTarget.blur();
+                      }}
+                    />
+                    {plan.times.length > 1 ? (
+                      <button
+                        type="button"
+                        aria-label={`${timeLabel(plan.times[index] ?? value)} 빼기`}
+                        disabled={busy}
+                        onClick={() =>
+                          void change({
+                            times: plan.times.filter((_, at) => at !== index),
+                          })
+                        }
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
+                {plan.times.length < MAX_TIMES ? (
+                  <button
+                    type="button"
+                    className="nyk-time-add"
+                    disabled={busy}
+                    onClick={() =>
+                      void change({
+                        times: cleanTimes([...plan.times, newTime(plan.times)]),
+                      })
+                    }
+                  >
+                    + 시각 추가
+                  </button>
+                ) : null}
+              </div>
+              <p className="nyk-setting-help">{REMIND.timesHelp}</p>
+            </>
+          ) : (
+            <>
+              <div className="nyk-setting">
+                <label className="nyk-setting-label" htmlFor="nyk-remind-every">
+                  알림 간격
+                </label>
+                <span className="nyk-number">
+                  <input
+                    id="nyk-remind-every"
+                    type="number"
+                    inputMode="numeric"
+                    min={MIN_EVERY}
+                    max={MAX_EVERY}
+                    value={draft}
+                    disabled={busy}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onBlur={commitDraft}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                  />
+                  분
+                </span>
+              </div>
+              <p className="nyk-setting-help">
+                {REMIND.everyHelp} 지금은 {everyLabel(plan.every)}마다다냥.
+              </p>
+              <div className="nyk-setting">
+                <span className="nyk-setting-label">밤에는 쉬기</span>
+                <Switch
+                  label="밤에는 쉬기"
+                  checked={plan.quiet}
+                  disabled={busy}
+                  onChange={(on) => void change({ quiet: on })}
+                />
+              </div>
+              <p className="nyk-setting-help">{REMIND.quietHelp}</p>
+            </>
+          )}
         </>
       ) : null}
       {note ? <p className="nyk-setting-help warn">{note}</p> : null}

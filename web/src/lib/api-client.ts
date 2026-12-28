@@ -1527,8 +1527,14 @@ export async function addChatAdded(
 
 // ---------- 휴대폰 복습 알림(웹 푸시) — /v1/push ----------
 
+/** 알리는 때 — 정한 시각(매일 그 시각들, 처음엔 오후 6시) 또는 간격마다 */
+export type PushMode = "times" | "every";
+
 export interface PushSettings {
   enabled: boolean;
+  mode: PushMode;
+  /** 그 기기 시각으로 "HH:MM", 이른 순 */
+  times: string[];
   everyMinutes: number;
   quiet: boolean;
   nextAt: string | null;
@@ -1536,6 +1542,9 @@ export interface PushSettings {
 
 interface ApiPushSettings {
   enabled: boolean;
+  // 정한 시각이 생기기 전 서버는 mode · times를 안 보낸다 — 그때는 간격이었다
+  mode?: PushMode;
+  times?: string[];
   every_minutes: number;
   quiet: boolean;
   next_at: string | null;
@@ -1544,6 +1553,8 @@ interface ApiPushSettings {
 function toPushSettings(value: ApiPushSettings): PushSettings {
   return {
     enabled: value.enabled,
+    mode: value.mode ?? "every",
+    times: value.times?.length ? value.times : ["18:00"],
     everyMinutes: value.every_minutes,
     quiet: value.quiet,
     nextAt: value.next_at,
@@ -1576,11 +1587,13 @@ export async function getPushSubscription(
 export interface PushSubscriptionInput {
   endpoint: string;
   keys: { p256dh: string; auth: string };
+  mode: PushMode;
+  times: string[];
   everyMinutes: number;
   quiet: boolean;
 }
 
-/** 켜기 · 간격 바꾸기. 같은 기기면 같은 줄을 고친다. */
+/** 켜기 · 알리는 때 바꾸기. 같은 기기면 같은 줄을 고친다. 시각은 이 기기 시간대로 센다. */
 export async function savePushSubscription(
   token: string,
   input: PushSubscriptionInput,
@@ -1590,6 +1603,8 @@ export async function savePushSubscription(
     body: JSON.stringify({
       endpoint: input.endpoint,
       keys: input.keys,
+      mode: input.mode,
+      times: input.times,
       every_minutes: input.everyMinutes,
       quiet: input.quiet,
       tz_offset: -new Date().getTimezoneOffset(),

@@ -1,8 +1,10 @@
 """복습 알림을 보내는 차례 — 서버가 1분마다 next_at이 지난 기기를 찾아 보낸다.
 
+- 정한 시각(mode times — 그 기기 시각으로 매일 그 시각들) 또는 간격마다(mode every — every_minutes).
+  다음 차례는 next_turn이 정한다(맥 냐키 desktop/review.js와 같은 셈).
 - 복습할 카드가 있을 때만 보낸다(없으면 조용히 다음 차례). 수는 웹 · 맥의 "복습할 카드"와 같은 셈.
-- 밤에는 쉬기(quiet)를 켠 기기는 그 기기 시각으로 밤 11시~아침 8시에 보내지 않고 아침 8시로 미룬다.
-  맥 냐키(desktop/review.js)와 같은 시간대다.
+- 간격마다에서 밤에는 쉬기(quiet)를 켠 기기는 그 기기 시각으로 밤 11시~아침 8시에 보내지 않고 아침
+  8시로 미룬다. 정한 시각은 시각을 직접 고르니 밤에도 그대로 보낸다.
 - 한 기기에 두 번 보내지 않도록, 보내기 전에 next_at을 "읽은 값 그대로일 때만" 다음 차례로 바꾼다.
 - 푸시 서비스가 없는 주소(404 · 410)라고 하면 그 기기를 지운다. 다른 실패가 FAILURE_LIMIT번
   이어져도 지운다(기기에서 다시 켜면 된다).
@@ -12,7 +14,8 @@ import asyncio
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlsplit
@@ -73,6 +76,52 @@ def push_host_allowed(endpoint: str) -> bool:
 def as_utc(value: datetime) -> datetime:
     # SQLite는 시간대를 버리고 돌려준다 — 저장할 때 늘 UTC였다
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+DEFAULT_TIMES = ("18:00",)
+MAX_TIMES = 4
+
+
+def clean_times(values: Iterable[str]) -> list[str]:
+    """\"HH:MM\" 목록을 겹침 없이 이른 순으로. 모양이 틀린 값이 있으면 ValueError."""
+    result: set[str] = set()
+    for value in values:
+        if not isinstance(value, str) or not TIME_PATTERN.match(value):
+            raise ValueError(f"시각은 HH:MM이에요: {value!r}")
+        result.add(value)
+    return sorted(result)
+
+
+def split_times(text: str | None) -> list[str]:
+    """DB의 \"08:30,18:00\" → 목록. 비었거나 깨졌으면 처음 값(18:00)."""
+    try:
+        times = clean_times(part.strip() for part in (text or "").split(",") if part.strip())
+    except ValueError:
+        times = []
+    return times or list(DEFAULT_TIMES)
+
+
+def next_time_at(now: datetime, times: Iterable[str], tz_offset: int) -> datetime:
+    """그 기기 시각으로 now 뒤에 오는 가장 이른 시각(UTC로) — 오늘 남은 게 없으면 내일 첫 시각."""
+    offset = timedelta(minutes=tz_offset)
+    local = as_utc(now) + offset
+    today = local.replace(second=0, microsecond=0)
+    picks = []
+    for value in times:
+        hour, minute = (int(part) for part in value.split(":"))
+        at = today.replace(hour=hour, minute=minute)
+        if at <= local:
+            at += timedelta(days=1)
+        picks.append(at)
+    return min(picks) - offset
+
+
+def next_turn(row: PushSubscriptionModel, now: datetime) -> datetime:
+    """이 기기의 다음 차례 — 정한 시각이면 다음 시각, 간격이면 지금부터 every_minutes 뒤."""
+    if row.mode == "every":
+        return as_utc(now) + timedelta(minutes=row.every_minutes)
+    return next_time_at(now, split_times(row.times), row.tz_offset)
 
 
 def in_quiet(now: datetime, tz_offset: int) -> bool:
@@ -161,10 +210,10 @@ def run_tick(
         # commit하면 줄을 다시 읽는다 — 처음 읽은 next_at을 따로 잡아 둬야 두 번 보내지 않는다
         seen = [(row, row.next_at) for row in rows]
         for row, seen_at in seen:
-            if row.quiet and in_quiet(now, row.tz_offset):
+            if row.mode == "every" and row.quiet and in_quiet(now, row.tz_offset):
                 _claim(session, row.id, seen_at, quiet_end(now, row.tz_offset))
                 continue
-            if not _claim(session, row.id, seen_at, now + timedelta(minutes=row.every_minutes)):
+            if not _claim(session, row.id, seen_at, next_turn(row, now)):
                 continue
             count = count_due(session, row.user_id)
             if count <= 0:

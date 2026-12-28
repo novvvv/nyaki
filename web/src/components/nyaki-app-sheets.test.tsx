@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,8 @@ import { PushDenied } from "@/lib/push";
 
 /**
  * 휴대폰 냐키 설정 시트의 '복습 알림'(웹 푸시) — 브라우저 알림 · 서버는 가짜로.
- * 지키는 것: 켜면 허락받고 구독한 뒤 서버에 간격 · 밤에는 쉬기와 함께 남긴다. 막으면 안내한다.
+ * 지키는 것: 켜면 허락받고 구독한 뒤 서버에 알리는 때(처음엔 정한 시각 · 오후 6시)와 함께 남긴다.
+ * 막으면 안내한다. 정한 시각은 더하고 바꾸고 빼면(4개까지, 마지막 하나는 못 뺀다) 다시 남긴다.
  * 이미 켠 기기는 서버 값을 보여 주고, 간격(5~1440분)과 밤에는 쉬기를 바꾸면 다시 남긴다.
  * 끄거나 로그아웃하면 서버와 브라우저 둘 다에서 지운다. 설치 안 한 아이폰 · 준비 안 된 서버는 안내만.
  */
@@ -62,8 +63,14 @@ function fakeSubscription() {
   };
 }
 
-function settings(enabled: boolean, everyMinutes = 180, quiet = true) {
-  return { enabled, everyMinutes, quiet, nextAt: null };
+function settings(
+  enabled: boolean,
+  everyMinutes = 180,
+  quiet = true,
+  mode: "times" | "every" = "times",
+  times: string[] = ["18:00"],
+) {
+  return { enabled, mode, times, everyMinutes, quiet, nextAt: null };
 }
 
 function renderSheet() {
@@ -81,8 +88,16 @@ beforeEach(() => {
   getPushKey.mockResolvedValue({ enabled: true, publicKey: "server-key" });
   currentSubscription.mockResolvedValue(null);
   savePushSubscription.mockImplementation(
-    async (_token: string, input: { everyMinutes: number; quiet: boolean }) =>
-      settings(true, input.everyMinutes, input.quiet),
+    async (
+      _token: string,
+      input: {
+        everyMinutes: number;
+        quiet: boolean;
+        mode: "times" | "every";
+        times: string[];
+      },
+    ) =>
+      settings(true, input.everyMinutes, input.quiet, input.mode, input.times),
   );
   deletePushSubscription.mockResolvedValue(undefined);
 });
@@ -117,15 +132,74 @@ describe("복습 알림", () => {
     await user.click(toggle);
 
     expect(subscribePush).toHaveBeenCalledWith("server-key");
+    // 처음엔 정한 시각 — 매일 오후 6시
     expect(savePushSubscription).toHaveBeenCalledWith("test-token", {
       endpoint: ENDPOINT,
       keys: { p256dh: "pk", auth: "au" },
+      mode: "times",
+      times: ["18:00"],
       everyMinutes: 180,
       quiet: true,
     });
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
-    expect(screen.getByLabelText("알림 간격")).toHaveValue(180);
-    expect(screen.getByText(/지금은 3시간마다다냥/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "정한 시각" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByLabelText("알림 시각 1")).toHaveValue("18:00");
+    // 하나뿐이면 뺄 수 없다
+    expect(screen.queryByRole("button", { name: /빼기$/ })).toBeNull();
+    expect(screen.queryByLabelText("알림 간격")).toBeNull();
+  });
+
+  it("정한 시각을 더하고 바꾸고 빼면 그때마다 이른 순으로 다시 남긴다", async () => {
+    currentSubscription.mockResolvedValue(fakeSubscription());
+    getPushSubscription.mockResolvedValue(settings(true));
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(
+      await screen.findByRole("button", { name: "+ 시각 추가" }),
+    );
+    await waitFor(() =>
+      expect(savePushSubscription).toHaveBeenLastCalledWith(
+        "test-token",
+        expect.objectContaining({ mode: "times", times: ["09:00", "18:00"] }),
+      ),
+    );
+
+    // 두 번째 칸(오후 6시)을 오전 7시로 — 칸을 벗어날 때 저장한다
+    const second = await screen.findByLabelText("알림 시각 2");
+    fireEvent.change(second, { target: { value: "07:00" } });
+    expect(savePushSubscription).toHaveBeenCalledTimes(1);
+    fireEvent.blur(second);
+    await waitFor(() =>
+      expect(savePushSubscription).toHaveBeenLastCalledWith(
+        "test-token",
+        expect.objectContaining({ times: ["07:00", "09:00"] }),
+      ),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "오전 7:00 빼기" }),
+    );
+    await waitFor(() =>
+      expect(savePushSubscription).toHaveBeenLastCalledWith(
+        "test-token",
+        expect.objectContaining({ times: ["09:00"] }),
+      ),
+    );
+    expect(screen.queryByRole("button", { name: /빼기$/ })).toBeNull();
+  });
+
+  it("시각은 4개까지 — 다 차면 더하기 단추가 사라진다", async () => {
+    currentSubscription.mockResolvedValue(fakeSubscription());
+    getPushSubscription.mockResolvedValue(
+      settings(true, 180, true, "times", ["07:00", "12:00", "18:00", "22:00"]),
+    );
+    renderSheet();
+    expect(await screen.findByLabelText("알림 시각 4")).toHaveValue("22:00");
+    expect(screen.queryByRole("button", { name: "+ 시각 추가" })).toBeNull();
   });
 
   it("알림을 막으면 휴대폰 설정에서 풀라고 한다", async () => {
@@ -143,9 +217,27 @@ describe("복습 알림", () => {
     expect(savePushSubscription).not.toHaveBeenCalled();
   });
 
-  it("이미 켠 기기는 서버 값을 보여 주고, 간격 · 밤에는 쉬기를 바꾸면 다시 남긴다", async () => {
+  it("간격마다로 바꾸면 간격 · 밤에는 쉬기가 나오고, 바꾸면 다시 남긴다", async () => {
     currentSubscription.mockResolvedValue(fakeSubscription());
     getPushSubscription.mockResolvedValue(settings(true, 60, true));
+    const switcher = userEvent.setup();
+    renderSheet();
+    await switcher.click(
+      await screen.findByRole("radio", { name: "간격마다" }),
+    );
+    await waitFor(() =>
+      expect(savePushSubscription).toHaveBeenLastCalledWith(
+        "test-token",
+        expect.objectContaining({ mode: "every", everyMinutes: 60 }),
+      ),
+    );
+    expect(await screen.findByLabelText("알림 간격")).toHaveValue(60);
+    expect(screen.queryByLabelText("알림 시각 1")).toBeNull();
+  });
+
+  it("이미 켠 기기는 서버 값을 보여 주고, 간격 · 밤에는 쉬기를 바꾸면 다시 남긴다", async () => {
+    currentSubscription.mockResolvedValue(fakeSubscription());
+    getPushSubscription.mockResolvedValue(settings(true, 60, true, "every"));
     const user = userEvent.setup();
     renderSheet();
 
@@ -197,7 +289,7 @@ describe("복습 알림", () => {
     );
     expect(deletePushSubscription).toHaveBeenCalledWith("test-token", ENDPOINT);
     expect(subscription.unsubscribe).toHaveBeenCalled();
-    expect(screen.queryByLabelText("알림 간격")).toBeNull();
+    expect(screen.queryByLabelText("알림 시각 1")).toBeNull();
   });
 
   it("로그아웃하면 이 기기 알림을 먼저 끈다", async () => {

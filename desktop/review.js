@@ -1,8 +1,11 @@
 // 복습 — 웹 테스트와 같은 서버 기록(/v1/review/*)을 맥에서도 쓴다. 맥에서 채점해도 웹 통계에 들어간다.
 //
-// 알림: 1분마다 깨어나 설정(reviewRemind · reviewEvery분 · reviewQuiet)을 보고, 지난 확인에서 간격만큼
-// 지났으면 복습할 단어 수를 센다. 있으면 onDue(total). 맥이 잠든 동안은 타이머도 멈춰서 깨어난 뒤
-// 한 번만 알린다. 켠 뒤 처음은 1분 뒤에 센다. 밤에는 쉬기를 켜면 밤 11시~아침 8시에는 세지 않는다.
+// 알림: 1분마다 깨어나 설정(reviewRemind · reviewMode · reviewTimes · reviewEvery분 · reviewQuiet)을 본다.
+// - 정한 시각(times, 처음 값 — 오후 6시): 맥 시각으로 다음 정한 시각이 지났으면 복습할 단어 수를 센다.
+//   켤 때 · 시각을 바꿀 때 지금 뒤의 시각부터 센다(켜기 전에 지난 시각은 알리지 않는다).
+// - 간격마다(every): 지난 확인에서 간격만큼 지났으면 센다. 켠 뒤 처음은 1분 뒤. 밤에는 쉬기를 켜면
+//   밤 11시~아침 8시에는 세지 않는다.
+// 어느 쪽이든 있으면 onDue(total). 맥이 잠든 동안은 타이머도 멈춰서 깨어난 뒤 한 번만 알린다.
 //
 // 카드: 랜덤 섞기(reviewShuffle)를 켜면 오늘 복습할 카드를 최대 200장 받아 그중에서 무작위로 고르고,
 // 끄면 오래 밀린 순서 그대로. 어느 쪽이든 이번에 이미 본 카드(exclude)는 다시 내지 않는다
@@ -32,6 +35,19 @@ const GRADES = ["again", "good"];
 function isQuietHour(date) {
   const hour = date.getHours();
   return hour >= QUIET_FROM || hour < QUIET_UNTIL;
+}
+
+/** at(ms) 뒤에 오는 가장 이른 정한 시각(ms, 맥 시각) — 오늘 남은 게 없으면 내일 첫 시각. */
+function nextTimeAt(at, times) {
+  let best = Infinity;
+  for (const time of times) {
+    const [hour, minute] = time.split(":").map(Number);
+    const when = new Date(at);
+    when.setHours(hour, minute, 0, 0);
+    if (when.getTime() <= at) when.setDate(when.getDate() + 1);
+    best = Math.min(best, when.getTime());
+  }
+  return best;
 }
 
 /**
@@ -78,6 +94,10 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, onBooksChanged = () 
   /** 마지막으로 센(또는 복습을 끝낸) 때 — null이면 아직 한 번도 세지 않았다 */
   let lastCheck = null;
   let checking = false;
+  // 정한 시각 — 지금 쓰는 시각 목록("08:30,18:00")과 그다음 차례(ms). 알림을 끄거나 로그아웃하거나
+  // 간격으로 바꾸면 비워서, 다시 켤 때 지난 시각을 한꺼번에 알리지 않고 지금 뒤의 시각부터 센다.
+  let timesPlan = null;
+  let nextTimesAt = Infinity;
   let outbox = readOutbox();
   let sending = null;
 
@@ -123,14 +143,35 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, onBooksChanged = () 
     return vocab.dueCount(await chosenBooks());
   }
 
+  /** 지금 차례인지 — 정한 시각이면 다음 시각이 지났는지, 간격이면 지난 확인에서 간격만큼 지났는지. */
+  function due(prefs, at) {
+    if (prefs.reviewMode === "every") {
+      timesPlan = null;
+      if (prefs.reviewQuiet && isQuietHour(new Date(at))) return false;
+      return lastCheck === null ? at >= firstCheckAt : at - lastCheck >= prefs.reviewEvery * 60_000;
+    }
+    // 시각을 바꾸면(또는 처음이면) 지금 뒤의 시각부터 센다 — 1분마다 보니 바로 전 1분 안의 시각은 넣는다
+    // (17:59:30에 켜고 18:00:30에 처음 볼 때 오후 6시를 놓치지 않게).
+    const plan = prefs.reviewTimes.join(",");
+    if (plan !== timesPlan) {
+      timesPlan = plan;
+      nextTimesAt = nextTimeAt(at - TICK_MS, prefs.reviewTimes);
+    }
+    return at >= nextTimesAt;
+  }
+
   async function tick() {
     const prefs = getPrefs();
-    if (!prefs.reviewRemind || checking || !isLoggedIn()) return;
+    if (!prefs.reviewRemind || !isLoggedIn()) {
+      timesPlan = null;
+      return;
+    }
+    if (checking) return;
     const at = now();
-    if (prefs.reviewQuiet && isQuietHour(new Date(at))) return;
-    if (lastCheck === null ? at < firstCheckAt : at - lastCheck < prefs.reviewEvery * 60_000) return;
+    if (!due(prefs, at)) return;
     checking = true;
     lastCheck = at;
+    if (prefs.reviewMode !== "every") nextTimesAt = nextTimeAt(at, prefs.reviewTimes);
     try {
       const total = await dueCount();
       if (total > 0) onDue(total);
@@ -208,4 +249,4 @@ function createReview({ vocab, isLoggedIn, getPrefs, onDue, onBooksChanged = () 
   return { start, stop, tick, reviewed, flush, grade, cards, dueCount };
 }
 
-module.exports = { createReview, isQuietHour, pickCards };
+module.exports = { createReview, isQuietHour, nextTimeAt, pickCards };

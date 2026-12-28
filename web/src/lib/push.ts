@@ -119,3 +119,29 @@ export function everyLabel(minutes: number): string {
   if (!hours) return `${rest}분`;
   return rest ? `${hours}시간 ${rest}분` : `${hours}시간`;
 }
+
+/** 정한 시각 — 처음엔 오후 6시 하나, 최대 4개(맥 냐키 · 서버 api/app/push와 같다). */
+export const DEFAULT_TIMES: readonly string[] = ["18:00"];
+export const MAX_TIMES = 4;
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** "HH:MM"만 남기고 겹침 없이 이른 순으로(최대 4개). 남는 게 없으면 처음 값. */
+export function cleanTimes(values: readonly string[]): string[] {
+  const kept = [...new Set(values.filter((value) => TIME.test(value)))].sort();
+  return kept.length ? kept.slice(0, MAX_TIMES) : [...DEFAULT_TIMES];
+}
+
+/** "18:00" → "오후 6:00", "00:30" → "오전 12:30" — 시각을 말로. */
+export function timeLabel(value: string): string {
+  const match = TIME.exec(value);
+  if (!match) return value;
+  const hour = Number(match[1]);
+  const half = hour < 12 ? "오전" : "오후";
+  return `${half} ${hour % 12 || 12}:${match[2]}`;
+}
+
+/** [+ 시각 추가]로 더할 시각 — 아직 없는 것 중 아침 9시 · 낮 12시 · 밤 9시 · 아침 7시 순으로. */
+export function newTime(times: readonly string[]): string {
+  const picks = ["09:00", "12:00", "21:00", "07:00", "15:00", "22:00"];
+  return picks.find((value) => !times.includes(value)) ?? "08:00";
+}

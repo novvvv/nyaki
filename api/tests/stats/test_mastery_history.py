@@ -16,6 +16,7 @@ from sqlalchemy import update
 
 from app.core.auth import get_current_user_id
 from app.core.database import Base, SessionLocal, engine
+from app.core.days import study_offset
 from app.main import app
 from app.models import CardModel, ReviewLogModel
 
@@ -57,8 +58,12 @@ def _word(client: TestClient, word_id: str) -> None:
 
 
 def _noon(days_ago: int) -> datetime:
-    """며칠 전 정오(UTC). 자정 경계를 피한다."""
-    day = datetime.now(timezone.utc).date() - timedelta(days=days_ago)
+    """며칠 전 정오(UTC). 자정 경계를 피한다.
+
+    하루는 오전 5시에 바뀐다(tz_offset 0이면 UTC 오전 5시, app/core/days.py) — UTC 0~5시에
+    돌려도 서버와 같은 날을 세도록 study_offset으로 날짜를 잡는다.
+    """
+    day = (datetime.now(timezone.utc) + study_offset(0)).date() - timedelta(days=days_ago)
     return datetime.combine(day, time(12), tzinfo=timezone.utc)
 
 

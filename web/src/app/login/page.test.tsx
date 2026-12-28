@@ -47,6 +47,25 @@ beforeEach(() => {
 });
 
 describe("로그인 화면", () => {
+  it("제목 · Google 단추 · 약관 한 줄만 둔다", () => {
+    render(<LoginPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "냐키 시작하기" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "이용약관" })).toHaveAttribute(
+      "href",
+      "/terms",
+    );
+    expect(
+      screen.getByRole("link", { name: "개인정보처리방침" }),
+    ).toHaveAttribute("href", "/privacy");
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/비밀번호는 받지 않아요/),
+    ).not.toBeInTheDocument();
+  });
+
   it("구글 버튼을 누르면 로그인을 시작한다", async () => {
     render(<LoginPage />);
 

@@ -513,6 +513,7 @@ export function ReviewSheet({
           turning={session.turning}
           turned={session.turned}
           photoBg={prefs.photoBg}
+          exampleFront={prefs.exampleFront}
           onFlip={flip}
         />
       </div>
@@ -723,6 +724,7 @@ function CardFace({
   turning,
   turned,
   photoBg,
+  exampleFront,
   onFlip,
 }: {
   card: DueCard;
@@ -730,6 +732,8 @@ function CardFace({
   turning: FlipSide | null;
   turned: FlipSide | null;
   photoBg: boolean;
+  /** 설정 '예문 먼저 보기' — 앞면에 일본어 예문(뜻 → 단어 카드도). 예문 뜻은 뒤집으면 아래 예문 칸에 같이 나온다. */
+  exampleFront: boolean;
   onFlip: () => void;
 }) {
   const word = card.word;
@@ -781,6 +785,11 @@ function CardFace({
           <Marked text={front} />
         </p>
       )}
+      {!flipped && exampleFront && !card.cloze && word?.example ? (
+        <span className="nyk-review-front-example">
+          <Marked text={word.example} />
+        </span>
+      ) : null}
       {!flipped ? (
         <span className="nyk-review-hint">
           {card.cloze

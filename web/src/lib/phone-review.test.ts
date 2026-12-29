@@ -85,8 +85,14 @@ describe("liveBooks · booksLabel — 단어장 고르기", () => {
 describe("loadReviewPrefs · saveReviewPrefs — 이 기기에만 남는 설정", () => {
   afterEach(() => window.localStorage.clear());
 
-  it("처음은 랜덤 섞기 켜짐 · 10장 · 사진 배경 꺼짐 · 모든 단어장", () => {
+  it("처음은 랜덤 섞기 켜짐 · 10장 · 사진 배경 꺼짐 · 예문 먼저 보기 켜짐 · 모든 단어장", () => {
     expect(loadReviewPrefs()).toEqual(DEFAULT_PREFS);
+    expect(DEFAULT_PREFS.exampleFront).toBe(true);
+    window.localStorage.setItem(
+      "nyaki.app.review",
+      JSON.stringify({ exampleFront: false }),
+    );
+    expect(loadReviewPrefs().exampleFront).toBe(false);
   });
 
   it("바꾼 것만 남고, 이상한 값은 처음 값으로", () => {

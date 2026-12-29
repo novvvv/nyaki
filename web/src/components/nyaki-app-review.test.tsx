@@ -16,13 +16,26 @@ vi.mock("@/lib/grade-outbox", () => ({
   sendGrades: () => Promise.resolve(),
 }));
 
-function card(id: string, term: string, meaning: string): DueCard {
+function card(
+  id: string,
+  term: string,
+  meaning: string,
+  example = "",
+  exampleMeaning = "",
+): DueCard {
   return {
     id: `${id}:recognition`,
     kind: "recognition",
     sourceType: "word",
     wordBookId: "b1",
-    word: { id, term, meaning, reading: "" } as unknown as DueCard["word"],
+    word: {
+      id,
+      term,
+      meaning,
+      reading: "",
+      example,
+      exampleMeaning,
+    } as unknown as DueCard["word"],
     preview: {} as DueCard["preview"],
   };
 }
@@ -32,7 +45,10 @@ vi.mock("@/lib/api-client", async (importOriginal) => {
   return {
     ...actual,
     fetchDueWords: async () => ({
-      cards: [card("w1", "脱出", "탈출"), card("w2", "懸念", "걱정")],
+      cards: [
+        card("w1", "脱出", "탈출", "ここから脱出する", "여기서 빠져나간다"),
+        card("w2", "懸念", "걱정"),
+      ],
     }),
     fetchDueCounts: async () => ({ total: 2, byBook: {} }),
     fetchDailyReviewed: async () => [],
@@ -142,5 +158,45 @@ describe("휴대폰 복습 — 카드 뒤집기", () => {
     expect(
       screen.getByRole("button", { name: "카드 뒤집기" }),
     ).not.toHaveTextContent("탈출");
+  });
+});
+
+describe("휴대폰 복습 — 예문 먼저 보기", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    setReducedMotion(true);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("처음엔 앞면에 일본어 예문을 보여 주고, 예문 뜻은 뒤집어야 보인다", async () => {
+    window.localStorage.setItem(
+      "nyaki.app.review",
+      JSON.stringify({ shuffle: false }),
+    );
+    const face = await openSheet();
+    expect(face).toHaveTextContent("ここから脱出する");
+    expect(face).not.toHaveTextContent("여기서 빠져나간다");
+
+    act(() => {
+      fireEvent.click(face);
+    });
+    const back = screen.getByRole("button", { name: "카드 앞면 보기" });
+    expect(back).toHaveTextContent("여기서 빠져나간다");
+    // 앞면의 예문 줄은 뒤집으면 빠지고 아래 예문 칸에 한 번만 나온다.
+    expect(back.querySelector(".nyk-review-front-example")).toBeNull();
+    expect(back.querySelectorAll(".nyk-review-example-ja")).toHaveLength(1);
+  });
+
+  it("끄면 앞면에는 단어만", async () => {
+    window.localStorage.setItem(
+      "nyaki.app.review",
+      JSON.stringify({ shuffle: false, exampleFront: false }),
+    );
+    const face = await openSheet();
+    expect(face).toHaveTextContent("脱出");
+    expect(face).not.toHaveTextContent("ここから脱出する");
   });
 });

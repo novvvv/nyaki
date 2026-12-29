@@ -35,6 +35,8 @@ export interface PhoneReviewPrefs {
   shuffle: boolean;
   size: number;
   photoBg: boolean;
+  /** 예문 먼저 보기 — 카드 앞면에 일본어 예문을 같이 보여 준다(예문 뜻은 뒤집어야) */
+  exampleFront: boolean;
   /** 고른 단어장. null이면 모든 단어장 */
   books: string[] | null;
 }
@@ -43,6 +45,7 @@ export const DEFAULT_PREFS: PhoneReviewPrefs = {
   shuffle: true,
   size: 10,
   photoBg: false,
+  exampleFront: true,
   books: null,
 };
 
@@ -65,6 +68,10 @@ function parse(raw: string | null): PhoneReviewPrefs {
         typeof value.photoBg === "boolean"
           ? value.photoBg
           : DEFAULT_PREFS.photoBg,
+      exampleFront:
+        typeof value.exampleFront === "boolean"
+          ? value.exampleFront
+          : DEFAULT_PREFS.exampleFront,
       books: Array.isArray(value.books)
         ? value.books.filter((id): id is string => typeof id === "string")
         : null,

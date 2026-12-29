@@ -1571,6 +1571,14 @@
   font-size: 11.5px;
 }
 
+/* 예문 먼저 보기(설정) — 앞면 단어(또는 뜻) 아래 일본어 예문. 뒤집은 면의 예문보다 조금 크게. */
+.nyk-review-front-example {
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
 .nyk-review-answer {
   display: flex;
   flex-direction: column;

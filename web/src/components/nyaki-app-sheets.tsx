@@ -161,7 +161,7 @@ function Switch({
   );
 }
 
-/** 복습 — 한 번에 볼 카드 · 랜덤 섞기 · 사진을 카드 배경으로(맥 냐키 설정과 같다, 이 기기에 남는다). */
+/** 복습 — 한 번에 볼 카드 · 랜덤 섞기 · 예문 먼저 보기 · 사진을 카드 배경으로(맥 냐키 설정과 같다, 이 기기에 남는다). */
 function ReviewOptions() {
   const prefs = useReviewPrefs();
   // 적는 동안은 칸 글자만 — 칸을 벗어나거나 Enter를 누르면 1~100 안의 정수로 맞춰 남긴다.
@@ -211,6 +211,17 @@ function ReviewOptions() {
       <p className="nyk-setting-help">
         오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로
         나온다냥.
+      </p>
+      <div className="nyk-setting">
+        <span className="nyk-setting-label">예문 먼저 보기</span>
+        <Switch
+          label="예문 먼저 보기"
+          checked={prefs.exampleFront}
+          onChange={(exampleFront) => saveReviewPrefs({ exampleFront })}
+        />
+      </div>
+      <p className="nyk-setting-help">
+        카드 앞면에 예문을 같이 보여 주겠다냥. 예문 뜻은 뒤집으면 보인다냥.
       </p>
       <div className="nyk-setting">
         <span className="nyk-setting-label">사진을 카드 배경으로</span>

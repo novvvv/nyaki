@@ -153,6 +153,7 @@ const LINES = {
     reviewSizeHelp: "1장부터 100장까지 적을 수 있어요. 다 보면 더 하기로 이어서 볼 수 있어요.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 골라요. 끄면 오래 밀린 순서대로 나와요.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깔아요. 끄면 뒤집었을 때 뜻 아래에 작게 보여요.",
+    reviewExampleFrontHelp: "카드 앞면에 예문을 같이 보여 줘요. 예문 뜻은 뒤집으면 보여요.",
     reviewWeek: (days) => `이번 주 ${days}일째 공부했어요`,
     statsLoading: "기록을 불러오고 있어요…",
     statsLogin: "웹 냐키 계정으로 로그인하면\n여기서 기록을 볼 수 있어요.",
@@ -276,6 +277,7 @@ const LINES = {
     reviewSizeHelp: "1장부터 100장까지 적어 달라냥. 다 보면 더 하기로 이어서 볼 수 있다냥.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로 나온다냥.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깐다냥. 끄면 뒤집었을 때 뜻 아래에 작게 보인다냥.",
+    reviewExampleFrontHelp: "카드 앞면에 예문을 같이 보여 주겠다냥. 예문 뜻은 뒤집으면 보인다냥.",
     reviewWeek: (days) => `이번 주 ${days}일째 공부했다냥`,
     statsLoading: "기록을 가져오는 중이다냥…",
     statsLogin: "웹 냐키 계정으로 로그인하면\n여기서 기록을 볼 수 있다냥.",
@@ -546,6 +548,7 @@ let prefs = {
   reviewSize: 10,
   reviewShuffle: true,
   reviewPhotoBg: false,
+  reviewExampleFront: true,
   reviewBooks: null,
   chatWide: false,
   packaged: false,
@@ -2115,12 +2118,13 @@ function renderSettings() {
     ),
   );
 
-  // 복습 — 한 번에 볼 카드(1~100장) · 랜덤 섞기 · 사진을 카드 배경으로
+  // 복습 — 한 번에 볼 카드(1~100장) · 랜덤 섞기 · 예문 먼저 보기 · 사진을 카드 배경으로
   body.append(
     settingsGroup(
       "복습",
       settingsNumber("한 번에 볼 카드", say.reviewSizeHelp, "reviewSize", { min: 1, max: 100, unit: "장" }),
       settingsToggle("랜덤 섞기", say.reviewShuffleHelp, "reviewShuffle"),
+      settingsToggle("예문 먼저 보기", say.reviewExampleFrontHelp, "reviewExampleFront"),
       settingsToggle("사진을 카드 배경으로", say.reviewPhotoBgHelp, "reviewPhotoBg"),
     ),
   );
@@ -3819,6 +3823,10 @@ function reviewCardButton(state, card) {
     const big = reviewLine(front, recall ? "review-front ko" : "review-front");
     if (stripInline(front).length > 14) big.classList.add("long");
     face.append(big);
+    // 설정 '예문 먼저 보기' — 앞면에 일본어 예문(뜻 → 단어 카드도). 예문 뜻은 뒤집으면 아래 예문 칸에 같이 나온다.
+    if (!state.flipped && prefs.reviewExampleFront && card.example) {
+      face.append(reviewLine(card.example, "review-front-example"));
+    }
   }
 
   if (!state.flipped) {

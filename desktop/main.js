@@ -213,7 +213,8 @@ function settingsFile() {
  * 같다). reviewEvery: 알림 간격(분, 5~1440).
  * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 간격마다일 때 밤 11시~
  * 아침 8시에는 알리지 않는다(정한 시각은 고른 시각이라 보지 않는다). reviewSize: 복습 화면에서 한 번에 볼 카드 수(1~100장, 직접 적는다). reviewShuffle: 랜덤 섞기 — 오늘 복습할
- * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로). reviewBooks: 복습할 단어장(id 목록, null이면 전체)
+ * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로). reviewExampleFront: 예문 먼저 보기 — 카드 앞면에
+ * 일본어 예문을 같이 보여 준다(예문 뜻은 뒤집어야, 처음엔 켜짐). reviewBooks: 복습할 단어장(id 목록, null이면 전체)
  * — 복습 머리말의 단어장 고르기로 바꾼다. 복습 알림 숫자도 이 단어장 것만 센다.
  * chatWide: 크게 보기 — 채팅 머리말의 단추로 켜고 끈다. 창이 왼쪽으로 넓어지고 캐릭터 자리는 그대로.
  */
@@ -238,6 +239,7 @@ const prefs = {
   reviewSize: 10,
   reviewShuffle: true,
   reviewPhotoBg: false,
+  reviewExampleFront: true,
   reviewBooks: null,
   chatWide: false,
 };

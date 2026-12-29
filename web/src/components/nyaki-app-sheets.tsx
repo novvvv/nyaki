@@ -15,6 +15,7 @@ import {
   clampReviewSize,
   REVIEW_SIZE_MAX,
   REVIEW_SIZE_MIN,
+  REVIEW_SIZE_PICKS,
   saveReviewPrefs,
   useReviewPrefs,
 } from "@/lib/phone-review";
@@ -161,10 +162,23 @@ function Switch({
   );
 }
 
+/** 한 번에 볼 카드 — 5 · 10 · 20장, 그 밖의 수는 [직접]에서 적는다. */
+const SIZE_OPTIONS = [
+  ...REVIEW_SIZE_PICKS.map((size) => ({
+    value: String(size),
+    label: `${size}장`,
+  })),
+  { value: "direct", label: "직접" },
+] as const;
+
 /** 복습 — 한 번에 볼 카드 · 랜덤 섞기 · 예문 먼저 보기 · 사진을 카드 배경으로(맥 냐키 설정과 같다, 이 기기에 남는다). */
 function ReviewOptions() {
   const prefs = useReviewPrefs();
-  // 적는 동안은 칸 글자만 — 칸을 벗어나거나 Enter를 누르면 1~100 안의 정수로 맞춰 남긴다.
+  const picked = (REVIEW_SIZE_PICKS as readonly number[]).includes(prefs.size);
+  // [직접]을 눌렀는지 — 5 · 10 · 20이 아닌 수면 처음부터 칸이 열려 있다.
+  const [direct, setDirect] = useState(!picked);
+  const showField = direct || !picked;
+  // 적는 동안은 칸 글자만 — 칸을 벗어나거나 Enter를 누르면 1~200 안의 정수로 맞춰 남긴다.
   const [draft, setDraft] = useState<string | null>(null);
 
   function commitSize() {
@@ -174,31 +188,54 @@ function ReviewOptions() {
     if (size !== prefs.size) saveReviewPrefs({ size });
   }
 
+  function choose(value: string) {
+    if (value === "direct") {
+      setDirect(true);
+      return;
+    }
+    setDirect(false);
+    setDraft(null);
+    const size = Number(value);
+    if (size !== prefs.size) saveReviewPrefs({ size });
+  }
+
   return (
     <>
       <div className="nyk-setting">
-        <label className="nyk-setting-label" htmlFor="nyk-review-size">
-          한 번에 볼 카드
-        </label>
-        <span className="nyk-number">
-          <input
-            id="nyk-review-size"
-            type="number"
-            inputMode="numeric"
-            min={REVIEW_SIZE_MIN}
-            max={REVIEW_SIZE_MAX}
-            value={draft ?? String(prefs.size)}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={commitSize}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-          />
-          장
-        </span>
+        <span className="nyk-setting-label">한 번에 볼 카드</span>
+        <Choice
+          label="한 번에 볼 카드"
+          options={SIZE_OPTIONS}
+          value={showField ? "direct" : String(prefs.size)}
+          onChange={choose}
+        />
       </div>
+      {showField ? (
+        <div className="nyk-setting">
+          <label className="nyk-setting-label" htmlFor="nyk-review-size">
+            직접 적기
+          </label>
+          <span className="nyk-number">
+            <input
+              id="nyk-review-size"
+              type="number"
+              inputMode="numeric"
+              min={REVIEW_SIZE_MIN}
+              max={REVIEW_SIZE_MAX}
+              value={draft ?? String(prefs.size)}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={commitSize}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+            />
+            장
+          </span>
+        </div>
+      ) : null}
       <p className="nyk-setting-help">
-        1장부터 100장까지 적어 달라냥. 다 보면 더 하기로 이어서 볼 수 있다냥.
+        5 · 10 · 20장 중에 고르거나 직접 적어 달라냥(200장까지). 다 보면 더
+        하기로 이어서 볼 수 있다냥.
       </p>
       <div className="nyk-setting">
         <span className="nyk-setting-label">랜덤 섞기</span>

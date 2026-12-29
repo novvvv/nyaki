@@ -150,7 +150,7 @@ const LINES = {
     reviewEveryHelp: "분 단위로 적어요(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보여요. 처음에 맥이 알림 허용을 물어요.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 알리지 않아요.",
-    reviewSizeHelp: "1장부터 100장까지 적을 수 있어요. 다 보면 더 하기로 이어서 볼 수 있어요.",
+    reviewSizeHelp: "5 · 10 · 20장 중에 고르거나 직접 적어요(200장까지). 다 보면 더 하기로 이어서 볼 수 있어요.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 골라요. 끄면 오래 밀린 순서대로 나와요.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깔아요. 끄면 뒤집었을 때 뜻 아래에 작게 보여요.",
     reviewExampleFrontHelp: "카드 앞면에 예문을 같이 보여 줘요. 예문 뜻은 뒤집으면 보여요.",
@@ -274,7 +274,7 @@ const LINES = {
     reviewEveryHelp: "분 단위로 적어 달라냥(5분~1440분).",
     reviewAlertHelp: "맥 알림은 냐키를 숨겨 둬도 보인다냥. 처음에 맥이 알림 허용을 묻는다냥.",
     reviewQuietHelp: "밤 11시부터 아침 8시까지는 조용히 있겠다냥.",
-    reviewSizeHelp: "1장부터 100장까지 적어 달라냥. 다 보면 더 하기로 이어서 볼 수 있다냥.",
+    reviewSizeHelp: "5 · 10 · 20장 중에 고르거나 직접 적어 달라냥(200장까지). 다 보면 더 하기로 이어서 볼 수 있다냥.",
     reviewShuffleHelp: "오늘 복습할 단어 중에서 무작위로 고른다냥. 끄면 오래 밀린 순서대로 나온다냥.",
     reviewPhotoBgHelp: "사진이 있는 카드는 사진을 카드 전체에 깐다냥. 끄면 뒤집었을 때 뜻 아래에 작게 보인다냥.",
     reviewExampleFrontHelp: "카드 앞면에 예문을 같이 보여 주겠다냥. 예문 뜻은 뒤집으면 보인다냥.",
@@ -1809,7 +1809,8 @@ let settings = null;
 
 function openSettings() {
   if (settings) return;
-  settings = { account: null, clearArmedUntil: 0, clearing: false };
+  // sizeDirect: '한 번에 볼 카드'의 [직접]을 눌렀는지(설정을 다시 그려도 칸이 열려 있게).
+  settings = { account: null, clearArmedUntil: 0, clearing: false, sizeDirect: false };
   renderSettings();
   void loadAccount();
 }
@@ -1907,6 +1908,15 @@ function settingsNumber(label, help, key, { min, max, unit }) {
   const name = document.createElement("span");
   name.className = "settings-toggle-name";
   name.textContent = label;
+  row.append(name, numberField(label, key, { min, max, unit }));
+  const wrap = document.createElement("div");
+  wrap.className = "settings-item";
+  wrap.append(row, sheetText(help, "settings-text"));
+  return wrap;
+}
+
+/** 숫자 칸(단위) — 칸을 벗어나거나 Enter를 누르면 범위 안의 정수로 맞춰 남긴다. 비우면 그대로. */
+function numberField(label, key, { min, max, unit }) {
   const field = document.createElement("span");
   field.className = "settings-number";
   const input = document.createElement("input");
@@ -1933,10 +1943,68 @@ function settingsNumber(label, help, key, { min, max, unit }) {
   const suffix = document.createElement("span");
   suffix.textContent = unit;
   field.append(input, suffix);
-  row.append(name, field);
+  return field;
+}
+
+/** 한 번에 볼 카드 — 고르는 수와 직접 적는 범위(main.js PREF_NUMBERS · 휴대폰 냐키와 같다). */
+const REVIEW_SIZE_PICKS = [5, 10, 20];
+const REVIEW_SIZE_RANGE = { min: 1, max: 200, unit: "장" };
+
+/**
+ * 한 번에 볼 카드 — [5장] [10장] [20장] [직접]. [직접]을 누르거나 5 · 10 · 20이 아닌 수면 그 아래에
+ * '직접 적기' 칸(1~200장)이 열린다.
+ */
+function settingsReviewSize(help) {
+  const label = "한 번에 볼 카드";
+  const picked = REVIEW_SIZE_PICKS.includes(prefs.reviewSize);
+  const direct = Boolean(settings?.sizeDirect) || !picked;
+  const row = document.createElement("div");
+  row.className = "settings-toggle";
+  const name = document.createElement("span");
+  name.className = "settings-toggle-name";
+  name.textContent = label;
+  const choice = document.createElement("div");
+  choice.className = "settings-choice";
+  choice.setAttribute("role", "group");
+  choice.setAttribute("aria-label", label);
+  const option = (text, pressed, onClick) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.setAttribute("aria-pressed", String(pressed));
+    button.addEventListener("click", onClick);
+    choice.append(button);
+  };
+  for (const size of REVIEW_SIZE_PICKS) {
+    option(`${size}장`, !direct && prefs.reviewSize === size, async () => {
+      if (settings) settings.sizeDirect = false;
+      const changed = prefs.reviewSize !== size;
+      prefs = { ...prefs, reviewSize: size };
+      renderSettings();
+      if (!changed) return;
+      const saved = await window.nyaki.setPref("reviewSize", size).catch(() => null);
+      if (saved) prefs = { ...prefs, ...saved };
+    });
+  }
+  option("직접", direct, () => {
+    if (settings) settings.sizeDirect = true;
+    renderSettings();
+    settingsSheet.querySelector(".settings-review-size input")?.focus();
+  });
+  row.append(name, choice);
   const wrap = document.createElement("div");
   wrap.className = "settings-item";
-  wrap.append(row, sheetText(help, "settings-text"));
+  wrap.append(row);
+  if (direct) {
+    const line = document.createElement("label");
+    line.className = "settings-toggle settings-review-size";
+    const lineName = document.createElement("span");
+    lineName.className = "settings-toggle-name";
+    lineName.textContent = "직접 적기";
+    line.append(lineName, numberField(label, "reviewSize", REVIEW_SIZE_RANGE));
+    wrap.append(line);
+  }
+  wrap.append(sheetText(help, "settings-text"));
   return wrap;
 }
 
@@ -2118,11 +2186,11 @@ function renderSettings() {
     ),
   );
 
-  // 복습 — 한 번에 볼 카드(1~100장) · 랜덤 섞기 · 예문 먼저 보기 · 사진을 카드 배경으로
+  // 복습 — 한 번에 볼 카드(5 · 10 · 20장 또는 직접 1~200장) · 랜덤 섞기 · 예문 먼저 보기 · 사진을 카드 배경으로
   body.append(
     settingsGroup(
       "복습",
-      settingsNumber("한 번에 볼 카드", say.reviewSizeHelp, "reviewSize", { min: 1, max: 100, unit: "장" }),
+      settingsReviewSize(say.reviewSizeHelp),
       settingsToggle("랜덤 섞기", say.reviewShuffleHelp, "reviewShuffle"),
       settingsToggle("예문 먼저 보기", say.reviewExampleFrontHelp, "reviewExampleFront"),
       settingsToggle("사진을 카드 배경으로", say.reviewPhotoBgHelp, "reviewPhotoBg"),

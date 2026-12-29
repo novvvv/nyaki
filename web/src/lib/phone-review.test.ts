@@ -109,14 +109,16 @@ describe("loadReviewPrefs · saveReviewPrefs — 이 기기에만 남는 설정"
     expect(loadReviewPrefs()).toEqual({ ...DEFAULT_PREFS, books: ["a"] });
   });
 
-  it("한 번에 볼 카드는 1장부터 100장까지 아무 수나 — 넘으면 끝으로 맞춘다", () => {
+  it("한 번에 볼 카드는 1장부터 200장까지 아무 수나 — 넘으면 끝으로 맞춘다", () => {
     saveReviewPrefs({ size: 7 });
     expect(loadReviewPrefs().size).toBe(7);
+    saveReviewPrefs({ size: 150 });
+    expect(loadReviewPrefs().size).toBe(150);
     window.localStorage.setItem(
       "nyaki.app.review",
       JSON.stringify({ size: 500 }),
     );
-    expect(loadReviewPrefs().size).toBe(100);
+    expect(loadReviewPrefs().size).toBe(200);
     window.localStorage.setItem(
       "nyaki.app.review",
       JSON.stringify({ size: 0 }),

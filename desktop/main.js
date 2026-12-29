@@ -212,7 +212,7 @@ function settingsFile() {
  * 처음 값) · every(간격마다). reviewTimes: 정한 시각("HH:MM" 1~4개, 처음엔 오후 6시 하나 — 휴대폰 냐키와
  * 같다). reviewEvery: 알림 간격(분, 5~1440).
  * reviewAlert: 알리는 곳(bubble 말풍선 · notify 맥 알림 · both 둘 다). reviewQuiet: 간격마다일 때 밤 11시~
- * 아침 8시에는 알리지 않는다(정한 시각은 고른 시각이라 보지 않는다). reviewSize: 복습 화면에서 한 번에 볼 카드 수(1~100장, 직접 적는다). reviewShuffle: 랜덤 섞기 — 오늘 복습할
+ * 아침 8시에는 알리지 않는다(정한 시각은 고른 시각이라 보지 않는다). reviewSize: 복습 화면에서 한 번에 볼 카드 수(5 · 10 · 20장 중에 고르거나 1~200장을 직접 적는다). reviewShuffle: 랜덤 섞기 — 오늘 복습할
  * 카드에서 무작위로 고른다(끄면 오래 밀린 순서대로). reviewExampleFront: 예문 먼저 보기 — 카드 앞면에
  * 일본어 예문을 같이 보여 준다(예문 뜻은 뒤집어야, 처음엔 켜짐). reviewBooks: 복습할 단어장(id 목록, null이면 전체)
  * — 복습 머리말의 단어장 고르기로 바꾼다. 복습 알림 숫자도 이 단어장 것만 센다.
@@ -251,7 +251,8 @@ const PREF_CHOICES = {
   reviewMode: ["times", "every"],
 };
 /** 적는 숫자 설정 — [가장 작은 값, 가장 큰 값](정수) */
-const PREF_NUMBERS = { reviewEvery: [5, 1440], reviewSize: [1, 100] };
+// reviewSize는 200장까지 — 랜덤 섞기가 한 번에 200장(review.js SHUFFLE_POOL)을 받아 그 안에서 고른다.
+const PREF_NUMBERS = { reviewEvery: [5, 1440], reviewSize: [1, 200] };
 
 /** 복습할 단어장 — null(전체) 또는 단어장 id 목록(빈 목록은 '고른 단어장 없음'). */
 function validBooks(value) {

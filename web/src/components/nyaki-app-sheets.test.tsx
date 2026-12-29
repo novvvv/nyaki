@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -312,31 +318,67 @@ describe("복습 — 한 번에 볼 카드", () => {
     window.localStorage.clear();
   });
 
-  it("원하는 수를 적으면 남기고, 1~100을 넘으면 끝으로 맞춘다", async () => {
+  function savedSize() {
+    return JSON.parse(window.localStorage.getItem("nyaki.app.review") ?? "{}")
+      .size;
+  }
+
+  it("5 · 10 · 20장 중에 고른다 — 처음엔 10장, 적는 칸은 닫혀 있다", async () => {
     const user = userEvent.setup();
     renderSheet();
-    const size = screen.getByRole("spinbutton", { name: "한 번에 볼 카드" });
+    const group = screen.getByRole("radiogroup", { name: "한 번에 볼 카드" });
+    expect(within(group).getByRole("radio", { name: "10장" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(
+      screen.queryByRole("spinbutton", { name: "직접 적기" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(group).getByRole("radio", { name: "20장" }));
+    expect(savedSize()).toBe(20);
+    expect(within(group).getByRole("radio", { name: "20장" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+
+  it("[직접]을 누르면 칸이 열리고, 적은 수를 남긴다 — 200을 넘으면 200으로", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const group = screen.getByRole("radiogroup", { name: "한 번에 볼 카드" });
+    await user.click(within(group).getByRole("radio", { name: "직접" }));
+    const size = screen.getByRole("spinbutton", { name: "직접 적기" });
     expect(size).toHaveValue(10);
 
     await user.clear(size);
-    await user.type(size, "37{Enter}");
-    expect(size).toHaveValue(37);
-    expect(
-      JSON.parse(window.localStorage.getItem("nyaki.app.review") ?? "{}").size,
-    ).toBe(37);
+    await user.type(size, "150{Enter}");
+    expect(size).toHaveValue(150);
+    expect(savedSize()).toBe(150);
 
     await user.clear(size);
     await user.type(size, "500");
     await user.tab();
-    expect(size).toHaveValue(100);
+    expect(size).toHaveValue(200);
+    expect(savedSize()).toBe(200);
   });
 
-  it("비우고 나가면 원래 수로 돌아간다", async () => {
+  it("5 · 10 · 20이 아닌 수면 [직접]이 골라진 채로 칸이 열려 있고, 비우고 나가면 원래 수로 돌아간다", async () => {
+    window.localStorage.setItem(
+      "nyaki.app.review",
+      JSON.stringify({ size: 37 }),
+    );
     const user = userEvent.setup();
     renderSheet();
-    const size = screen.getByRole("spinbutton", { name: "한 번에 볼 카드" });
+    const group = screen.getByRole("radiogroup", { name: "한 번에 볼 카드" });
+    expect(within(group).getByRole("radio", { name: "직접" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    const size = screen.getByRole("spinbutton", { name: "직접 적기" });
+    expect(size).toHaveValue(37);
     await user.clear(size);
     await user.tab();
-    expect(size).toHaveValue(10);
+    expect(size).toHaveValue(37);
   });
 });

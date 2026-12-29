@@ -19,6 +19,7 @@ const deleteWordBook = vi.fn();
 const createFolder = vi.fn();
 const renameFolder = vi.fn();
 const deleteFolder = vi.fn();
+const fetchDueCounts = vi.fn();
 
 const AT = "2026-12-01T00:00:00.000Z";
 
@@ -63,7 +64,7 @@ vi.mock("@/components/auth-provider", () => ({
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
-  fetchDueCounts: async () => ({ total: 13, byBook: { b1: 12, b3: 1 } }),
+  fetchDueCounts: (...args: unknown[]) => fetchDueCounts(...args),
 }));
 
 vi.mock("next/link", () => ({
@@ -92,6 +93,7 @@ function renderSheet() {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  fetchDueCounts.mockResolvedValue({ total: 13, byBook: { b1: 12, b3: 1 } });
   createWordBook.mockResolvedValue(book("b9", "새 단어장"));
   createFolder.mockResolvedValue({
     id: "f9",
@@ -251,6 +253,35 @@ describe("휴대폰 단어장 시트", () => {
     expect(
       screen.getByRole("dialog", { name: "애니 대사" }),
     ).toBeInTheDocument();
+  });
+
+  it("'사진으로 넣기'에서 돌아오면 복습할 수를 다시 받아 '이 단어장 복습하기'가 켜진다", async () => {
+    fetchDueCounts
+      .mockResolvedValueOnce({ total: 12, byBook: { b1: 12 } })
+      .mockResolvedValueOnce({ total: 16, byBook: { b1: 12, b3: 4 } });
+    const user = userEvent.setup();
+    render(
+      <BooksSheet
+        onClose={vi.fn()}
+        onReview={vi.fn()}
+        onAddWord={vi.fn()}
+        canScan
+      />,
+    );
+    await user.click(screen.getByText("애니 대사"));
+    expect(
+      await screen.findByRole("button", { name: "이 단어장 복습하기 · 0" }),
+    ).toBeDisabled();
+
+    await user.click(
+      screen.getByRole("button", { name: "사진으로 넣기 실험" }),
+    );
+    await user.click(screen.getByRole("button", { name: "채팅으로 돌아가기" }));
+
+    expect(
+      await screen.findByRole("button", { name: "이 단어장 복습하기 · 4" }),
+    ).toBeEnabled();
+    expect(fetchDueCounts).toHaveBeenCalledTimes(2);
   });
 
   it("AI가 꺼져 있으면 '사진으로 넣기'가 없다", async () => {

@@ -116,6 +116,8 @@ export function BooksSheet({
     deleteFolder,
   } = useVocab();
   const [due, setDue] = useState<Record<string, number> | null>(null);
+  // 올리면 복습할 수를 다시 받는다 — 시트를 닫지 않고 단어가 늘 때('사진으로 넣기', 새 단어장).
+  const [dueTick, setDueTick] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [openFolders, setOpenFolders] = useState(loadOpenFolders);
@@ -127,6 +129,7 @@ export function BooksSheet({
   const [scanFor, setScanFor] = useState<string | null>(null);
 
   // 단어장마다 지금 복습할 수 — 서버가 센다(하루 한도까지 같은 기준).
+  // 시트를 열 때와 dueTick이 오를 때 받는다. 다시 받는 동안은 앞 숫자를 그대로 보여 준다.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -142,7 +145,7 @@ export function BooksSheet({
     return () => {
       cancelled = true;
     };
-  }, [getToken]);
+  }, [getToken, dueTick]);
 
   const book = openId
     ? wordBooks.find((item) => item.id === openId)
@@ -222,6 +225,7 @@ export function BooksSheet({
         } else {
           await createWordBook({ title, folderId: panel.folderId });
           expand(panel.folderId);
+          setDueTick((tick) => tick + 1);
         }
       } else if (panel.id) {
         const id = panel.id;
@@ -259,6 +263,8 @@ export function BooksSheet({
         onTickets={onTickets}
         onClose={(savedTo) => {
           setScanFor(null);
+          // 넣은 단어도 바로 복습할 수 있다 — 숫자를 다시 받아야 '이 단어장 복습하기'가 켜진다.
+          setDueTick((tick) => tick + 1);
           // 다른 단어장에 넣었으면 그 단어장을 연다.
           if (savedTo) {
             setOpenId(savedTo);

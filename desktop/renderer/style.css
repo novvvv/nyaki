@@ -3638,6 +3638,85 @@ body.chat-wide .composer-books span {
   }
 }
 
+/* 기억 — 외운 카드 곡선(먹색)과 전체 카드 점선(옅게). 위 18px은 막대의 MAX 자리와 같은 여백이다. */
+.stats-chart.memory {
+  position: relative;
+  display: block;
+}
+
+.memory-plot {
+  position: absolute;
+  inset: 18px 0 0;
+}
+
+.memory-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.memory-cards-fill {
+  fill: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.memory-cards {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 35%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.memory-ok-fill {
+  fill: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.memory-ok {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.memory-dot {
+  position: absolute;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translate(50%, -50%);
+}
+
+.memory-hits {
+  position: absolute;
+  inset: -18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+}
+
+/* 처음 열 때(와 칸을 바꿀 때)만 곡선이 왼쪽부터 그려지고, 다 그려지면 오늘 점이 나온다. */
+.stats-sheet.animate .memory-plot svg {
+  animation: memory-draw 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.stats-sheet.animate .memory-dot {
+  animation: stats-fade 200ms ease-out both;
+  animation-delay: 520ms;
+}
+
+@keyframes memory-draw {
+  from {
+    clip-path: inset(-6px 100% -6px -6px);
+  }
+  to {
+    clip-path: inset(-6px -6px -6px -6px);
+  }
+}
+
 .stats-axis {
   display: flex;
   justify-content: space-between;
@@ -3677,7 +3756,9 @@ body.chat-wide .stats-stage .review-cat {
 @media (prefers-reduced-motion: reduce) {
   .stats-sheet,
   .stats-sheet.animate .stats-bar,
-  .stats-sheet.animate .stats-max {
+  .stats-sheet.animate .stats-max,
+  .stats-sheet.animate .memory-plot svg,
+  .stats-sheet.animate .memory-dot {
     animation: none;
   }
 }

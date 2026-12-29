@@ -1326,12 +1326,14 @@ ipcMain.handle("nyaki:review-grade", (_event, input) => Boolean(review?.grade(in
 ipcMain.handle("nyaki:stats", async () => {
   if (!vocab || !auth?.account()) return { error: "login" };
   try {
-    const [counts, due, today] = await Promise.all([
+    const [counts, memory, due, today] = await Promise.all([
       vocab.dailyStats(366, 14),
+      // 기억 그래프 — 못 받아도 기록 화면은 연다(기억 칸만 비어 있다).
+      vocab.memoryStats(14).catch(() => []),
       (review ? review.dueCount() : vocab.dueCount()).catch(() => null),
       vocab.daily().catch(() => null),
     ]);
-    return { ...counts, due, today };
+    return { ...counts, memory, due, today };
   } catch (error) {
     if (error?.status === 401) return { error: "login" };
     return { error: speak("기록을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.", "기록을 못 불러왔다냥. 잠시 뒤 다시 해 달라냥.") };

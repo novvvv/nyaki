@@ -286,6 +286,27 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
   }
 
   /**
+   * 기록 화면의 기억 그래프 — 날짜별 외운 카드 수(ok)와 전체 카드 수(cards), 모든 단어장을 더한 값
+   * (GET /v1/stats/mastery-history, 최근 days일). 카드가 없던 날은 오지 않는다. 날짜는 이 맥 시간대 기준.
+   * [{ date, ok, cards }] — 날짜 순.
+   */
+  async function memoryStats(days) {
+    const tz = String(-new Date().getTimezoneOffset());
+    const data = await api("GET", `/v1/stats/mastery-history?days=${days}&tz_offset=${tz}`);
+    const byDay = new Map();
+    for (const book of Array.isArray(data) ? data : []) {
+      for (const point of Array.isArray(book?.points) ? book.points : []) {
+        if (typeof point?.date !== "string" || !Number.isFinite(point?.ok) || !Number.isFinite(point?.cards)) continue;
+        const sum = byDay.get(point.date) ?? { date: point.date, ok: 0, cards: 0 };
+        sum.ok += point.ok;
+        sum.cards += point.cards;
+        byDay.set(point.date, sum);
+      }
+    }
+    return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /**
    * 오늘의 티켓 — 출석 · 오늘 할 일 세 가지 · 남은 AI 티켓(GET /v1/progress).
    * 하루는 오전 5시(KST)에 바뀐다 — 서버가 정한다.
    */
@@ -336,6 +357,7 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     bookWords,
     sendGrades,
     dailyStats,
+    memoryStats,
     daily,
     checkIn,
     pet,

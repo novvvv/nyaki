@@ -9,6 +9,7 @@ import { studyNow } from "@/lib/study-day";
  * 휴대폰 냐키의 기록 시트 — 맥 기록 화면과 같다.
  * 지키는 것: 오늘의 티켓(남은 장수) → 출석(이번 주 출석한 날 점 · 연속 출석 · 출석 단추) →
  * Todo(할 일 세 가지, "다 했다냥" 같은 말 없이 n/3만) → 오늘(복습 · 새 단어 · 남은 복습) → 14일 그래프 순서.
+ * 그래프는 복습 | 추가(날마다 막대)와 기억(외운 카드 곡선 — 단어장을 모두 더한 값)을 바꿔 본다.
  * 출석하면 받은 장수만큼 티켓이 날아오고 부모(채팅 머리말)도 새 숫자를 받는다.
  * 다른 곳에서 조용히 받은 보상은 서버에 먼저 잡은 뒤에만 보여 준다(계정에 한 번).
  */
@@ -17,6 +18,7 @@ const fetchProgress = vi.fn();
 const fetchDailyReviewed = vi.fn();
 const fetchDailyAdded = vi.fn();
 const fetchDueCounts = vi.fn();
+const fetchMasteryHistory = vi.fn();
 const checkIn = vi.fn();
 const petNyaki = vi.fn();
 const claimRewardEffect = vi.fn();
@@ -28,6 +30,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   fetchDailyReviewed: (...args: unknown[]) => fetchDailyReviewed(...args),
   fetchDailyAdded: (...args: unknown[]) => fetchDailyAdded(...args),
   fetchDueCounts: (...args: unknown[]) => fetchDueCounts(...args),
+  fetchMasteryHistory: (...args: unknown[]) => fetchMasteryHistory(...args),
   checkIn: (...args: unknown[]) => checkIn(...args),
   petNyaki: (...args: unknown[]) => petNyaki(...args),
   claimRewardEffect: (...args: unknown[]) => claimRewardEffect(...args),
@@ -144,6 +147,14 @@ beforeEach(() => {
   ]);
   fetchDailyAdded.mockResolvedValue([{ date: day(0), count: 2 }]);
   fetchDueCounts.mockResolvedValue({ total: 4, byBook: { b1: 3, b2: 1 } });
+  // 단어장 둘 — b2는 어제 만들어 오늘만 카드가 있다
+  fetchMasteryHistory.mockResolvedValue({
+    b1: [
+      { date: day(-1), ok: 3, cards: 10 },
+      { date: day(0), ok: 5, cards: 12 },
+    ],
+    b2: [{ date: day(0), ok: 1, cards: 3 }],
+  });
 });
 
 describe("휴대폰 기록 시트", () => {
@@ -293,11 +304,33 @@ describe("휴대폰 기록 시트", () => {
     expect(gainTicket).not.toHaveBeenCalled();
   });
 
-  it("그래프는 복습 | 추가를 바꿔 본다", async () => {
+  it("그래프는 복습 | 추가 | 기억을 바꿔 본다", async () => {
     const user = userEvent.setup();
     renderSheet();
     expect(await screen.findByText("14일 · 15")).toBeInTheDocument();
+    expect(fetchMasteryHistory).toHaveBeenCalledWith("test-token", 14);
     await user.click(screen.getByRole("button", { name: "추가" }));
     expect(screen.getByText("14일 · 2")).toBeInTheDocument();
+
+    // 기억 — 오늘 두 단어장을 더한 외운 카드 6 / 전체 15를 곡선으로
+    await user.click(screen.getByRole("button", { name: "기억" }));
+    expect(screen.getByText("외운 카드 6 / 전체 15")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: "최근 14일 외운 카드 — 오늘 6장, 전체 15장",
+      }),
+    ).toBeInTheDocument();
+    expect(document.querySelector(".nyk-stats-bar")).toBeNull();
+    expect(document.querySelectorAll(".nyk-memory-hits span")).toHaveLength(14);
+  });
+
+  it("기억을 못 받아도 기록 시트는 열리고, 기억 칸은 비어 있다고 한다", async () => {
+    const user = userEvent.setup();
+    fetchMasteryHistory.mockRejectedValue(new Error("down"));
+    renderSheet();
+    expect(await screen.findByText("14일 · 15")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "기억" }));
+    expect(screen.getByText("외운 카드 0 / 전체 0")).toBeInTheDocument();
+    expect(screen.getByText("아직 기록이 없다냥.")).toBeInTheDocument();
   });
 });

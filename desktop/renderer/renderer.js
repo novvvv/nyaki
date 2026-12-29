@@ -4601,10 +4601,11 @@ function renderBooks() {
 // ── 기록 ───────────────────────────────────────────────
 // 머리말 기록 단추(또는 메뉴 막대 "오늘 기록" · 복습 결과의 "기록 보기") → 채팅을 덮는 시트(휴대폰 냐키 기록과
 // 같다). 위에서부터 오늘의 티켓(남은 장수) · 출석(이번 주 출석한 날 점 일곱 개 · 연속 출석 · 출석 단추) ·
-// Todo(오늘 할 일 n/3) · 오늘 숫자(복습 · 새 단어 · 남은 복습)와 지금 복습하기 · 14일 그래프(복습 | 추가) ·
+// Todo(오늘 할 일 n/3) · 오늘 숫자(복습 · 새 단어 · 남은 복습)와 지금 복습하기 · 14일 그래프(복습 | 추가 | 기억) ·
 // 웹에서 자세히 보기. 지난번 받은 기록이 있으면 먼저 그리고 새로 받아 바꾼다.
-// stats = { status: "loading" | "ready" | "login" | "error", data: { reviewed, added, due } | null,
-//           at(받은 때), stale(새로 못 받음), tab: "reviewed" | "added", message, animate(막대가 자란다) }
+// stats = { status: "loading" | "ready" | "login" | "error", data: { reviewed, added, memory, due } | null,
+//           at(받은 때), stale(새로 못 받음), tab: "reviewed" | "added" | "memory", message,
+//           animate(막대가 자라고 곡선이 그려진다) }
 
 const STATS_CHART_DAYS = 14;
 let stats = null;
@@ -4631,6 +4632,32 @@ function dayAt(offset) {
 
 function countsByDay(rows) {
   return new Map((rows ?? []).map((row) => [row.date, row.count]));
+}
+
+/**
+ * 점들을 부드럽게 잇는 SVG 경로 — 단조 3차 보간(Fritsch–Carlson, 웹 charts/smooth-path.ts와 같다).
+ * 그냥 베지어로 이으면 0인 날 근처에서 선이 0 아래로 내려간다. 단조 보간은 이웃 점 사이를 넘지 않는다.
+ */
+function smoothPath(points) {
+  if (points.length < 2) return "";
+  const n = points.length;
+  const dx = points.slice(1).map((p, i) => p.x - points[i].x);
+  const slope = points.slice(1).map((p, i) => (p.y - points[i].y) / dx[i]);
+  const tangent = points.map((_, i) => {
+    if (i === 0) return slope[0];
+    if (i === n - 1) return slope[n - 2];
+    const a = slope[i - 1];
+    const b = slope[i];
+    return a * b <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / a + (dx[i] + 2 * dx[i - 1]) / b);
+  });
+  let d = `M${points[0].x},${points[0].y}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p = points[i];
+    const q = points[i + 1];
+    const h = dx[i] / 3;
+    d += ` C${p.x + h},${p.y + h * tangent[i]} ${q.x - h},${q.y - h * tangent[i + 1]} ${q.x},${q.y}`;
+  }
+  return d;
 }
 
 /** 이번 주(월~일) 일곱 칸 — { label, on, today, future }. on(key)가 그날("YYYY-MM-DD")을 채울지 정한다. */
@@ -5052,14 +5079,25 @@ function statsToday(state, say) {
 
 /** 14일 그래프 — 복습 | 추가를 칸 단추로 바꾼다. 가장 많았던 날은 진하게 + MAX. */
 function statsChart(state, say) {
-  const counts = countsByDay(state.tab === "added" ? state.data.added : state.data.reviewed);
-  const days = Array.from({ length: STATS_CHART_DAYS }, (_, index) => {
-    const date = dayAt(index - STATS_CHART_DAYS + 1);
-    return { date, count: counts.get(dayKey(date)) ?? 0 };
-  });
-  const max = Math.max(0, ...days.map((day) => day.count));
-  const maxAt = max > 0 ? days.map((day) => day.count).lastIndexOf(max) : -1;
-  const total = days.reduce((sum, day) => sum + day.count, 0);
+  const dates = Array.from({ length: STATS_CHART_DAYS }, (_, index) => dayAt(index - STATS_CHART_DAYS + 1));
+  let total;
+  let chart;
+  if (state.tab === "memory") {
+    // 카드가 없던 날은 서버가 보내지 않는다 — 그날은 0장이다. 예전 앱이 남긴 기록에는 memory가 없다.
+    const byDay = new Map((state.data.memory ?? []).map((row) => [row.date, row]));
+    const days = dates.map((date) => {
+      const row = byDay.get(dayKey(date));
+      return { date, ok: row?.ok ?? 0, cards: row?.cards ?? 0 };
+    });
+    const last = days[days.length - 1];
+    total = `외운 카드 ${last.ok} / 전체 ${last.cards}`;
+    chart = memoryChart(days, say);
+  } else {
+    const counts = countsByDay(state.tab === "added" ? state.data.added : state.data.reviewed);
+    const days = dates.map((date) => ({ date, count: counts.get(dayKey(date)) ?? 0 }));
+    total = `${STATS_CHART_DAYS}일 · ${days.reduce((sum, day) => sum + day.count, 0)}`;
+    chart = dayBars(days, say);
+  }
 
   const section = document.createElement("section");
   section.className = "stats-section";
@@ -5071,6 +5109,7 @@ function statsChart(state, say) {
   for (const [key, label] of [
     ["reviewed", "복습"],
     ["added", "추가"],
+    ["memory", "기억"],
   ]) {
     const tab = document.createElement("button");
     tab.type = "button";
@@ -5084,33 +5123,101 @@ function statsChart(state, say) {
     });
     tabs.append(tab);
   }
-  head.append(tabs, textSpan(`${STATS_CHART_DAYS}일 · ${total}`, "stats-total"));
+  head.append(tabs, textSpan(total, "stats-total"));
 
+  const axis = document.createElement("div");
+  axis.className = "stats-axis";
+  const first = dates[0];
+  axis.append(textSpan(`${first.getMonth() + 1}/${first.getDate()}`, ""), textSpan("오늘", ""));
+  section.append(head, chart, axis);
+  return section;
+}
+
+/** 날마다 막대 — 가장 많았던 날만 먹색 + MAX. */
+function dayBars(days, say) {
+  const max = Math.max(0, ...days.map((day) => day.count));
+  const maxAt = max > 0 ? days.map((day) => day.count).lastIndexOf(max) : -1;
   const chart = document.createElement("div");
   chart.className = "stats-chart";
   if (max === 0) {
     chart.classList.add("empty");
     chart.append(sheetText(say.statsEmpty, "stats-note"));
-  } else {
-    days.forEach((day, index) => {
-      const column = document.createElement("span");
-      column.className = `stats-col${index === maxAt ? " max" : ""}`;
-      column.title = `${day.date.getMonth() + 1}/${day.date.getDate()} · ${day.count}`;
-      const bar = document.createElement("i");
-      bar.className = "stats-bar";
-      bar.style.height = `${day.count > 0 ? Math.max((day.count / max) * 100, 4) : 0}%`;
-      bar.style.setProperty("--i", String(index));
-      if (index === maxAt) bar.append(textSpan(`MAX ${max}`, "stats-max"));
-      column.append(bar);
-      chart.append(column);
-    });
+    return chart;
   }
-  const axis = document.createElement("div");
-  axis.className = "stats-axis";
-  const first = days[0].date;
-  axis.append(textSpan(`${first.getMonth() + 1}/${first.getDate()}`, ""), textSpan("오늘", ""));
-  section.append(head, chart, axis);
-  return section;
+  days.forEach((day, index) => {
+    const column = document.createElement("span");
+    column.className = `stats-col${index === maxAt ? " max" : ""}`;
+    column.title = `${day.date.getMonth() + 1}/${day.date.getDate()} · ${day.count}`;
+    const bar = document.createElement("i");
+    bar.className = "stats-bar";
+    bar.style.height = `${day.count > 0 ? Math.max((day.count / max) * 100, 4) : 0}%`;
+    bar.style.setProperty("--i", String(index));
+    if (index === maxAt) bar.append(textSpan(`MAX ${max}`, "stats-max"));
+    column.append(bar);
+    chart.append(column);
+  });
+  return chart;
+}
+
+/**
+ * 기억 — 그날 끝의 외운 카드(진한 곡선)와 전체 카드(옅은 점선)를 겹쳐 그린다. 둘 사이 틈이 아직 못 외운
+ * 카드다. 처음 날이 왼쪽 끝, 오늘이 오른쪽 끝이고 오늘에 점을 찍는다(휴대폰 기록 시트와 같다).
+ * SVG는 0~100 좌표로 그리고 늘려 쓴다(선 굵기는 그대로).
+ */
+function memoryChart(days, say) {
+  const chart = document.createElement("div");
+  chart.className = "stats-chart";
+  const top = Math.max(0, ...days.map((day) => day.cards));
+  if (top === 0) {
+    chart.classList.add("empty");
+    chart.append(sheetText(say.statsEmpty, "stats-note"));
+    return chart;
+  }
+  const n = days.length;
+  const x = (index) => (index / (n - 1)) * 100;
+  const y = (value) => 100 - (value / top) * 100;
+  const okLine = smoothPath(days.map((day, i) => ({ x: x(i), y: y(day.ok) })));
+  const cardLine = smoothPath(days.map((day, i) => ({ x: x(i), y: y(day.cards) })));
+  const last = days[n - 1];
+
+  chart.classList.add("memory");
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", `최근 ${n}일 외운 카드 — 오늘 ${last.ok}장, 전체 ${last.cards}장`);
+  const plot = document.createElement("div");
+  plot.className = "memory-plot";
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [d, className, line] of [
+    [`${cardLine} L100,100 L0,100 Z`, "memory-cards-fill", false],
+    [cardLine, "memory-cards", true],
+    [`${okLine} L100,100 L0,100 Z`, "memory-ok-fill", false],
+    [okLine, "memory-ok", true],
+  ]) {
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", className);
+    if (line) path.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(path);
+  }
+  const dot = document.createElement("i");
+  dot.className = "memory-dot";
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.top = `${y(last.ok)}%`;
+  // 날마다 올리면 그날 숫자 — 막대의 title과 같다.
+  const hits = document.createElement("div");
+  hits.className = "memory-hits";
+  hits.setAttribute("aria-hidden", "true");
+  for (const day of days) {
+    const hit = document.createElement("span");
+    hit.title = `${day.date.getMonth() + 1}/${day.date.getDate()} · 외운 카드 ${day.ok} / ${day.cards}`;
+    hits.append(hit);
+  }
+  plot.append(svg, dot, hits);
+  chart.append(plot);
+  return chart;
 }
 
 function renderStats() {

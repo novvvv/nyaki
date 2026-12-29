@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { smoothPath } from "@/components/charts/smooth-path";
 import { LyingNyaki } from "@/components/lying-nyaki";
 import { AppSheet } from "@/components/nyaki-app-sheets";
 import { gainTicket, RollingNumber } from "@/components/ticket-burst";
@@ -15,10 +16,12 @@ import {
   fetchDailyAdded,
   fetchDailyReviewed,
   fetchDueCounts,
+  fetchMasteryHistory,
   fetchProgress,
   petNyaki,
   type Attendance,
   type DailyAdded,
+  type MasteryPoint,
   type Quest,
   type Quests,
   type Wallet,
@@ -30,7 +33,7 @@ import { resetLabel, studyNow } from "@/lib/study-day";
  * 휴대폰 냐키(/app)의 기록 시트 — 맥 냐키 기록 화면(desktop/renderer/renderer.js의 renderStats)과 같다.
  *
  * 위에서부터: 오늘의 티켓(남은 장수 · 받는 법) → 출석(이번 주 출석한 날 점 일곱 개 · 연속 출석 · 출석 단추) →
- * Todo(오늘 할 일 세 가지) → 오늘(엎드린 냐키가 걸터앉은 카드: 복습 · 새 단어 · 남은 복습) → 14일 그래프(복습 | 추가).
+ * Todo(오늘 할 일 세 가지) → 오늘(엎드린 냐키가 걸터앉은 카드: 복습 · 새 단어 · 남은 복습) → 14일 그래프(복습 | 추가 | 기억).
  * 숫자는 모두 서버가 센다. 하루는 오전 5시에 바뀐다.
  * 티켓을 받으면 큰 티켓이 이 화면 가운데에서 남은 장수로 날아가고, 닿을 때 숫자가 굴러 오른다(RollingNumber가 기다린다).
  */
@@ -80,6 +83,28 @@ function countsByDay(rows: DailyAdded[]): Map<string, number> {
   return new Map(rows.map((row) => [row.date, row.count]));
 }
 
+/** 그날 끝의 외운 카드 수와 전체 카드 수 — 모든 단어장을 더한 값 */
+interface Memory {
+  ok: number;
+  cards: number;
+}
+
+/** 단어장별 날짜별 기억(/v1/stats/mastery-history)을 날짜마다 더한다. 카드가 없던 날은 오지 않는다. */
+function memoryByDay(history: Record<string, MasteryPoint[]>): Map<string, Memory> {
+  const byDay = new Map<string, Memory>();
+  for (const points of Object.values(history)) {
+    for (const point of points) {
+      const sum = byDay.get(point.date) ?? { ok: 0, cards: 0 };
+      sum.ok += point.ok;
+      sum.cards += point.cards;
+      byDay.set(point.date, sum);
+    }
+  }
+  return byDay;
+}
+
+type ChartTab = "reviewed" | "added" | "memory";
+
 interface Daily {
   attendance: Attendance;
   quests: Quests;
@@ -94,6 +119,7 @@ type Load =
       daily: Daily | null;
       reviewed: DailyAdded[];
       added: DailyAdded[];
+      memory: Map<string, Memory>;
       due: number | null;
     };
 
@@ -120,7 +146,7 @@ export function StatsSheet({
 }) {
   const { getToken } = useAuth();
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [tab, setTab] = useState<"reviewed" | "added">("reviewed");
+  const [tab, setTab] = useState<ChartTab>("reviewed");
   const [checkingIn, setCheckingIn] = useState(false);
   const [fullOnCheckIn, setFullOnCheckIn] = useState(false);
   const [checkInError, setCheckInError] = useState(false);
@@ -157,10 +183,11 @@ export function StatsSheet({
     try {
       const token = await getToken();
       if (!token) throw new ApiError(SAY.failed, 401);
-      const [progress, reviewed, added, due] = await Promise.allSettled([
+      const [progress, reviewed, added, memory, due] = await Promise.allSettled([
         fetchProgress(token),
         fetchDailyReviewed(token, CHART_DAYS),
         fetchDailyAdded(token, CHART_DAYS),
+        fetchMasteryHistory(token, CHART_DAYS),
         fetchDueCounts(token),
       ]);
       if (reviewed.status === "rejected") throw reviewed.reason;
@@ -174,6 +201,10 @@ export function StatsSheet({
         daily,
         reviewed: reviewed.value,
         added: added.status === "fulfilled" ? added.value : [],
+        memory:
+          memory.status === "fulfilled"
+            ? memoryByDay(memory.value)
+            : new Map(),
         due:
           due.status === "fulfilled"
             ? chosenDue(due.value.total, due.value.byBook)
@@ -319,7 +350,9 @@ export function StatsSheet({
         />
         <ChartCard
           today={today}
-          rows={tab === "added" ? load.added : load.reviewed}
+          reviewed={load.reviewed}
+          added={load.added}
+          memory={load.memory}
           tab={tab}
           onTab={setTab}
         />
@@ -599,27 +632,49 @@ function TodayCard({
   );
 }
 
-/** 14일 그래프 — 복습 | 추가를 칸 단추로 바꾼다. 가장 많았던 날은 진하게 + MAX. */
+/**
+ * 14일 그래프 — 복습 | 추가 | 기억을 칸 단추로 바꾼다.
+ * 복습 · 추가는 날마다 막대(가장 많았던 날은 진하게 + MAX), 기억은 그날 끝의 외운 카드 곡선이다.
+ */
 function ChartCard({
   today,
-  rows,
+  reviewed,
+  added,
+  memory,
   tab,
   onTab,
 }: {
   today: Date;
-  rows: DailyAdded[];
-  tab: "reviewed" | "added";
-  onTab: (tab: "reviewed" | "added") => void;
+  reviewed: DailyAdded[];
+  added: DailyAdded[];
+  memory: Map<string, Memory>;
+  tab: ChartTab;
+  onTab: (tab: ChartTab) => void;
 }) {
-  const counts = countsByDay(rows);
-  const days = Array.from({ length: CHART_DAYS }, (_, index) => {
-    const date = dayAt(today, index - CHART_DAYS + 1);
-    return { date, count: counts.get(dayKey(date)) ?? 0 };
-  });
-  const max = Math.max(0, ...days.map((day) => day.count));
-  const maxAt = max > 0 ? days.map((day) => day.count).lastIndexOf(max) : -1;
-  const total = days.reduce((sum, day) => sum + day.count, 0);
-  const first = days[0].date;
+  const dates = Array.from({ length: CHART_DAYS }, (_, index) =>
+    dayAt(today, index - CHART_DAYS + 1),
+  );
+  const first = dates[0];
+  let total: string;
+  let chart: React.ReactNode;
+  if (tab === "memory") {
+    // 카드가 없던 날은 서버가 보내지 않는다 — 그날은 0장이다.
+    const days = dates.map((date) => ({
+      date,
+      ...(memory.get(dayKey(date)) ?? { ok: 0, cards: 0 }),
+    }));
+    const last = days[days.length - 1];
+    total = `외운 카드 ${last.ok} / 전체 ${last.cards}`;
+    chart = <MemoryChart days={days} />;
+  } else {
+    const counts = countsByDay(tab === "added" ? added : reviewed);
+    const days = dates.map((date) => ({
+      date,
+      count: counts.get(dayKey(date)) ?? 0,
+    }));
+    total = `${CHART_DAYS}일 · ${days.reduce((sum, day) => sum + day.count, 0)}`;
+    chart = <DayBars days={days} />;
+  }
   return (
     <section className="nyk-stats-section">
       <div className="nyk-stats-head">
@@ -628,6 +683,7 @@ function ChartCard({
             [
               ["reviewed", "복습"],
               ["added", "추가"],
+              ["memory", "기억"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -640,42 +696,9 @@ function ChartCard({
             </button>
           ))}
         </div>
-        <span className="nyk-stats-total">
-          {CHART_DAYS}일 · {total}
-        </span>
+        <span className="nyk-stats-total">{total}</span>
       </div>
-      <div
-        key={tab}
-        className={max === 0 ? "nyk-stats-chart empty" : "nyk-stats-chart"}
-      >
-        {max === 0 ? (
-          <p className="nyk-stats-note">{SAY.empty}</p>
-        ) : (
-          days.map((day, index) => (
-            <span
-              key={index}
-              className={
-                index === maxAt ? "nyk-stats-col max" : "nyk-stats-col"
-              }
-              title={`${day.date.getMonth() + 1}/${day.date.getDate()} · ${day.count}`}
-            >
-              <i
-                className="nyk-stats-bar"
-                style={
-                  {
-                    height: `${day.count > 0 ? Math.max((day.count / max) * 100, 4) : 0}%`,
-                    "--i": index,
-                  } as React.CSSProperties
-                }
-              >
-                {index === maxAt ? (
-                  <span className="nyk-stats-max">MAX {max}</span>
-                ) : null}
-              </i>
-            </span>
-          ))
-        )}
-      </div>
+      <div key={tab}>{chart}</div>
       <div className="nyk-stats-axis">
         <span>
           {first.getMonth() + 1}/{first.getDate()}
@@ -683,5 +706,111 @@ function ChartCard({
         <span>오늘</span>
       </div>
     </section>
+  );
+}
+
+/** 날마다 막대 — 가장 많았던 날만 진하게 + MAX. 열 때와 칸을 바꿀 때 왼쪽부터 차례로 자란다. */
+function DayBars({ days }: { days: { date: Date; count: number }[] }) {
+  const max = Math.max(0, ...days.map((day) => day.count));
+  const maxAt = max > 0 ? days.map((day) => day.count).lastIndexOf(max) : -1;
+  if (max === 0) {
+    return (
+      <div className="nyk-stats-chart empty">
+        <p className="nyk-stats-note">{SAY.empty}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="nyk-stats-chart">
+      {days.map((day, index) => (
+        <span
+          key={index}
+          className={index === maxAt ? "nyk-stats-col max" : "nyk-stats-col"}
+          title={`${day.date.getMonth() + 1}/${day.date.getDate()} · ${day.count}`}
+        >
+          <i
+            className="nyk-stats-bar"
+            style={
+              {
+                height: `${day.count > 0 ? Math.max((day.count / max) * 100, 4) : 0}%`,
+                "--i": index,
+              } as React.CSSProperties
+            }
+          >
+            {index === maxAt ? (
+              <span className="nyk-stats-max">MAX {max}</span>
+            ) : null}
+          </i>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 기억 — 그날 끝의 외운 카드(진한 곡선)와 전체 카드(옅은 점선)를 겹쳐 그린다. 둘 사이 틈이
+ * 아직 못 외운 카드다. 처음 날이 왼쪽 끝, 오늘이 오른쪽 끝이고 오늘에 점을 찍는다.
+ * 열 때와 칸을 바꿀 때 왼쪽부터 그려진다. SVG는 0~100 좌표로 그리고 늘려 쓴다(선 굵기는 그대로).
+ */
+function MemoryChart({
+  days,
+}: {
+  days: { date: Date; ok: number; cards: number }[];
+}) {
+  const top = Math.max(0, ...days.map((day) => day.cards));
+  if (top === 0) {
+    return (
+      <div className="nyk-stats-chart empty">
+        <p className="nyk-stats-note">{SAY.empty}</p>
+      </div>
+    );
+  }
+  const n = days.length;
+  const x = (index: number) => (index / (n - 1)) * 100;
+  const y = (value: number) => 100 - (value / top) * 100;
+  const okLine = smoothPath(days.map((day, i) => ({ x: x(i), y: y(day.ok) })));
+  const cardLine = smoothPath(
+    days.map((day, i) => ({ x: x(i), y: y(day.cards) })),
+  );
+  const last = days[n - 1];
+  return (
+    <div
+      className="nyk-stats-chart memory"
+      role="img"
+      aria-label={`최근 ${n}일 외운 카드 — 오늘 ${last.ok}장, 전체 ${last.cards}장`}
+    >
+      <div className="nyk-memory-plot">
+        <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path
+            d={`${cardLine} L100,100 L0,100 Z`}
+            className="nyk-memory-cards-fill"
+          />
+          <path
+            d={cardLine}
+            className="nyk-memory-cards"
+            vectorEffect="non-scaling-stroke"
+          />
+          <path d={`${okLine} L100,100 L0,100 Z`} className="nyk-memory-ok-fill" />
+          <path
+            d={okLine}
+            className="nyk-memory-ok"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        <i
+          aria-hidden
+          className="nyk-memory-dot"
+          style={{ top: `${y(last.ok)}%` }}
+        />
+        <div aria-hidden className="nyk-memory-hits">
+          {days.map((day, index) => (
+            <span
+              key={index}
+              title={`${day.date.getMonth() + 1}/${day.date.getDate()} · 외운 카드 ${day.ok} / ${day.cards}`}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

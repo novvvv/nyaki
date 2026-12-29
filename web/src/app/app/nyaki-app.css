@@ -2921,6 +2921,80 @@
   }
 }
 
+/* 기억 — 외운 카드 곡선(먹색)과 전체 카드 점선(옅게). 위 18px은 막대의 MAX 자리와 같은 여백이다.
+   열 때와 칸을 바꿀 때 왼쪽부터 그려지고, 다 그려지면 오늘 점이 나온다. */
+.nyk-stats-chart.memory {
+  position: relative;
+  display: block;
+}
+
+.nyk-memory-plot {
+  position: absolute;
+  inset: 18px 0 0;
+}
+
+.nyk-memory-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: nyk-memory-draw 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.nyk-memory-cards-fill {
+  fill: color-mix(in srgb, var(--nyk-ink) 5%, transparent);
+}
+
+.nyk-memory-cards {
+  fill: none;
+  stroke: color-mix(in srgb, var(--nyk-ink) 35%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.nyk-memory-ok-fill {
+  fill: color-mix(in srgb, var(--nyk-ink) 12%, transparent);
+}
+
+.nyk-memory-ok {
+  fill: none;
+  stroke: var(--nyk-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nyk-memory-dot {
+  position: absolute;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--nyk-paper);
+  border-radius: 50%;
+  background: var(--nyk-ink);
+  transform: translate(50%, -50%);
+  animation: nyk-stats-fade 200ms ease-out both;
+  animation-delay: 520ms;
+}
+
+/* 날마다 올리면(누르면) 그날 숫자 — 막대의 title과 같다 */
+.nyk-memory-hits {
+  position: absolute;
+  inset: -18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+}
+
+@keyframes nyk-memory-draw {
+  from {
+    clip-path: inset(-6px 100% -6px -6px);
+  }
+  to {
+    clip-path: inset(-6px -6px -6px -6px);
+  }
+}
+
 .nyk-stats-axis {
   display: flex;
   justify-content: space-between;
@@ -2933,6 +3007,8 @@
 @media (prefers-reduced-motion: reduce) {
   .nyk-stats-bar,
   .nyk-stats-max,
+  .nyk-memory-plot svg,
+  .nyk-memory-dot,
   .nyk-book-panel,
   .nyk-book-nest.slide .nyk-book-sublist {
     animation: none;

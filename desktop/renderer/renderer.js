@@ -79,6 +79,7 @@ const LINES = {
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라가요.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 둬요. 활용된 꼴(食べた)도 찾아요.",
     burstHelp: "티켓을 쓸 때는 찢어지고, 받을 때는 가운데에서 날아와요. 끄면 남은 장수만 바뀌어요.",
+    explainHelp: "캡처해서 읽으면 냐키가 바로 뜻과 중요한 단어 · 표현을 설명해 줘요. 한 번에 티켓 1장을 써요.",
     loginHelp: "맥에 로그인하면 냐키가 저절로 켜져요.",
     historyError: (message) => `기록을 불러오지 못했어요.\n${message}`,
     deleteError: "지우지 못했어요. 잠시 뒤에 다시 해 주세요.",
@@ -201,6 +202,7 @@ const LINES = {
     themeHelp: "시스템은 맥의 라이트 · 다크 설정을 따라간다냥.",
     emphasisHelp: "AI로 채울 때 예문에서 그 단어를 칠해 두겠다냥. 활용된 꼴(食べた)도 찾는다냥.",
     burstHelp: "티켓을 쓸 때는 찢고, 받을 때는 가운데에서 날려 보내겠다냥. 끄면 남은 장수만 바뀐다냥.",
+    explainHelp: "캡처해서 읽으면 바로 뜻과 중요한 단어 · 표현을 설명해 주겠다냥. 한 번에 티켓 1장이다냥.",
     loginHelp: "맥에 로그인하면 냐키도 저절로 켜지겠다냥.",
     historyError: (message) => `기록을 못 불러왔다냥.\n${message}`,
     deleteError: "못 지웠다냥. 조금 있다가 다시 해 달라냥.",
@@ -522,7 +524,7 @@ let reopenChat = false;
 let rewardAskedAt = 0;
 let claimingReward = false;
 /** 설정(main.js prefs) — 단어장에 추가 토글(캡처한 줄에서 폼을 열 때), 화면 스킨 · 밝기 · 자동 실행,
- *  AI 강조 · 티켓 효과, 복습 알림 · 랜덤 섞기 · 복습할 단어장(reviewBooks, null이면 전체), 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
+ *  AI 강조 · 티켓 효과 · 캡처하면 바로 설명, 복습 알림 · 랜덤 섞기 · 복습할 단어장(reviewBooks, null이면 전체), 크게 보기. packaged는 설치한 앱인지(설정이 아니라 main.js가 알려 준다). */
 let prefs = {
   capturePhoto: true,
   captureAsExample: false,
@@ -533,6 +535,7 @@ let prefs = {
   emphasisUnderline: true,
   emphasisHighlight: false,
   ticketBurst: true,
+  captureExplain: true,
   openAtLogin: true,
   reviewRemind: true,
   reviewMode: "times",
@@ -1327,13 +1330,16 @@ function askAbout(entry) {
   chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length);
 }
 
-/** 서버에 보낼 질문 — 붙인 읽은 글이 있으면 위에 적는다. 모두 합쳐 MAX_QUESTION 안으로. */
+/**
+ * 서버에 보낼 질문 — 붙인 글이 있으면 위에 적는다. 모두 합쳐 MAX_QUESTION 안으로.
+ * context = { text, translation, label } — label은 붙인 글의 이름(없으면 "화면에서 읽은 글").
+ */
 function withContext(question, context) {
   if (!context?.text) return question;
   const room = MAX_QUESTION - question.length - 30;
   if (room < 40) return question;
   const original = shorten(context.text, Math.min(600, room));
-  let block = `화면에서 읽은 글:\n${original}`;
+  let block = `${context.label ?? "화면에서 읽은 글"}:\n${original}`;
   const left = room - original.length;
   if (context.translation && left > 40) block += `\n번역:\n${shorten(context.translation, left - 10)}`;
   return `${block}\n\n${question}`;
@@ -1347,7 +1353,17 @@ async function sendQuestion() {
   if (!aiState.aiChat || askingId || outOfTickets()) return;
   const question = chatInput.value.trim();
   if (!question) return;
-  const content = withContext(question, askContext);
+  const context = askContext;
+  chatInput.value = "";
+  growInput();
+  askContext = null;
+  await askQuestion(question, context);
+}
+
+/** 질문 하나를 냐키에게 보낸다(티켓 한 장) — 입력칸(sendQuestion)과 끌어 고른 글자의 '물어보기'가 같이 쓴다. */
+async function askQuestion(question, context) {
+  if (!aiState.aiChat || askingId || outOfTickets()) return;
+  const content = withContext(question, context);
   const history = entries
     .filter((item) => item.type === "ask" && item.status === "done")
     .slice(-HISTORY_EXCHANGES)
@@ -1360,14 +1376,11 @@ async function sendQuestion() {
     id: newAskId(),
     createdAt: new Date().toISOString(),
     question,
-    quote: askContext ? shorten(askContext.text, 60) : null,
+    quote: context?.text ? shorten(context.text, 60) : null,
     content,
     text: "",
     status: "waiting",
   };
-  chatInput.value = "";
-  growInput();
-  askContext = null;
   ticketBurst(chat, chatPlan.querySelector(".ticket-left"));
   askingId = entry.id;
   setMood("fighting");
@@ -1392,6 +1405,20 @@ async function sendQuestion() {
     if (end.status === 403 || end.status === 429) void refreshAi();
   }
   if (!chat.hidden) renderChat({ toBottom: stickToBottom });
+}
+
+/** 캡처하면 바로 설명 듣기 — 냐키에게 보내는 질문(읽은 글 · 번역이 위에 붙는다). */
+const EXPLAIN_QUESTION = "이 글을 설명해 줘. 중요한 단어나 표현도 알려 줘.";
+
+/**
+ * 캡처해서 읽은 글을 곧바로 설명해 달라고 묻는다(설정 '캡처하면 바로 설명 듣기', 티켓 한 장).
+ * 로그인 전 · 티켓이 없을 때 · 다른 답을 받는 중이면 건너뛴다 — 읽은 글 · 번역만 보인다.
+ * 번역이 늦게 오면 원문만 붙여 묻는다.
+ */
+function explainCapture(entry) {
+  if (!prefs.captureExplain || !entry.text?.trim()) return;
+  if (!aiState.aiChat || askingId || outOfTickets()) return;
+  void askQuestion(EXPLAIN_QUESTION, { text: entry.text, translation: translatedMeaning(entry) });
 }
 
 /** 다 받은 문답을 기록에 남긴다 — 로그인했을 때만(서버). 못 남기면 답 아래에 작게 알린다. */
@@ -1429,7 +1456,8 @@ async function removeAsk(entry, element) {
 // ── 말풍선에서 단어 끌어 고르기 ────────────────────────────────
 // 원문 · 번역 · AI 답 · 내 질문에서 짧은 글자를 끌어 고르면 위에 작은 메뉴가 뜬다.
 // '단어 추가'는 그 단어 · 문장 · (있으면) 번역을 단어장에 추가 폼에 넣고, 'AI로 채우기'(티켓 한 장)는
-// 폼이 열리자마자 AI가 나머지 칸을 채운다. 웹 냐키 채팅(web/src/lib/pick-word.ts)과 같은 규칙.
+// 폼이 열리자마자 AI가 나머지 칸을 채운다. '물어보기'(티켓 한 장)는 그 글자가 그 문장에서 무슨 뜻인지
+// 곧바로 냐키에게 묻는다. 웹 냐키 채팅(web/src/lib/pick-word.ts)과 같은 규칙.
 
 /** 단어로 받을 만큼 짧은 글자만(문단을 통째로 고른 건 단어가 아니다). */
 const PICK_MAX = 40;
@@ -1497,24 +1525,30 @@ function showPickMenu(rect) {
   menu.className = "pick-menu";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `고른 글자: ${pick.term}`);
-  const item = (label, ai) => {
+  const item = (label, onClick) => {
     const element = document.createElement("button");
     element.type = "button";
     element.setAttribute("role", "menuitem");
     element.append(...(Array.isArray(label) ? label : [document.createTextNode(label)]));
     // 누르는 순간 고른 글자가 풀리지 않게.
     element.addEventListener("mousedown", (event) => event.preventDefault());
-    element.addEventListener("click", () => addPicked(ai));
+    element.addEventListener("click", onClick);
     return element;
   };
-  menu.append(item("단어 추가", false));
+  const cost = () => {
+    const element = document.createElement("span");
+    element.className = "pick-cost";
+    element.append(ticketIcon("pick-ticket"), document.createTextNode("1"));
+    return element;
+  };
+  menu.append(item("단어 추가", () => addPicked(false)));
   if (aiState.aiChat) {
-    const cost = document.createElement("span");
-    cost.className = "pick-cost";
-    cost.append(ticketIcon("pick-ticket"), document.createTextNode("1"));
-    const ai = item([document.createTextNode("AI로 채우기"), cost], true);
+    const ai = item([document.createTextNode("AI로 채우기"), cost()], () => addPicked(true));
     ai.disabled = outOfTickets();
-    menu.append(ai);
+    // 하나씩만 묻는다 — 답을 받는 중이면 잠근다.
+    const ask = item([document.createTextNode("물어보기"), cost()], askPicked);
+    ask.disabled = outOfTickets() || Boolean(askingId);
+    menu.append(ai, ask);
   }
   chat.append(menu);
   pickMenu = menu;
@@ -1548,6 +1582,29 @@ function addPicked(ai) {
   }
   // 이 맥에 남은 줄이면 그 줄과 이어 둔다(사진 · 넣은 뒤 알림). 아니면 직접 넣은 단어처럼.
   openWordForm(entry.type === "read" && entry.local ? entry : null, { term, example, exampleMeaning, ai });
+}
+
+/**
+ * 고른 글자 → 곧바로 냐키에게 묻는다(티켓 한 장). "「글자」 이 문장에서 무슨 뜻이야?"에 그 문장을 붙인다.
+ * 읽은 글에서 문장이 원문 전체면 번역도 붙인다. 문장 전체를 골랐으면 문장 없이 "「글자」 무슨 뜻이야?".
+ */
+function askPicked() {
+  if (!pick) return;
+  const { entry, kind, term, sentence } = pick;
+  hidePick();
+  window.getSelection()?.removeAllRanges();
+  const inSentence = Boolean(sentence) && sentence !== term;
+  const question = inSentence ? `「${term}」 이 문장에서 무슨 뜻이야?` : `「${term}」 무슨 뜻이야?`;
+  let context = null;
+  if (inSentence) {
+    const read = entry.type === "read" && kind !== "translation";
+    context = {
+      text: sentence,
+      translation: read && sentence === joinLines(entry.text) ? translatedMeaning(entry) : "",
+      label: read ? "화면에서 읽은 글" : "문장",
+    };
+  }
+  void askQuestion(question, context);
 }
 
 chatList.addEventListener("pointerup", () => {
@@ -2095,9 +2152,11 @@ function renderSettings() {
   }
   body.append(settingsGroup("복습 알림", ...remindParts));
 
-  // AI — 티켓 효과(쓸 때 찢기 · 받을 때 날아오기), AI로 채우기가 예문 속 단어를 칠할지 · 어떤 모양으로
+  // AI — 티켓 효과(쓸 때 찢기 · 받을 때 날아오기), 캡처하면 바로 설명 듣기, AI로 채우기가 예문 속 단어를
+  // 칠할지 · 어떤 모양으로
   const aiParts = [
     settingsToggle("티켓 효과", say.burstHelp, "ticketBurst"),
+    settingsToggle("캡처하면 바로 설명 듣기", say.explainHelp, "captureExplain"),
     settingsToggle("예문 속 단어 강조", say.emphasisHelp, "aiEmphasis"),
   ];
   if (prefs.aiEmphasis) aiParts.push(settingsEmphasisStyle());
@@ -4014,7 +4073,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 // ── 단어장 ─────────────────────────────────────────────
-// 입력칸 [단어장] → 채팅을 덮는 시트. 단어장 목록(단어 수 · 오늘 복습 수 · 외운 비율)을 누르면 그 단어장의
+// 머리말 단어장 단추 → 채팅을 덮는 시트. 단어장 목록(단어 수 · 오늘 복습 수 · 외운 비율)을 누르면 그 단어장의
 // 단어(단어 · 읽기 · 뜻, 찾기)와 이 단어장 복습하기 · 단어 추가. 고치기 · 지우기는 웹에서(휴대폰 냐키와 같다).
 // books = { status: "loading" | "ready" | "login" | "error", list, message, openId(보는 단어장),
 //           words: { status, list, message } | null, query(찾기) }
@@ -5362,6 +5421,7 @@ function render(state) {
       Object.assign(entry, { status: "done", text: state.text, translation: state.translation ?? null });
       setMood("happy");
       renderChat({ toBottom: true });
+      explainCapture(entry);
       break;
     }
     case "translation": {

@@ -19,7 +19,7 @@
     <!-- 채팅 — 냐키를 누르면 열린다. 내가 고른 화면은 오른쪽 사진, 냐키는 왼쪽에서 읽은 글자 ·
          번역을 보내 준다. 자리는 renderer.js placePanel이 캐릭터를 따라 정한다. -->
     <section id="chat" class="chat hit" hidden aria-label="채팅">
-      <!-- 머리말 — 왼쪽 동그란 닫기 · 기록, 가운데 이름과 플랜(누르면 nyaki.kr 요금제), 오른쪽 동그란 크게 보기 · 설정. -->
+      <!-- 머리말 — 왼쪽 동그란 닫기 · 기록 · 단어장, 가운데 이름과 플랜(누르면 nyaki.kr 요금제), 오른쪽 동그란 크게 보기 · 설정. -->
       <header class="chat-head">
         <div class="chat-head-tools start">
           <button id="chat-close" class="chat-round" type="button" title="닫기" aria-label="닫기">
@@ -27,6 +27,9 @@
           </button>
           <button id="chat-stats" class="chat-round" type="button" title="기록" aria-label="기록">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6M12 19V6M18 19v-9" /></svg>
+          </button>
+          <button id="chat-books" class="chat-round" type="button" title="단어장" aria-label="단어장">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H18v14H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H18v-3" /></svg>
           </button>
         </div>
         <div class="chat-title">
@@ -43,7 +46,7 @@
       <div id="chat-notice" class="chat-notice" hidden></div>
       <ol id="chat-list" class="chat-list" aria-live="polite"></ol>
       <!-- 아래 — 흰 입력 칸. AI를 쓸 수 있으면(로그인) 냐키 AI에게 묻는 칸(위: 붙여 둔 읽은 글 · 질문,
-           아래: 단어 · 캡처 · 보내기), 아니면 한 줄 — 잠긴 채팅 안내(문장은 renderer.js가 캐릭터 말투로) · 단어 · 캡처.
+           아래: 단어 · 복습 · 캡처 · 보내기), 아니면 한 줄 — 잠긴 채팅 안내(문장은 renderer.js가 캐릭터 말투로) · 단어 · 복습 · 캡처.
            "캡처"를 누르면 읽을 곳 고르기(⌘⇧2와 같다). -->
       <footer class="chat-foot">
         <div id="composer" class="composer">
@@ -62,10 +65,6 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="7.5" width="12" height="12.5" rx="2" /><path d="M8 4.5h9.5a2 2 0 0 1 2 2V16" /></svg>
               <span>복습</span>
             </button>
-            <button id="chat-books" class="composer-add composer-books" type="button" title="단어장 보기" aria-label="단어장">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H18v14H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H18v-3" /></svg>
-              <span>단어장</span>
-            </button>
             <button id="chat-read" class="composer-go" type="button" title="화면을 캡처해서 읽기 (⌘⇧2)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /></svg>
               <span>캡처</span>
@@ -82,7 +81,7 @@
       <!-- 복습 — 복습 알림의 "지금 하기"(또는 맥 알림)를 누르면 채팅을 덮는 화면. 웹 테스트와 같은 카드 · 채점.
            단어장에 추가 폼 위, 설정 아래에 뜬다. 내용은 renderer.js가 채운다. -->
       <div id="review-sheet" class="review-sheet" role="dialog" aria-modal="true" aria-labelledby="review-title" hidden></div>
-      <!-- 단어장 — 입력칸의 [단어장]. 단어장 목록(단어 수 · 오늘 복습 · 외운 비율)과 단어장 하나의 단어(찾기),
+      <!-- 단어장 — 머리말의 단어장 단추. 단어장 목록(단어 수 · 오늘 복습 · 외운 비율)과 단어장 하나의 단어(찾기),
            그 단어장 복습하기 · 단어 추가. 고치기 · 지우기는 웹에서. 내용은 renderer.js가 채운다. -->
       <div id="books-sheet" class="books-sheet" role="dialog" aria-modal="true" aria-labelledby="books-title" hidden></div>
       <!-- 기록 — 머리말 기록 단추(또는 메뉴 막대 "오늘 기록" · 복습 결과의 "기록 보기"). 오늘 숫자 · 이번 주 ·

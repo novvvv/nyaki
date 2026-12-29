@@ -653,13 +653,14 @@ body {
 
 .chat-head {
   display: grid;
-  grid-template-columns: 72px 1fr 72px;
+  grid-template-columns: 112px 1fr 72px;
   align-items: center;
   gap: 8px;
   padding: 12px 12px 6px;
 }
 
-/* 이름이 가운데에 남게 — 양쪽 칸에 단추 두 개씩. 왼쪽은 닫기 · 기록, 오른쪽은 크게 보기 · 설정 */
+/* 왼쪽 칸은 단추 셋(닫기 · 기록 · 단어장), 오른쪽 칸은 둘(크게 보기 · 설정). 양쪽을 같게 하면 보통 폭(340)에서
+   가운데 '무료 플랜 · 업그레이드'가 잘려서, 이름은 창 가운데보다 조금 오른쪽에 온다. */
 .chat-head-tools {
   display: flex;
   justify-content: flex-end;
@@ -1854,27 +1855,7 @@ select.form-input {
   gap: 8px;
 }
 
-/* 단어장 — 단추가 넷이라 보통 폭(340)에서는 아이콘만, 크게 보기에서는 글자까지(채팅 칸을 넘지 않게). */
-.composer-books {
-  justify-content: center;
-  width: 30px;
-  padding: 0;
-}
-
-.composer-books span {
-  display: none;
-}
-
-body.chat-wide .composer-books {
-  width: auto;
-  padding: 0 11px 0 8px;
-}
-
-body.chat-wide .composer-books span {
-  display: inline;
-}
-
-/* 잠긴 칸(로그인 전) — 단추가 넷이라 안내 글은 위 줄에 다 쓰고 단추는 아래 줄 오른쪽에(질문 칸과 같은 모양). */
+/* 잠긴 칸(로그인 전) — 단추가 여럿이라 안내 글은 위 줄에 다 쓰고 단추는 아래 줄 오른쪽에(질문 칸과 같은 모양). */
 .composer:not(.ai) {
   flex-wrap: wrap;
   row-gap: 6px;
@@ -4736,7 +4717,7 @@ body.chat-wide .review-photo {
   background: var(--ink-hover);
 }
 
-/* ── 단어장 시트 — 입력칸 [단어장]. 목록 · 단어장 하나의 단어(찾기). 채팅 창을 덮는다. ───── */
+/* ── 단어장 시트 — 머리말 단어장 단추. 목록 · 단어장 하나의 단어(찾기). 채팅 창을 덮는다. ───── */
 .books-sheet {
   position: absolute;
   inset: 0;

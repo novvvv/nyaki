@@ -204,7 +204,8 @@ function settingsFile() {
  * (처음 값은 dark, system은 맥 설정을 따른다).
  * "AI" — aiEmphasis: AI로 채울 때 예문 속 단어를 칠한다. emphasisBold · emphasisUnderline ·
  * emphasisHighlight: 칠하는 모양(겹쳐도 된다, 처음 값은 굵게 + 밑줄). ticketBurst: 티켓을 쓸 때
- * 큰 티켓이 찢어지는 움직임(끄면 남은 장수 숫자만 굴러 준다).
+ * 큰 티켓이 찢어지는 움직임(끄면 남은 장수 숫자만 굴러 준다). captureExplain: 캡처해서 읽으면 곧바로
+ * 냐키에게 설명을 묻는다(뜻 + 중요한 단어 · 표현, 티켓 한 장 — 처음엔 켜짐).
  * openAtLogin: 맥에 로그인하면 냐키도 켠다(맥 로그인 항목). 설치한 앱에서만 — 커서로 켠 개발
  * 버전(Electron)을 로그인 항목에 넣으면 안 되니 설정 화면에도 보이지 않는다.
  * "복습" — reviewRemind: 복습할 단어가 있으면 알린다. reviewMode: 알리는 때 — times(매일 정한 시각에,
@@ -226,6 +227,7 @@ const prefs = {
   emphasisUnderline: true,
   emphasisHighlight: false,
   ticketBurst: true,
+  captureExplain: true,
   openAtLogin: true,
   reviewRemind: true,
   reviewMode: "times",

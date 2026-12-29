@@ -218,12 +218,13 @@ describe("휴대폰 복습 — 즐겨찾기", () => {
     vi.useRealTimers();
   });
 
-  it("카드 오른쪽 위 ☆를 누르면 ★로 바뀌고, 카드는 뒤집지 않고 즐겨찾기만 켜서 보낸다", async () => {
+  it("머리말 그만하기 오른쪽 별을 누르면 켜지고, 카드는 뒤집지 않고 즐겨찾기만 켜서 보낸다", async () => {
     updateWord.mockResolvedValue({ id: "w1" });
     await openSheet();
     const star = screen.getByRole("button", { name: "즐겨찾기" });
     expect(star).toHaveAttribute("aria-pressed", "false");
-    expect(star).toHaveTextContent("☆");
+    // 머리말 — 그만하기(나가는 아이콘) 바로 오른쪽
+    expect(star.previousElementSibling).toHaveAccessibleName("그만하기");
 
     await act(async () => {
       fireEvent.click(star);
@@ -231,7 +232,6 @@ describe("휴대폰 복습 — 즐겨찾기", () => {
     });
 
     expect(star).toHaveAttribute("aria-pressed", "true");
-    expect(star).toHaveTextContent("★");
     // 카드는 그대로 앞면
     expect(screen.getByRole("button", { name: "카드 뒤집기" })).not.toHaveClass(
       "flip-out",
@@ -250,7 +250,7 @@ describe("휴대폰 복습 — 즐겨찾기", () => {
     );
   });
 
-  it("못 보내면 ☆로 되돌린다", async () => {
+  it("못 보내면 별을 되돌린다", async () => {
     updateWord.mockRejectedValue(new Error("network"));
     await openSheet();
     const star = screen.getByRole("button", { name: "즐겨찾기" });
@@ -262,6 +262,5 @@ describe("휴대폰 복습 — 즐겨찾기", () => {
 
     expect(updateWord).toHaveBeenCalledTimes(1);
     expect(star).toHaveAttribute("aria-pressed", "false");
-    expect(star).toHaveTextContent("☆");
   });
 });

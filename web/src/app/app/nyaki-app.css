@@ -1258,17 +1258,42 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nyk-review-stop {
-  padding: 5px 11px;
+.nyk-review-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: none;
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--nyk-edge) 14%, transparent);
   color: var(--nyk-soft);
-  font-family: var(--nyk-cute);
-  font-size: 12px;
   cursor: pointer;
+}
+
+.nyk-review-icon:active {
+  background: color-mix(in srgb, var(--nyk-ink) 6%, transparent);
+  color: var(--nyk-ink);
+}
+
+.nyk-review-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 즐겨찾기 별 — 켜면 채운다 */
+.nyk-review-icon.star.on {
+  color: var(--nyk-ink);
+}
+
+.nyk-review-icon.star.on svg {
+  fill: currentColor;
 }
 
 .nyk-review-progress {
@@ -1514,32 +1539,6 @@
 
 .nyk-review-card p {
   margin: 0;
-}
-
-/* 즐겨찾기 — 카드 오른쪽 위에 겹친 별(카드는 누르면 뒤집히는 단추라 따로 둔다). 무대 위 48px는 냐키 자리라
-   그 아래 카드 모서리에 맞춘다. 사진 배경 카드에서도 보이게 옅은 동그라미를 깐다. */
-.nyk-review-star {
-  position: absolute;
-  top: 56px;
-  right: 8px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--nyk-paper) 82%, transparent);
-  color: var(--nyk-soft);
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.nyk-review-star.on {
-  color: var(--nyk-ink);
 }
 
 .nyk-review-kind {

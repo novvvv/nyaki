@@ -50,7 +50,7 @@ import { useVocab } from "@/lib/vocab-store";
  * 뒤집으면 기웃, 외움이면 기쁜 반응(3번 연속이면 축하), 모름이면 머쓱(귀만 처지고 땀방울은 없다),
  * 다 보면 기지개(80% 넘게 맞히면 반짝까지).
  *
- * 카드 오른쪽 위 ☆로 즐겨찾기한다(웹 테스트의 '저장'과 같다 — 단어 카드는 단어, 빈칸 카드는 그 문장).
+ * 머리말 그만하기(나가는 아이콘) 오른쪽 별로 즐겨찾기한다(웹 테스트의 '저장'과 같다 — 단어 카드는 단어, 빈칸 카드는 그 문장).
  *
  * 머리말 '전체 ▾'로 복습할 단어장을 고른다(이 기기에 남는다 — lib/phone-review.ts). 고르면 그 단어장
  * 카드로 다시 받는다. 다 보면 외움 · 모름 수와 맞힌 비율, 이번 주 며칠째, 이번에 본 단어(모름 먼저).
@@ -571,17 +571,6 @@ export function ReviewSheet({
           exampleFront={prefs.exampleFront}
           onFlip={flip}
         />
-        {/* 카드가 누르면 뒤집히는 단추라 별은 그 위 오른쪽 위에 겹쳐 둔다 — 눌러도 카드는 그대로다. */}
-        <button
-          type="button"
-          className={isSaved(card) ? "nyk-review-star on" : "nyk-review-star"}
-          aria-label="즐겨찾기"
-          aria-pressed={isSaved(card)}
-          title={isSaved(card) ? "즐겨찾기 빼기" : "즐겨찾기"}
-          onClick={() => void toggleSave(card)}
-        >
-          {isSaved(card) ? "★" : "☆"}
-        </button>
       </div>
     );
     foot = (
@@ -633,14 +622,38 @@ export function ReviewSheet({
               <span className="nyk-review-count">
                 {session.index + 1} / {session.cards.length}
               </span>
+              {/* 그만하기 — 나가는 아이콘. 바로 오른쪽에 즐겨찾기 별(켜면 채운다). */}
               <button
                 type="button"
-                className="nyk-review-stop"
-                title="여기까지 채점한 것으로 결과 보기"
+                className="nyk-review-icon"
+                aria-label="그만하기"
+                title="그만하기 — 여기까지 채점한 것으로 결과 보기"
                 onClick={stop}
               >
-                그만하기
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" />
+                  <path d="m15 8 4 4-4 4" />
+                  <path d="M19 12H9.5" />
+                </svg>
               </button>
+              {card ? (
+                <button
+                  type="button"
+                  className={
+                    isSaved(card)
+                      ? "nyk-review-icon star on"
+                      : "nyk-review-icon star"
+                  }
+                  aria-label="즐겨찾기"
+                  aria-pressed={isSaved(card)}
+                  title={isSaved(card) ? "즐겨찾기 빼기" : "즐겨찾기"}
+                  onClick={() => void toggleSave(card)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="m12 4.2 2.35 4.76 5.25.77-3.8 3.7.9 5.23L12 16.2l-4.7 2.47.9-5.23-3.8-3.7 5.25-.77z" />
+                  </svg>
+                </button>
+              ) : null}
             </>
           ) : null}
         </span>

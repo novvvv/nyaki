@@ -2677,7 +2677,7 @@ select.form-input {
   padding: 4px 14px 14px;
 }
 
-/* 머리말 오른쪽 — 몇 번째 · 그만하기 · 크게 보기 */
+/* 머리말 오른쪽 — 몇 번째 · 그만하기 · 즐겨찾기 · 크게 보기 */
 .review-head-tools {
   display: flex;
   align-items: center;
@@ -3151,21 +3151,18 @@ select.form-input {
 }
 
 /* 그만하기 — 웹 테스트처럼 머리말의 테두리 알약 */
-.review-stop {
-  padding: 5px 11px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--edge) 14%, transparent);
-  color: var(--ink-soft);
-  font-family: var(--font-cute);
-  font-size: 12px;
-  cursor: pointer;
+/* 머리말 그만하기(나가는 아이콘) · 즐겨찾기 별 — 모양은 .chat-icon. 별은 켜면 채운다. */
+.review-head-tools .chat-icon svg {
+  width: 17px;
+  height: 17px;
 }
 
-.review-stop:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+.review-star.on {
   color: var(--ink);
+}
+
+.review-star.on svg {
+  fill: currentColor;
 }
 
 /* 결과 요약 아래 한 줄 — 이번 주 며칠째 · 기록 보기 */
@@ -3765,32 +3762,6 @@ body.chat-wide .stats-stage .review-cat {
 
 .review-stage.done {
   flex: 0 0 auto;
-}
-
-/* 즐겨찾기 — 카드 오른쪽 위에 겹친 별(카드는 누르면 뒤집히는 단추라 따로 둔다). 무대 위 48px는 냐키 자리라
-   그 아래 카드 모서리에 맞춘다. 사진 배경 카드에서도 보이게 옅은 동그라미를 깐다(휴대폰 냐키와 같다). */
-.review-star {
-  position: absolute;
-  top: 56px;
-  right: 8px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--paper) 82%, transparent);
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.review-star.on {
-  color: var(--ink);
 }
 
 .review-cat {

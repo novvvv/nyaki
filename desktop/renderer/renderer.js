@@ -3864,22 +3864,28 @@ function reviewSaved(state, card) {
   return state.saved[reviewSaveKey(card)] ?? card.isBookmarked === true;
 }
 
+// 복습 머리말 아이콘 — 나가기(그만하기) · 별(즐겨찾기, 켜면 채운다). 휴대폰 냐키와 같은 그림.
+const EXIT_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" /><path d="m15 8 4 4-4 4" /><path d="M19 12H9.5" /></svg>';
+const STAR_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4.2 2.35 4.76 5.25.77-3.8 3.7.9 5.23L12 16.2l-4.7 2.47.9-5.23-3.8-3.7 5.25-.77z" /></svg>';
+
 function paintReviewStar(star, on) {
   star.classList.toggle("on", on);
-  star.textContent = on ? "★" : "☆";
   star.title = on ? "즐겨찾기 빼기" : "즐겨찾기";
   star.setAttribute("aria-pressed", String(on));
 }
 
 /**
- * 즐겨찾기 — 카드 오른쪽 위 ☆ · ★(웹 테스트의 '저장'과 같다). 카드는 누르면 뒤집히는 단추라 별은 그 위에
- * 겹쳐 둔다. 누르면 별만 그 자리에서 바꾸고(뒤집는 중인 카드는 다시 그리지 않는다) 못 보내면 되돌린다.
+ * 즐겨찾기 — 머리말 그만하기 오른쪽 별(웹 테스트의 '저장'과 같다). 누르면 별만 그 자리에서 바꾸고(뒤집는
+ * 중인 카드는 다시 그리지 않는다) 못 보내면 되돌린다.
  */
 function reviewStarButton(state, card) {
   const star = document.createElement("button");
   star.type = "button";
-  star.className = "review-star";
+  star.className = "chat-icon review-star";
   star.setAttribute("aria-label", "즐겨찾기");
+  star.innerHTML = STAR_ICON;
   paintReviewStar(star, reviewSaved(state, card));
   star.addEventListener("click", () => {
     const key = reviewSaveKey(card);
@@ -3902,7 +3908,9 @@ function reviewStarButton(state, card) {
         // 그사이 또 눌렀으면 그 값을 둔다.
         if (state.saved[key] !== next) return;
         state.saved[key] = !next;
-        paintReviewStar(star, !next);
+        // 뒤집기 등으로 머리말을 다시 그렸으면 지금 보이는 별을 바꾼다(같은 카드일 때만).
+        const live = state.cards[state.index] === card ? reviewSheet.querySelector(".review-star") : null;
+        paintReviewStar(live ?? star, !next);
       });
   });
   return star;
@@ -4102,13 +4110,15 @@ function renderReview() {
 
   if (state.status === "ready") {
     const count = sheetText(`${state.index + 1} / ${state.cards.length}`, "review-count");
+    // 그만하기 — 나가는 아이콘. 바로 오른쪽에 즐겨찾기 별.
     const stop = document.createElement("button");
     stop.type = "button";
-    stop.className = "review-stop";
-    stop.textContent = "그만하기";
-    stop.title = "여기까지 채점한 것으로 결과 보기";
+    stop.className = "chat-icon review-stop";
+    stop.title = "그만하기 — 여기까지 채점한 것으로 결과 보기";
+    stop.setAttribute("aria-label", "그만하기");
+    stop.innerHTML = EXIT_ICON;
     stop.addEventListener("click", stopReview);
-    tools.append(count, stop);
+    tools.append(count, stop, reviewStarButton(state, state.cards[state.index]));
     const progress = document.createElement("div");
     progress.className = "review-progress";
     const bar = document.createElement("span");
@@ -4176,8 +4186,7 @@ function renderReview() {
   } else {
     const stage = document.createElement("div");
     stage.className = "review-stage";
-    const card = state.cards[state.index];
-    stage.append(catHolder(), reviewCardButton(state, card), reviewStarButton(state, card));
+    stage.append(catHolder(), reviewCardButton(state, state.cards[state.index]));
     body.append(stage);
     foot([
       ["모름", () => gradeReview("again")],

@@ -69,3 +69,6 @@ Icon?
 **/*.jks
 **/*.keystore
 **/*.mobileprovision
+
+# Claude Code (local only)
+.claude/

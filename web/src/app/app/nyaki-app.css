@@ -1516,6 +1516,32 @@
   margin: 0;
 }
 
+/* 즐겨찾기 — 카드 오른쪽 위에 겹친 별(카드는 누르면 뒤집히는 단추라 따로 둔다). 무대 위 48px는 냐키 자리라
+   그 아래 카드 모서리에 맞춘다. 사진 배경 카드에서도 보이게 옅은 동그라미를 깐다. */
+.nyk-review-star {
+  position: absolute;
+  top: 56px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nyk-paper) 82%, transparent);
+  color: var(--nyk-soft);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nyk-review-star.on {
+  color: var(--nyk-ink);
+}
+
 .nyk-review-kind {
   padding: 2px 9px;
   border-radius: 999px;

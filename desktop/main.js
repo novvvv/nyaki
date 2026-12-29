@@ -1324,6 +1324,30 @@ ipcMain.handle("nyaki:review-cards", async (_event, limit, exclude) => {
 
 ipcMain.handle("nyaki:review-grade", (_event, input) => Boolean(review?.grade(input ?? {})));
 
+// 복습 중 즐겨찾기 — 카드 오른쪽 위 ☆ · ★. 단어 카드는 단어, 빈칸 카드는 노트. { ok } · { error: "login" | "failed" }.
+// 화면이 보낸 칸은 글자인지만 보고 그대로 넘긴다 — 서버가 단어장 · 단어 주인을 다시 확인한다.
+ipcMain.handle("nyaki:review-bookmark", async (_event, input) => {
+  if (!vocab || !auth?.account()) return { error: "login" };
+  const text = (value) => (typeof value === "string" ? value : "");
+  const card = {
+    bookId: text(input?.bookId),
+    wordId: text(input?.wordId),
+    cloze: input?.cloze === true,
+    term: text(input?.term),
+    meaning: text(input?.meaning),
+    createdAt: text(input?.createdAt) || null,
+  };
+  if (!card.bookId || !card.wordId) return { error: "failed" };
+  if (!card.cloze && (!card.term || !card.meaning || !card.createdAt)) return { error: "failed" };
+  try {
+    await vocab.setBookmark(card, input?.on === true);
+    return { ok: true };
+  } catch (error) {
+    if (error?.status === 401) return { error: "login" };
+    return { error: "failed" };
+  }
+});
+
 // 기록 화면 — 날짜별 복습 수(연속 일수를 세려고 1년치) · 추가 수(그래프 14일)와 지금 복습할 수,
 // 맨 위 "오늘의 티켓"(출석 · 오늘 할 일 · 남은 티켓 — 못 받으면 null이고 카드만 빠진다).
 // { reviewed: [{ date, count }], added, due, today } · { error: "login" | 말 }.

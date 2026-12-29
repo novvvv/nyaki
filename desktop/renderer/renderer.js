@@ -3512,6 +3512,8 @@ function startReview() {
     picking: false,
     books: null,
     seq: 0,
+    // 복습 중 즐겨찾기한 것 — 카드가 실어 온 값 위에 덮어 쓴다(같은 단어가 다시 나와도 맞게).
+    saved: {},
   };
   renderReview();
   void loadReviewCards(review);
@@ -3785,6 +3787,59 @@ function clozeLine(card, flipped) {
   return element;
 }
 
+/** 즐겨찾기가 가리키는 것 — 단어 카드는 단어, 빈칸 카드는 노트(웹 테스트와 같다). */
+function reviewSaveKey(card) {
+  return card.cloze ? `note:${card.wordId}` : `word:${card.wordId}`;
+}
+
+function reviewSaved(state, card) {
+  return state.saved[reviewSaveKey(card)] ?? card.isBookmarked === true;
+}
+
+function paintReviewStar(star, on) {
+  star.classList.toggle("on", on);
+  star.textContent = on ? "★" : "☆";
+  star.title = on ? "즐겨찾기 빼기" : "즐겨찾기";
+  star.setAttribute("aria-pressed", String(on));
+}
+
+/**
+ * 즐겨찾기 — 카드 오른쪽 위 ☆ · ★(웹 테스트의 '저장'과 같다). 카드는 누르면 뒤집히는 단추라 별은 그 위에
+ * 겹쳐 둔다. 누르면 별만 그 자리에서 바꾸고(뒤집는 중인 카드는 다시 그리지 않는다) 못 보내면 되돌린다.
+ */
+function reviewStarButton(state, card) {
+  const star = document.createElement("button");
+  star.type = "button";
+  star.className = "review-star";
+  star.setAttribute("aria-label", "즐겨찾기");
+  paintReviewStar(star, reviewSaved(state, card));
+  star.addEventListener("click", () => {
+    const key = reviewSaveKey(card);
+    const next = !reviewSaved(state, card);
+    state.saved[key] = next;
+    paintReviewStar(star, next);
+    window.nyaki
+      .reviewBookmark({
+        bookId: card.bookId,
+        wordId: card.wordId,
+        cloze: Boolean(card.cloze),
+        term: card.term,
+        meaning: card.meaning,
+        createdAt: card.createdAt,
+        on: next,
+      })
+      .catch(() => ({ error: "failed" }))
+      .then((result) => {
+        if (result?.ok) return;
+        // 그사이 또 눌렀으면 그 값을 둔다.
+        if (state.saved[key] !== next) return;
+        state.saved[key] = !next;
+        paintReviewStar(star, !next);
+      });
+  });
+  return star;
+}
+
 function reviewCardButton(state, card) {
   const recall = card.kind === "recall";
   const face = document.createElement("button");
@@ -4053,7 +4108,8 @@ function renderReview() {
   } else {
     const stage = document.createElement("div");
     stage.className = "review-stage";
-    stage.append(catHolder(), reviewCardButton(state, state.cards[state.index]));
+    const card = state.cards[state.index];
+    stage.append(catHolder(), reviewCardButton(state, card), reviewStarButton(state, card));
     body.append(stage);
     foot([
       ["모름", () => gradeReview("again")],

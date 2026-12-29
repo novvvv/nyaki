@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld("nyaki", {
   /** 복습 — 오늘 낼 카드 limit장(이번에 본 카드 id exclude는 빼고, { cards } · { error: "login" | 말 }), 한 장 채점, 끝냄(알림 간격을 다시 센다). */
   reviewCards: (limit, exclude) => ipcRenderer.invoke("nyaki:review-cards", limit, exclude),
   reviewGrade: (input) => ipcRenderer.invoke("nyaki:review-grade", input),
+  /** 복습 중 즐겨찾기 — { bookId, wordId, cloze, term, meaning, createdAt, on } → { ok } · { error }. */
+  reviewBookmark: (input) => ipcRenderer.invoke("nyaki:review-bookmark", input),
   reviewFinished: () => ipcRenderer.send("nyaki:review-finished"),
   /** 단어장 시트 · 복습 단어장 고르기 — { books: [{ id, title, folderId, createdAt, itemCount, masteryRate, due }], folders: [{ id, title, createdAt }] } · { error } */
   books: () => ipcRenderer.invoke("nyaki:books"),

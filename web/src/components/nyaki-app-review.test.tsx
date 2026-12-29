@@ -8,8 +8,9 @@ const getToken = async () => "test-token";
 vi.mock("@/components/auth-provider", () => ({
   useAuth: () => ({ user: { uid: "u1" }, getToken }),
 }));
+const updateWord = vi.fn();
 vi.mock("@/lib/vocab-store", () => ({
-  useVocab: () => ({ wordBooks: [], loading: false }),
+  useVocab: () => ({ wordBooks: [], loading: false, updateWord }),
 }));
 vi.mock("@/lib/grade-outbox", () => ({
   recordGrade: () => Promise.resolve(),
@@ -198,5 +199,69 @@ describe("휴대폰 복습 — 예문 먼저 보기", () => {
     const face = await openSheet();
     expect(face).toHaveTextContent("脱出");
     expect(face).not.toHaveTextContent("ここから脱出する");
+  });
+});
+
+describe("휴대폰 복습 — 즐겨찾기", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      "nyaki.app.review",
+      JSON.stringify({ shuffle: false }),
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    setReducedMotion(false);
+    updateWord.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("카드 오른쪽 위 ☆를 누르면 ★로 바뀌고, 카드는 뒤집지 않고 즐겨찾기만 켜서 보낸다", async () => {
+    updateWord.mockResolvedValue({ id: "w1" });
+    await openSheet();
+    const star = screen.getByRole("button", { name: "즐겨찾기" });
+    expect(star).toHaveAttribute("aria-pressed", "false");
+    expect(star).toHaveTextContent("☆");
+
+    await act(async () => {
+      fireEvent.click(star);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(star).toHaveAttribute("aria-pressed", "true");
+    expect(star).toHaveTextContent("★");
+    // 카드는 그대로 앞면
+    expect(screen.getByRole("button", { name: "카드 뒤집기" })).not.toHaveClass(
+      "flip-out",
+    );
+    // 단어의 다른 칸은 실려 온 그대로, 즐겨찾기만 켠다
+    expect(updateWord).toHaveBeenCalledWith(
+      "b1",
+      "w1",
+      expect.objectContaining({
+        term: "脱出",
+        meaning: "탈출",
+        example: "ここから脱出する",
+        exampleMeaning: "여기서 빠져나간다",
+        isBookmarked: true,
+      }),
+    );
+  });
+
+  it("못 보내면 ☆로 되돌린다", async () => {
+    updateWord.mockRejectedValue(new Error("network"));
+    await openSheet();
+    const star = screen.getByRole("button", { name: "즐겨찾기" });
+
+    await act(async () => {
+      fireEvent.click(star);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(updateWord).toHaveBeenCalledTimes(1);
+    expect(star).toHaveAttribute("aria-pressed", "false");
+    expect(star).toHaveTextContent("☆");
   });
 });

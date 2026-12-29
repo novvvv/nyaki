@@ -134,6 +134,29 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     }
   }
 
+  /**
+   * 복습 중 즐겨찾기(웹 테스트의 '저장'과 같다) — 단어 카드는 그 단어, 빈칸 카드는 그 노트를 켜고 끈다.
+   * card는 toReviewCard 모양. 단어는 서버가 보낸 칸만 바꾸므로(exclude_unset) 꼭 있어야 하는 칸과
+   * 즐겨찾기만 보낸다 — 복습 기록 · 사진 · 나머지 칸은 그대로다. updated_at이 지금이라 더 새 수정으로 받는다.
+   */
+  async function setBookmark(card, on) {
+    const book = encodeURIComponent(card.bookId);
+    const id = encodeURIComponent(card.wordId);
+    if (card.cloze) {
+      await api("PUT", `/v1/word-books/${book}/cloze-notes/${id}/bookmark`, { is_bookmarked: on });
+      return;
+    }
+    await api("PUT", `/v1/word-books/${book}/words/${id}`, {
+      id: card.wordId,
+      word_book_id: card.bookId,
+      term: card.term,
+      meaning: card.meaning,
+      is_bookmarked: on,
+      created_at: card.createdAt,
+      updated_at: new Date().toISOString(),
+    });
+  }
+
   /** 복습할 카드 수 — { total, byBook }. 웹 테스트와 같은 기준(하루 한도 · 단어장)으로 서버가 센다. */
   async function dueCounts() {
     const data = await api("GET", "/v1/review/due/count");
@@ -348,6 +371,7 @@ function createVocab({ apiBase, auth, fetchImpl = fetch }) {
     dueCount,
     dueCounts,
     dueCards,
+    setBookmark,
     books,
     saveBook,
     deleteBook,
@@ -427,6 +451,10 @@ function toReviewCard(card) {
     id: card.id,
     kind: card.kind,
     wordId: word?.id ?? cloze?.note_id ?? card.id,
+    // 즐겨찾기를 보낼 때 쓴다 — 단어장, 지금 즐겨찾기인지, 단어를 만든 시각(단어 저장에 꼭 필요한 칸).
+    bookId: card.word_book_id || word?.word_book_id || "",
+    isBookmarked: (word ? word.is_bookmarked : cloze?.is_bookmarked) === true,
+    createdAt: word?.created_at ?? null,
     term: word?.term ?? "",
     meaning: word?.meaning ?? "",
     pronunciation: word?.pronunciation ?? "",

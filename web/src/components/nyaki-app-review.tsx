@@ -24,6 +24,7 @@ import {
   fetchDailyReviewed,
   fetchDueCounts,
   fetchDueWords,
+  setClozeNoteBookmark,
   type DueCard,
   type ReviewGrade,
 } from "@/lib/api-client";
@@ -48,6 +49,8 @@ import { useVocab } from "@/lib/vocab-store";
  * 브라우저에 먼저 적고 바로 보낸다(lib/grade-outbox.ts). 카드 왼쪽 위에 엎드린 냐키가 반응한다 —
  * 뒤집으면 기웃, 외움이면 기쁜 반응(3번 연속이면 축하), 모름이면 머쓱(귀만 처지고 땀방울은 없다),
  * 다 보면 기지개(80% 넘게 맞히면 반짝까지).
+ *
+ * 카드 오른쪽 위 ☆로 즐겨찾기한다(웹 테스트의 '저장'과 같다 — 단어 카드는 단어, 빈칸 카드는 그 문장).
  *
  * 머리말 '전체 ▾'로 복습할 단어장을 고른다(이 기기에 남는다 — lib/phone-review.ts). 고르면 그 단어장
  * 카드로 다시 받는다. 다 보면 외움 · 모름 수와 맞힌 비율, 이번 주 며칠째, 이번에 본 단어(모름 먼저).
@@ -194,9 +197,12 @@ export function ReviewSheet({
 }) {
   const { user, getToken } = useAuth();
   const owner = user?.uid;
-  const { wordBooks, loading: booksLoading } = useVocab();
+  const { wordBooks, loading: booksLoading, updateWord } = useVocab();
   const prefs = useReviewPrefs();
   const [session, setSession] = useState<Session>(START);
+  // 복습 중 즐겨찾기한 것 — 카드가 실어 온 값 위에 덮어 쓴다. 누르자마자 바뀌어 보이고,
+  // 같은 단어가 다시 나와도 맞게 보이게(웹 테스트와 같다).
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [picking, setPicking] = useState(false);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const lastSend = useRef<Promise<void>>(Promise.resolve());
@@ -442,6 +448,55 @@ export function ReviewSheet({
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  function isSaved(card: DueCard): boolean {
+    return (
+      saved[saveKey(card)] ??
+      card.cloze?.isBookmarked ??
+      card.word?.isBookmarked ??
+      false
+    );
+  }
+
+  /**
+   * 즐겨찾기 — 단어 카드는 단어 즐겨찾기, 빈칸 카드는 노트 즐겨찾기를 켜고 끈다. 단어장의 즐겨찾기 탭에
+   * 모인다. 먼저 바꿔 보여 주고, 못 보내면 되돌린다(웹 테스트의 '저장'과 같다).
+   */
+  async function toggleSave(card: DueCard) {
+    const key = saveKey(card);
+    const next = !isSaved(card);
+    setSaved((prev) => ({ ...prev, [key]: next }));
+    try {
+      if (card.cloze) {
+        const token = await getToken();
+        if (!token) throw new Error("로그인이 필요합니다.");
+        await setClozeNoteBookmark(
+          token,
+          card.wordBookId,
+          card.cloze.noteId,
+          next,
+        );
+      } else if (card.word) {
+        const word = card.word;
+        // 단어 수정은 모든 칸을 다시 보낸다 — 빠진 칸은 비워진다. 카드에 실려 온 값을 그대로 넘기고
+        // 즐겨찾기만 바꾼다.
+        const updated = await updateWord(card.wordBookId, word.id, {
+          term: word.term,
+          meaning: word.meaning,
+          pronunciation: word.pronunciation,
+          description: word.description,
+          example: word.example,
+          exampleMeaning: word.exampleMeaning,
+          tags: word.tags,
+          memorizationStatus: word.memorizationStatus,
+          isBookmarked: next,
+        });
+        if (!updated) throw new Error("단어를 찾지 못했어요.");
+      }
+    } catch {
+      setSaved((prev) => ({ ...prev, [key]: !next }));
+    }
+  }
+
   const label = booksLoading ? "전체" : booksLabel(chosen, wordBooks);
   const card =
     session.status === "ready" ? session.cards[session.index] : undefined;
@@ -516,6 +571,17 @@ export function ReviewSheet({
           exampleFront={prefs.exampleFront}
           onFlip={flip}
         />
+        {/* 카드가 누르면 뒤집히는 단추라 별은 그 위 오른쪽 위에 겹쳐 둔다 — 눌러도 카드는 그대로다. */}
+        <button
+          type="button"
+          className={isSaved(card) ? "nyk-review-star on" : "nyk-review-star"}
+          aria-label="즐겨찾기"
+          aria-pressed={isSaved(card)}
+          title={isSaved(card) ? "즐겨찾기 빼기" : "즐겨찾기"}
+          onClick={() => void toggleSave(card)}
+        >
+          {isSaved(card) ? "★" : "☆"}
+        </button>
       </div>
     );
     foot = (
@@ -716,6 +782,13 @@ function ClozeLine({ card, flipped }: { card: DueCard; flipped: boolean }) {
       )}
     </p>
   );
+}
+
+/** 즐겨찾기가 가리키는 것 — 단어 카드는 단어, 빈칸 카드는 노트(웹 테스트와 같다). */
+function saveKey(card: DueCard): string {
+  return card.cloze
+    ? `note:${card.cloze.noteId}`
+    : `word:${card.word?.id ?? card.id}`;
 }
 
 function CardFace({

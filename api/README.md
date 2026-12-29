@@ -1,18 +1,51 @@
-# Nyaki Sync Hub
+# Nyaki API
 
-FastAPI + Postgres 기반의 단어장 Sync Hub입니다.
+냐키 서버(FastAPI + Postgres)입니다. 웹, 휴대폰 앱, 맥 앱이 모두 이 API를 씁니다.
+
+| 폴더 (`app/`) | 내용 |
+|---|---|
+| `vocab` | 단어장, 단어, 빈칸 노트, SM-2 복습 일정 |
+| `ai` | AI 질문, AI로 채우기, 사진으로 단어 넣기, 티켓 |
+| `chat` | 맥과 휴대폰이 같이 보는 채팅 기록 |
+| `push` | 휴대폰 복습 알림(웹 푸시) |
+| `gamification` | 출석, 오늘 할 일 |
+| `account` | 계정, 맥 앱 로그인 |
+| `content` | 글, 아티스트 콘텐츠(관리자용) |
+| `core`, `models` | 설정, 인증, 사진 저장(R2), DB 모델 |
 
 ## 로컬 실행
 
 ```bash
 cd api
-cp .env.example .env
-# DATABASE_URL, POSTGRES_PASSWORD, FIREBASE_PROJECT_ID를 채운다.
+# .env를 만들고 아래 환경 변수 채우기
 docker compose up --build
 ```
 
 API health check: `http://localhost:8000/health`  
 OpenAPI: `http://localhost:8000/docs`
+
+## 환경 변수 (`.env`)
+
+| 이름 | 내용 |
+|---|---|
+| `DATABASE_URL`, `POSTGRES_PASSWORD` | Postgres 접속 |
+| `FIREBASE_PROJECT_ID` | Firebase ID token 검증 |
+| `CORS_ORIGINS` | 웹 주소, 여러 개면 콤마로 구분 |
+| `ADMIN_UIDS`, `PREMIUM_UIDS`, `MAX_UIDS` | 관리자, Pro, Max 계정 uid (콤마로 구분) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | 카드 사진 저장소. 하나라도 비어 있으면 사진 기능 꺼짐 |
+| `ANTHROPIC_API_KEY` | AI 기능. 비어 있으면 꺼짐 |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | 웹 푸시 알림. 키는 `python -m app.push.keys >> .env`로 생성 |
+
+Anthropic 키, VAPID 비밀 키, R2 비밀 키는 서버 `.env`에만 두고 저장소에 올리지 않습니다.
+
+## 테스트
+
+```bash
+cd api
+DATABASE_URL=sqlite:// pytest    # CI에서는 Postgres로 실행
+```
+
+테스트에서는 AI 모델과 푸시 서비스를 실제로 호출하지 않습니다.
 
 ## 인증
 
